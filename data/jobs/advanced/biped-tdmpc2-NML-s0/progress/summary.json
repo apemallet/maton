@@ -1,0 +1,46 @@
+{
+  "algorithm": "tdmpc2",
+  "steps": 205728,
+  "complete": false,
+  "updates": 205728,
+  "episodes": 267,
+  "seed_steps": 5120,
+  "seconds": 1800.557780584,
+  "session_steps_per_second": 114.25792708879136,
+  "last": {
+    "steps": 204800,
+    "updates": 204800,
+    "episodes": 267,
+    "episode_return": 46.895706633105874,
+    "successes": 0,
+    "steps_per_second": 114.47465163258737,
+    "curriculum": {
+      "level": 0,
+      "name": "no-mans-land",
+      "successes": 0,
+      "successes_required": 4,
+      "window": 10,
+      "complete": false,
+      "efficiency_weight": 0.0
+    },
+    "consistency_loss": 0.00035251026599780744,
+    "grad_norm": 0.36246991029474884,
+    "pi_loss": -0.6285168339964002,
+    "pi_scale": 82.86901992559433,
+    "pi_scaled_entropy": 41.17409101128578,
+    "reward_loss": 0.42279876535758376,
+    "td_target": 109.49826470017433,
+    "termination_loss": 0.00011817112348233572,
+    "total_loss": 0.08017812701291405,
+    "value_loss": 0.30729872616939247
+  },
+  "curriculum": {
+    "level": 0,
+    "name": "no-mans-land",
+    "successes": 0,
+    "successes_required": 4,
+    "window": 10,
+    "complete": false,
+    "efficiency_weight": 0.0
+  }
+}

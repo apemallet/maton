@@ -1,0 +1,37 @@
+{
+  "job": "advanced/biped-tdmpc2-NML-s0",
+  "algorithm": "tdmpc2",
+  "training_fingerprint": "ee4a74e28264b4606dd05b711c276bc152daaea54123df00fda1b1878b2d7002",
+  "total": 16777216,
+  "steps": 205728,
+  "complete": false,
+  "hours": 0.5095,
+  "sessions": [
+    {
+      "started": "2026-11-28T19:25:11+00:00",
+      "hours": 0.5095,
+      "steps": [
+        0,
+        205728
+      ],
+      "machine": "wslOnix",
+      "device": "gpu",
+      "revision": "26050e36f9c2b21d41c2123b484b24180f427b4a",
+      "dirty": true
+    }
+  ],
+  "curriculum": {
+    "level": 0,
+    "name": "no-mans-land",
+    "successes": 0,
+    "successes_required": 4,
+    "window": 10,
+    "complete": false,
+    "efficiency_weight": 0.0
+  },
+  "latest": {
+    "steps": 204800,
+    "episode_return": 46.895706633105874,
+    "successes": 0
+  }
+}
