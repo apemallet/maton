@@ -3,9 +3,9 @@
   "algorithm": "tdmpc2",
   "training_fingerprint": "ee4a74e28264b4606dd05b711c276bc152daaea54123df00fda1b1878b2d7002",
   "total": 16777216,
-  "steps": 205728,
+  "steps": 965344,
   "complete": false,
-  "hours": 0.5095,
+  "hours": 2.5206,
   "sessions": [
     {
       "started": "2026-11-28T19:25:11+00:00",
@@ -17,6 +17,18 @@
       "machine": "wslOnix",
       "device": "gpu",
       "revision": "26050e36f9c2b21d41c2123b484b24180f427b4a",
+      "dirty": true
+    },
+    {
+      "started": "2026-11-28T19:56:40+00:00",
+      "hours": 2.0111,
+      "steps": [
+        205728,
+        965344
+      ],
+      "machine": "wslOnix",
+      "device": "gpu",
+      "revision": "93070e99d10ecec5fa8583ccc67253a856aa4e0c",
       "dirty": true
     }
   ],
@@ -30,8 +42,8 @@
     "efficiency_weight": 0.0
   },
   "latest": {
-    "steps": 204800,
-    "episode_return": 46.895706633105874,
+    "steps": 964608,
+    "episode_return": 60.453187335282564,
     "successes": 0
   }
 }
