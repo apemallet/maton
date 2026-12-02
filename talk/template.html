@@ -3,78 +3,513 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Maton Status Talk</title>
+<title>Maton</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300..800&family=JetBrains+Mono:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
 <style>
+/* ---------- tokens ---------- */
 :root {
-  --bg: #0b0f14;
-  --surface: #121922;
-  --line: #233140;
-  --text: #dbe4ee;
-  --muted: #7d8da1;
-  --accent: #4fe3c1;
-  --pass: #3ecf8e;
-  --part: #e8b04a;
-  --fail: #ef5f6b;
-  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
-  --sans: -apple-system, "Inter", "Segoe UI", system-ui, sans-serif;
+  --bg: #05080e;
+  --bg-2: #0a1019;
+  --panel: rgba(120, 170, 230, 0.045);
+  --panel-line: rgba(130, 190, 255, 0.14);
+  --text: #e8eef7;
+  --muted: #93a3b8;
+  --dim: #5d6c80;
+  --cyan: #3ee6ff;   /* terrain, brand */
+  --gold: #ffc857;   /* lidar */
+  --blue: #5b7cff;   /* walker */
+  --good: #4ade80;
+  --bad: #ff6b6b;
+  /* learners: fixed categorical order, used everywhere; validated for the dark surface (dataviz validate_palette.js) */
+  --tdmpc2: #03afc4;
+  --dreamer: #987ce9;
+  --sac: #cf9105;
+  --ppo: #d0538a;
+  --sans: "Inter", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --ease: cubic-bezier(.2, .75, .2, 1);
 }
-:root { --r-background-color: var(--bg); --r-main-color: var(--text); --r-heading-color: var(--text); --r-link-color: var(--accent); }
-html, body, .reveal-viewport { background: var(--bg); }
-.reveal { font-family: var(--sans); font-size: 30px; color: var(--text); }
+html, body, .reveal-viewport {
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgba(62, 230, 255, 0.07), transparent 60%),
+    radial-gradient(900px 600px at -10% 110%, rgba(91, 124, 255, 0.08), transparent 60%),
+    var(--bg);
+}
+/* faint blueprint grid, fading toward the centre */
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    linear-gradient(rgba(130, 190, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(130, 190, 255, 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at center, transparent 35%, black 100%);
+}
+.reveal { font-family: var(--sans); font-size: 28px; color: var(--text); font-feature-settings: "ss01", "cv11"; }
 .reveal .slides { text-align: left; }
-.reveal .slides section { height: 100%; }
-.reveal h1, .reveal h2, .reveal h3 { font-family: var(--sans); color: var(--text); letter-spacing: -0.02em; text-transform: none; margin: 0 0 0.5em; }
-.reveal h1 { font-size: 2.6em; font-weight: 700; }
-.reveal h2 { font-size: 1.5em; font-weight: 650; }
-.reveal h3 { font-size: 1.0em; font-weight: 500; color: var(--muted); }
-.reveal p, .reveal li { line-height: 1.4; }
-.reveal ul, .reveal ol { margin-left: 1.1em; }
-.reveal li + li { margin-top: 0.3em; }
-.reveal strong { color: var(--accent); font-weight: 600; }
-.reveal code { font-family: var(--mono); font-size: 0.85em; color: var(--accent); }
-.reveal a { color: var(--accent); }
-.reveal img { display: block; max-width: 100%; max-height: 500px; height: auto; margin: 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
-.reveal table { border-collapse: collapse; font-size: 0.72em; margin: 0.4em 0; }
-.reveal table th, .reveal table td { border: none; border-bottom: 1px solid var(--line); padding: 0.32em 0.7em; text-align: left; }
-.reveal table th { color: var(--muted); font-weight: 500; }
-.reveal .small { font-size: 0.65em; color: var(--muted); }
-.reveal .kicker { font-family: var(--mono); font-size: 0.6em; color: var(--accent); text-transform: uppercase; letter-spacing: 0.12em; }
-.reveal .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2em; align-items: start; }
-.reveal .cols.wide-left { grid-template-columns: 1.2fr 1fr; }
-.reveal .cols > * { min-width: 0; }
-.reveal .stat { font-family: var(--mono); font-size: 2.4em; color: var(--accent); line-height: 1; }
-.reveal .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.6em 0.8em; }
-.reveal .todo { border: 2px dashed var(--line); border-radius: 8px; color: var(--muted); font-family: var(--mono); font-size: 0.55em; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 6em; padding: 1em; }
-.reveal .pipeline { display: flex; align-items: center; gap: 0.5em; font-family: var(--mono); font-size: 0.6em; margin: 0.6em 0 1em; }
-.reveal .pipeline .card { white-space: nowrap; }
-.reveal .pipeline .arrow { color: var(--accent); }
-.reveal .pass, .reveal .part, .reveal .fail { font-family: var(--mono); font-weight: 600; }
-.reveal .pass { color: var(--pass); }
-.reveal .part { color: var(--part); }
-.reveal .fail { color: var(--fail); }
-.reveal .verdict { border-left: 3px solid var(--accent); padding-left: 0.7em; margin-top: 0.8em; }
-.reveal .slide-number { background: transparent; color: var(--muted); font-family: var(--mono); }
-.reveal .progress { color: var(--accent); }
+.reveal .slides > section { height: 720px; padding: 64px 76px 70px !important; box-sizing: border-box; }
+.reveal .slides > section.bleed { padding: 0 !important; }
+
+/* ---------- type ---------- */
+.reveal h1, .reveal h2, .reveal h3 { font-family: var(--sans); color: var(--text); text-transform: none; margin: 0; text-shadow: none; }
+.reveal h1 { font-size: 112px; font-weight: 800; letter-spacing: -0.045em; line-height: 0.95; }
+.reveal h2 { font-size: 46px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.08; margin-bottom: 30px; max-width: 1050px; }
+.reveal h3 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
+.reveal p { margin: 0; line-height: 1.45; }
+.reveal strong { color: var(--text); font-weight: 650; }
+.reveal em { font-style: normal; color: var(--cyan); }
+.reveal code { font-family: var(--mono); font-size: 0.82em; color: var(--cyan); }
+.reveal a { color: var(--cyan); }
+.kicker {
+  font-family: var(--mono); font-size: 15px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--cyan); margin-bottom: 14px !important; display: flex; align-items: center; gap: 12px;
+}
+.kicker::before { content: ""; width: 26px; height: 2px; background: currentColor; box-shadow: 0 0 10px currentColor; }
+.lede { font-size: 26px; color: var(--muted); max-width: 900px; line-height: 1.45; }
+.muted { color: var(--muted); }
+.dim { color: var(--dim); }
+.mono { font-family: var(--mono); }
+.small { font-size: 17px; color: var(--muted); }
+.tiny { font-size: 14px; color: var(--dim); font-family: var(--mono); letter-spacing: 0.02em; }
+.grad {
+  background: linear-gradient(100deg, #fff 0%, #bdf6ff 40%, var(--cyan) 70%, var(--blue) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.reveal .c-tdmpc2 { color: var(--tdmpc2); } .reveal .c-dreamer { color: var(--dreamer); } .reveal .c-sac { color: var(--sac); } .reveal .c-ppo { color: var(--ppo); }
+.reveal .c-cyan { color: var(--cyan); } .reveal .c-gold { color: var(--gold); } .reveal .c-blue { color: var(--blue); } .reveal .c-good { color: var(--good); } .reveal .c-bad { color: var(--bad); }
+
+/* ---------- layout ---------- */
+.row { display: flex; gap: 28px; align-items: stretch; }
+.grid { display: grid; gap: 22px; }
+.g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
+.g6 { grid-template-columns: repeat(6, 1fr); }
+.stack > * + * { margin-top: 16px; }
+.center { display: flex; flex-direction: column; justify-content: center; height: 100%; }
+.fill { flex: 1; min-width: 0; }
+.vc { height: 100%; display: flex; flex-direction: column; justify-content: center; }
+.steps > div { transition: opacity 0.35s, transform 0.35s var(--ease); opacity: 0.35; }
+.steps > div.active { opacity: 1; transform: translateX(8px); }
+.steps > div.active span:last-child { color: var(--text); font-weight: 600; }
+.bottom { position: absolute; left: 76px; right: 76px; bottom: 64px; }
+
+.panel {
+  position: relative; background: var(--panel); border: 1px solid var(--panel-line); border-radius: 18px;
+  padding: 22px 24px; backdrop-filter: blur(6px);
+}
+.panel.glow { box-shadow: 0 0 0 1px rgba(62, 230, 255, 0.05), 0 20px 60px -30px rgba(62, 230, 255, 0.35); }
+.panel h3 { margin-bottom: 8px; }
+.panel p { color: var(--muted); font-size: 19px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px; border-radius: 999px;
+  font-family: var(--mono); font-size: 14px; letter-spacing: 0.03em; color: var(--text);
+  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--panel-line); white-space: nowrap;
+}
+.chip i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; display: inline-block; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; background: currentColor; box-shadow: 0 0 10px currentColor; }
+.tag { font-family: var(--mono); font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
+.big { font-family: var(--sans); font-weight: 800; font-size: 76px; letter-spacing: -0.04em; line-height: 1; }
+hr.rule { border: 0; height: 1px; background: linear-gradient(90deg, var(--panel-line), transparent); margin: 22px 0; }
+
+/* ---------- media ---------- */
+.reveal img, .reveal video { display: block; max-width: 100%; margin: 0; }
+.frame {
+  position: relative; border-radius: 14px; overflow: hidden; background: #000;
+  border: 1px solid rgba(62, 230, 255, 0.22);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 30px 80px -30px rgba(62, 230, 255, 0.35);
+}
+.frame video, .frame img { width: 100%; height: auto; }
+.frame .label {
+  position: absolute; left: 12px; top: 12px; z-index: 2; display: flex; gap: 8px; align-items: center;
+  font-family: var(--mono); font-size: 14px; font-weight: 700; letter-spacing: 0.06em;
+  padding: 6px 11px; border-radius: 8px; background: rgba(5, 8, 14, 0.78); border: 1px solid var(--panel-line); backdrop-filter: blur(6px);
+}
+.frame .verdict {
+  position: absolute; right: 12px; top: 12px; z-index: 2; font-family: var(--mono); font-size: 13px; font-weight: 700;
+  padding: 5px 10px; border-radius: 8px; background: rgba(5, 8, 14, 0.78); border: 1px solid currentColor;
+}
+/* light matplotlib figures, shown as dark: invert lightness, keep hue */
+.figure { border-radius: 14px; overflow: hidden; border: 1px solid var(--panel-line); background: #05080e; }
+.figure img { width: 100%; filter: invert(0.92) hue-rotate(180deg) saturate(1.4) contrast(1.05); }
+.placeholder {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center;
+  border: 1.5px dashed rgba(130, 190, 255, 0.25); border-radius: 14px; color: var(--muted);
+  font-family: var(--mono); font-size: 15px; min-height: 160px; padding: 20px;
+  background: repeating-linear-gradient(135deg, rgba(130, 190, 255, 0.03) 0 12px, transparent 12px 24px);
+}
+
+/* ---------- diagrams ---------- */
+svg.diagram { width: 100%; height: auto; overflow: visible; font-family: var(--sans); }
+svg.diagram text { fill: var(--text); font-size: 17px; }
+svg.diagram .lbl { fill: var(--muted); font-size: 14px; font-family: var(--mono); letter-spacing: 0.02em; }
+svg.diagram .node { fill: rgba(120, 170, 230, 0.06); stroke: var(--panel-line); stroke-width: 1.5; }
+svg.diagram .edge { fill: none; stroke: rgba(150, 200, 255, 0.4); stroke-width: 2; }
+svg.diagram .flow { fill: none; stroke-width: 2.4; stroke-dasharray: 5 9; stroke-linecap: round; animation: flow 1.1s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -28; } }
+.pulse { animation: pulse 2.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.45; } }
+
+/* ---------- entrance motion (runs whenever a slide becomes current) ---------- */
+.reveal .slides section .in { opacity: 0; }
+.reveal .slides section.present .in { animation: rise 0.85s var(--ease) both; animation-delay: calc(120ms + var(--i, 0) * 110ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+.reveal .slides section.present .draw path, .reveal .slides section.present .draw line, .reveal .slides section.present .draw polyline {
+  stroke-dasharray: 1200; animation: draw 1.6s var(--ease) both; animation-delay: calc(250ms + var(--i, 0) * 110ms);
+}
+@keyframes draw { from { stroke-dashoffset: 1200; } to { stroke-dashoffset: 0; } }
+.reveal .fragment.lift { opacity: 0; transform: translateY(12px); transition: all 0.5s var(--ease); visibility: visible; }
+.reveal .fragment.lift.visible { opacity: 1; transform: none; }
+.reveal .fragment.dimmer { opacity: 1; visibility: visible; transition: opacity 0.4s; }
+.reveal .fragment.dimmer.visible { opacity: 0.28; }
+html.print-pdf .in, html.reveal-print .in { opacity: 1 !important; animation: none !important; }
+
+/* ---------- title ---------- */
+.hero-canvas { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 400px; display: block; }
+.hero-copy { position: absolute; left: 76px; top: 74px; right: 76px; z-index: 2; }
+
+/* ---------- equations ---------- */
+.eq { font-size: 31px; }
+.eq .katex { font-size: 1em; }
+.eq-terms { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 18px; }
+.eq-terms div { border-top: 2px solid currentColor; padding-top: 10px; font-size: 16px; }
+.eq-terms b { display: block; font-family: var(--mono); font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 4px; }
+.eq-terms span { color: var(--muted); }
+
+/* ---------- heatmap ---------- */
+.heatmap { display: grid; gap: 6px; align-items: center; }
+.heatmap .h { font-family: var(--mono); font-size: 14px; color: var(--muted); text-align: center; line-height: 1.2; }
+.heatmap .h b { display: block; color: var(--text); font-size: 18px; }
+.heatmap .name { font-weight: 650; font-size: 21px; display: flex; align-items: center; }
+.heatmap .note { font-family: var(--mono); font-size: 13px; color: var(--dim); text-align: right; white-space: nowrap; }
+.heatmap .cell {
+  height: 62px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--text); position: relative;
+  background: rgba(62, 230, 255, calc(0.04 + var(--v) * 0.62)); border: 1px solid rgba(62, 230, 255, calc(0.08 + var(--v) * 0.5));
+  box-shadow: 0 0 calc(var(--v) * 26px) rgba(62, 230, 255, calc(var(--v) * 0.35));
+}
+.heatmap .cell.low { color: var(--muted); }
+.heatmap .cell.zero { color: var(--dim); background: rgba(255, 255, 255, 0.02); border-color: rgba(255, 255, 255, 0.05); }
+.heatmap .cell.hi { color: #00131a; }
+.reveal .slides section.present .heatmap .cell { animation: pop 0.6s var(--ease) both; animation-delay: calc(300ms + var(--i, 0) * 28ms); }
+@keyframes pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+
+/* ---------- course thumbnails ---------- */
+svg.course { width: 100%; height: auto; display: block; overflow: visible; }
+
+/* ---------- chrome: footer, counter and arrows never overlap ---------- */
+.reveal .controls, .reveal .progress, .reveal .slide-number { display: none !important; }
+.deck-chrome {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; pointer-events: none;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 max(18px, 2.2vw) max(12px, 1.3vw); font-family: var(--mono); font-size: max(11px, 0.78vw); letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--muted);
+}
+.deck-chrome .brand { display: flex; gap: 0.9em; align-items: center; }
+.deck-chrome .brand b { color: var(--text); letter-spacing: 0.24em; }
+.deck-chrome .brand .sep { width: 1.6em; height: 1px; background: var(--dim); }
+.deck-chrome .nav { display: flex; align-items: center; gap: 0.6em; pointer-events: auto; }
+.deck-chrome .count { min-width: 5.5em; text-align: center; font-variant-numeric: tabular-nums; }
+.deck-chrome .count b { color: var(--text); }
+.deck-chrome button {
+  all: unset; cursor: pointer; width: 2.3em; height: 2.3em; border-radius: 50%; display: grid; place-items: center;
+  color: var(--text); background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.16); transition: all 0.2s;
+}
+.deck-chrome button:hover { color: var(--bg); background: var(--cyan); border-color: var(--cyan); box-shadow: 0 0 18px rgba(62, 230, 255, 0.6); }
+.deck-chrome button:disabled { opacity: 0.25; cursor: default; background: transparent; color: var(--muted); box-shadow: none; border-color: rgba(255, 255, 255, 0.1); }
+.deck-chrome svg { width: 1.1em; height: 1.1em; }
+.deck-bar { position: fixed; left: 0; bottom: 0; height: 2px; z-index: 31; background: linear-gradient(90deg, var(--blue), var(--cyan)); box-shadow: 0 0 12px var(--cyan); transition: width 0.5s var(--ease); }
+.reveal-print .deck-chrome, .reveal-print .deck-bar, html.print-pdf .deck-chrome, html.print-pdf .deck-bar { display: none; }
 </style>
 </head>
 <body>
 <div class="reveal"><div class="slides">
-<section data-markdown data-separator="^\r?\n---\r?\n$" data-separator-notes="^Note:">
-<textarea data-template>
 {{slides}}
-</textarea>
-</section>
 </div></div>
+
+<div class="deck-chrome" aria-hidden="false">
+  <div class="brand"><b>Maton</b><span class="sep"></span><span id="deck-section"></span></div>
+  <div class="nav">
+    <button id="deck-prev" aria-label="Previous slide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <span class="count" id="deck-count"></span>
+    <button id="deck-next" aria-label="Next slide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+</div>
+<div class="deck-bar" id="deck-bar"></div>
+
 <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/math/math.js"></script>
 <script>
+/* ---------- chrome ---------- */
+function chrome() {
+  const total = Reveal.getTotalSlides();
+  const index = Reveal.getSlidePastCount();
+  const pad = n => String(n).padStart(2, '0');
+  document.getElementById('deck-count').innerHTML = `<b>${pad(index + 1)}</b> / ${pad(total)}`;
+  document.getElementById('deck-bar').style.width = `${(100 * (index + 1)) / total}%`;
+  const slide = Reveal.getCurrentSlide();
+  document.getElementById('deck-section').textContent = slide?.dataset.section || '';
+  document.getElementById('deck-prev').disabled = Reveal.isFirstSlide() && !Reveal.availableFragments().prev;
+  document.getElementById('deck-next').disabled = Reveal.isLastSlide() && !Reveal.availableFragments().next;
+  document.querySelector('.deck-chrome').style.opacity = slide?.dataset.chrome === 'off' ? 0 : 1;
+}
+document.getElementById('deck-prev').onclick = () => Reveal.prev();
+document.getElementById('deck-next').onclick = () => Reveal.next();
+
+/* ---------- stagger: .in children get --i in document order ---------- */
+function stagger() {
+  document.querySelectorAll('.reveal .slides > section').forEach(section => {
+    section.querySelectorAll('.in, .draw').forEach((el, i) => { if (!el.style.getPropertyValue('--i')) el.style.setProperty('--i', i); });
+  });
+}
+
+/* ---------- markers: SVG draws marker-end only on a path's last subpath, so split them ---------- */
+function splitMarkers() {
+  document.querySelectorAll('.reveal svg path[marker-end]').forEach(path => {
+    const parts = path.getAttribute('d').trim().split(/(?=M)/).map(d => d.trim()).filter(Boolean);
+    if (parts.length < 2) return;
+    for (const d of parts) {
+      const copy = path.cloneNode(false);
+      copy.setAttribute('d', d);
+      path.parentNode.insertBefore(copy, path);
+    }
+    path.remove();
+  });
+}
+
+/* ---------- stepper: .steps items light up with the slide's fragment position ---------- */
+function steps() {
+  const slide = Reveal.getCurrentSlide();
+  slide?.querySelectorAll('.steps').forEach(list => {
+    const f = Reveal.getIndices().f;
+    const active = f === undefined || f < 0 ? 0 : f + 1;
+    [...list.children].forEach((item, i) => item.classList.toggle('active', i === active));
+  });
+}
+
+/* ---------- seeded random ---------- */
+function rng(seed) {
+  let s = seed >>> 0 || 1;
+  return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
+}
+
+/* ---------- course thumbnails: <svg class="course" data-terrain='{"block":0.25,...}' data-seed="3"> ---------- */
+function courses() {
+  document.querySelectorAll('svg.course').forEach(svg => {
+    const t = JSON.parse(svg.dataset.terrain || '{}');
+    const r = rng(+svg.dataset.seed || 7);
+    const slots = t.slots ?? 6, spacing = t.spacing ?? 1, start = t.start ?? 1, runout = t.runout ?? 1;
+    const length = start + slots * spacing + runout, extra = 0.6;
+    const W = 300, ppm = W / (length + extra), H = 110, floor = 62;
+    const ex = 3.2, X = x => x * ppm, Y = y => floor - y * ppm * ex;
+    let solid = [[0, 0, start]], blocks = [];
+    let x = start;
+    for (let i = 0; i < slots; i++, x += spacing) {
+      const p = r();
+      if (t.pit && i === Math.floor(slots / 2)) {
+        const w = t.pit[0], c = x + spacing / 2;
+        solid.push([0, x, c - w / 2]); solid.push([0, c + w / 2, x + spacing]); solid.push(['pit', c - w / 2, c + w / 2, t.pit[1]]);
+        continue;
+      }
+      if (p < (t.block || 0)) {
+        const w = (t.bw || 0.3) * (0.5 + 0.5 * r()), h = (t.bh || 0.1) * (0.5 + 0.5 * r());
+        const o = x + (spacing - w) * r();
+        solid.push([0, x, x + spacing]); blocks.push([o, o + w, h]);
+      } else if (p < (t.block || 0) + (t.gap || 0)) {
+        const w = (t.gw || 0.3) * (0.5 + 0.5 * r()), o = x + (spacing - w) * r();
+        solid.push([0, x, o]); solid.push([0, o + w, x + spacing]); solid.push(['gap', o, o + w, t.gh || 1]);
+      } else solid.push([0, x, x + spacing]);
+    }
+    solid.push([0, x, length + extra]);
+    const cyan = 'var(--cyan)';
+    let g = '';
+    for (const s of solid) {
+      if (s[0] === 'gap' || s[0] === 'pit') {
+        const deep = Math.min(s[3] * ppm * ex, H - floor), shallow = s[3] * ppm * ex < H - floor;
+        const id = 'f' + Math.floor(r() * 1e9);
+        g += `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ee6ff" stop-opacity="0.9"/><stop offset="1" stop-color="#3ee6ff" stop-opacity="0"/></linearGradient></defs>`;
+        g += `<path d="M${X(s[1])} ${floor} V${floor + deep} M${X(s[2])} ${floor} V${floor + deep}" stroke="url(#${id})" stroke-width="1.5" fill="none"/>`;
+        if (s[0] === 'pit' || shallow) g += `<rect x="${X(s[1])}" y="${floor}" width="${X(s[2]) - X(s[1])}" height="${deep}" fill="rgba(62,230,255,0.03)"/><path d="M${X(s[1])} ${floor} V${floor + deep} H${X(s[2])} V${floor}" stroke="${cyan}" stroke-width="1.5" fill="none"/>`;
+      } else {
+        g += `<rect x="${X(s[1])}" y="${floor}" width="${X(s[2]) - X(s[1])}" height="${H - floor}" fill="rgba(62,230,255,0.06)"/>`;
+        g += `<path d="M${X(s[1])} ${floor} H${X(s[2])}" stroke="${cyan}" stroke-width="1.5"/>`;
+      }
+    }
+    for (const b of blocks) g += `<rect x="${X(b[0])}" y="${Y(b[2])}" width="${X(b[1]) - X(b[0])}" height="${floor - Y(b[2])}" fill="rgba(62,230,255,0.14)" stroke="${cyan}" stroke-width="1.5"/>`;
+    // start and finish markers
+    g += `<path d="M${X(length)} ${floor - 44} V${floor}" stroke="var(--gold)" stroke-width="2" stroke-dasharray="3 3"/>`;
+    g += `<path d="M${X(length)} ${floor - 44} l12 5 -12 5z" fill="var(--gold)"/>`;
+    g += `<path d="M${X(0.45)} ${floor - 40} v12" stroke="var(--blue)" stroke-width="8" stroke-linecap="round"/><path d="M${X(0.45)} ${floor - 26} l-6 22 M${X(0.45)} ${floor - 26} l6 22" stroke="#6f8dff" stroke-width="3.5" stroke-linecap="round"/>`;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = g;
+  });
+}
+
+/* ---------- heatmap: a .heatmap div holding a JSON script tag {columns, rows, max} ---------- */
+function heatmaps() {
+  document.querySelectorAll('.heatmap').forEach(el => {
+    const spec = JSON.parse(el.querySelector('script').textContent);
+    const max = spec.max ?? 10;
+    el.style.gridTemplateColumns = `220px repeat(${spec.columns.length}, 1fr) ${spec.rows.some(r => r.note) ? '150px' : ''}`;
+    let html = '<div></div>' + spec.columns.map(c => `<div class="h"><b>${c[0]}</b>${c[1] || ''}</div>`).join('');
+    if (spec.rows.some(r => r.note)) html += '<div class="h" style="text-align:right">' + (spec.noteHeader || '') + '</div>';
+    let i = 0;
+    for (const row of spec.rows) {
+      html += `<div class="name" style="color:var(--${row.key})"><span class="dot"></span><span style="color:var(--text)">${row.name}</span></div>`;
+      for (const [j, v] of row.values.entries()) {
+        const f = v == null ? 0 : v / max;
+        const cls = v == null ? 'zero' : v === 0 ? 'zero' : f >= 0.65 ? 'hi' : f < 0.35 ? 'low' : '';
+        html += `<div class="cell ${cls}" style="--v:${f};--i:${i++}" title="${row.name} · ${spec.columns[j][0]}: ${v ?? '–'} / ${max}">${v ?? '–'}</div>`;
+      }
+      if (spec.rows.some(r => r.note)) html += `<div class="note">${row.note || ''}</div>`;
+    }
+    el.insertAdjacentHTML('beforeend', html);
+  });
+}
+
+/* ---------- procedural walker: <canvas class="walker-scene"> ---------- */
+function walkerScene(canvas) {
+  const r = rng(+canvas.dataset.seed || 11);
+  const ctx = canvas.getContext('2d');
+  const thigh = 0.35, shin = 0.35, footR = 0.075, torso = 0.3;
+  const S = 0.46, T = 0.5, v = S / T;
+  // terrain: solid pieces [x0, x1, top]
+  const pieces = [[-10, 2.5, 0]];
+  let edge = 2.5;
+  function extend(to) {
+    while (edge < to) {
+      const p = r(), w = 0.8 + 0.5 * r();
+      if (p < 0.34) {
+        const bw = 0.3 + 0.25 * r(), bh = 0.06 + 0.1 * r(), o = edge + 0.15 + (w - bw - 0.3) * r();
+        pieces.push([edge, edge + w, 0], [o, o + bw, bh]);
+      } else if (p < 0.5) {
+        const gw = 0.16 + 0.12 * r(), o = edge + 0.2 + (w - gw - 0.4) * r();
+        pieces.push([edge, o, 0], [o + gw, edge + w, 0]);
+      } else pieces.push([edge, edge + w, 0]);
+      edge += w;
+    }
+  }
+  const ground = x => { let g = -Infinity; for (const p of pieces) if (x >= p[0] && x <= p[1]) g = Math.max(g, p[2]); return g; };
+  const safe = x => { const g = ground(x); return isFinite(g) && ground(x - 0.1) === g && ground(x + 0.1) === g; };
+  const plants = new Map();
+  function plant(k) {
+    if (plants.has(k)) return plants.get(k);
+    let x = k * S;
+    if (k > -3) x = Math.max(x, plant(k - 1)[0] + 0.12);
+    extend(x + 6);
+    while (!safe(x)) x += 0.02;
+    const p = [x, ground(x) + footR];
+    plants.set(k, p);
+    return p;
+  }
+  function foot(q, t) {
+    let k = Math.floor(t / T + 0.55); if (((k % 2) + 2) % 2 !== q) k -= 1;
+    const a = plant(k), stanceEnd = (k + 0.55) * T;
+    if (t < stanceEnd) return a;
+    const b = plant(k + 2), s = Math.min(1, (t - stanceEnd) / (0.9 * T)), e = s * s * (3 - 2 * s);
+    let top = Math.max(a[1], b[1]);
+    for (let x = a[0]; x <= b[0]; x += 0.04) top = Math.max(top, ground(x) + footR);
+    return [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e + (top - Math.max(a[1], b[1]) + 0.1) * Math.sin(Math.PI * s)];
+  }
+  function ik(h, f) {
+    const dx = f[0] - h[0], dy = f[1] - h[1];
+    const d = Math.min(Math.hypot(dx, dy), thigh + shin - 1e-4);
+    const a = Math.atan2(dy, dx), b = Math.acos((thigh * thigh + d * d - shin * shin) / (2 * thigh * d));
+    return [h[0] + thigh * Math.cos(a + b), h[1] + thigh * Math.sin(a + b)];
+  }
+  function ray(o, ang) {
+    const dx = Math.cos(ang), dy = Math.sin(ang);
+    for (let s = 0.05; s <= 3; s += 0.015) {
+      const x = o[0] + dx * s, y = o[1] + dy * s;
+      if (y <= ground(x)) return [x, y, s];
+    }
+    return [o[0] + dx * 3, o[1] + dy * 3, null];
+  }
+  let hipY = 0.73, t0 = null, w = 0, h = 0;
+  function resize() {
+    const dpr = 2;
+    w = canvas.offsetWidth; h = canvas.offsetHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!canvas.closest('section')?.classList.contains('present')) { t0 = null; return; }
+    if (!w) resize();
+    if (t0 === null) t0 = now - (canvas._t || 0) * 1000;
+    const t = (now - t0) / 1000; canvas._t = t;
+    const bx = v * t;
+    const fl = foot(0, t), fr = foot(1, t);
+    const target = Math.max((fl[1] + fr[1]) / 2, Math.max(fl[1], fr[1]) - 0.08) - footR + 0.71 + 0.018 * Math.cos(4 * Math.PI * t / (2 * T));
+    hipY += (target - hipY) * 0.12;
+    const hip = [bx, hipY];
+    const lean = 0.1;
+    const top = [hip[0] + torso * Math.sin(lean), hip[1] + torso * Math.cos(lean)];
+    const eye = [(hip[0] + top[0]) / 2, (hip[1] + top[1]) / 2];
+    const ppm = h / 2.35, cam = bx - (w / ppm) * (+canvas.dataset.anchor || 0.3);
+    const X = x => (x - cam) * ppm, Y = y => h * 0.74 - y * ppm;
+    extend(cam + w / ppm + 2);
+    ctx.clearRect(0, 0, w, h);
+    // terrain
+    const visible = pieces.filter(p => p[1] > cam - 1 && p[0] < cam + w / ppm + 1);
+    const grad = ctx.createLinearGradient(0, Y(0), 0, h);
+    grad.addColorStop(0, 'rgba(62,230,255,0.16)'); grad.addColorStop(1, 'rgba(62,230,255,0)');
+    ctx.fillStyle = grad;
+    for (const p of visible) if (p[2] === 0) ctx.fillRect(X(p[0]), Y(0), X(p[1]) - X(p[0]), h - Y(0)); else ctx.fillRect(X(p[0]), Y(p[2]), X(p[1]) - X(p[0]), Y(0) - Y(p[2]));
+    ctx.save();
+    ctx.strokeStyle = '#3ee6ff'; ctx.lineWidth = 1.6; ctx.shadowColor = '#3ee6ff'; ctx.shadowBlur = 12;
+    const xs = [...new Set(visible.flatMap(p => [p[0], p[1]]))].sort((a, b) => a - b);
+    ctx.beginPath();
+    let prev = null;
+    for (let i = 0; i + 1 < xs.length; i++) {
+      const top = ground((xs[i] + xs[i + 1]) / 2);
+      if (!isFinite(top)) { if (prev !== null) ctx.lineTo(X(xs[i]), h); prev = null; continue; }
+      if (prev === null) ctx.moveTo(X(xs[i]), h);
+      ctx.lineTo(X(xs[i]), Y(top)); ctx.lineTo(X(xs[i + 1]), Y(top));
+      prev = top;
+    }
+    if (prev !== null) ctx.lineTo(X(xs[xs.length - 1]), h);
+    ctx.stroke();
+    ctx.restore();
+    // lidar: 9 rays, straight down to 15° above forward, rotating with the torso
+    for (let i = 0; i < 9; i++) {
+      const ang = -Math.PI / 2 + (i / 8) * (Math.PI / 2 + Math.PI / 12) - lean;
+      const [x, y, s] = ray(eye, ang);
+      const g = ctx.createLinearGradient(X(eye[0]), Y(eye[1]), X(x), Y(y));
+      g.addColorStop(0, 'rgba(255,200,87,0.5)'); g.addColorStop(1, s ? `rgba(255,200,87,${0.25 + 0.5 * (1 - s / 3)})` : 'rgba(255,200,87,0)');
+      ctx.strokeStyle = g; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(X(eye[0]), Y(eye[1])); ctx.lineTo(X(x), Y(y)); ctx.stroke();
+      if (s) { ctx.save(); ctx.fillStyle = '#ffd77a'; ctx.shadowColor = '#ffc857'; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(X(x), Y(y), 3.2, 0, 7); ctx.fill(); ctx.restore(); }
+    }
+    // walker: far leg darker, glow
+    const limb = (a, b, rad, color) => { ctx.strokeStyle = color; ctx.lineWidth = 2 * rad * ppm; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(X(a[0]), Y(a[1])); ctx.lineTo(X(b[0]), Y(b[1])); ctx.stroke(); };
+    ctx.save(); ctx.shadowColor = '#5b7cff'; ctx.shadowBlur = 22;
+    for (const [f, color] of [[fr, '#3a50b8'], [fl, '#6f8dff']]) {
+      const knee = ik(hip, [f[0] - 0.0, f[1]]);
+      limb(hip, knee, 0.045, color); limb(knee, f, 0.035, color);
+      limb([f[0] - 0.06, f[1]], [f[0] + 0.06, f[1]], footR * 0.9, color);
+      if (color === '#3a50b8') limb([hip[0], hip[1]], top, 0.09, '#5b7cff');
+    }
+    ctx.restore();
+    ctx.fillStyle = '#ffd77a'; ctx.beginPath(); ctx.arc(X(eye[0]), Y(eye[1]), 3, 0, 7); ctx.fill();
+  }
+  new ResizeObserver(() => { w = 0; }).observe(canvas);
+  requestAnimationFrame(frame);
+}
+
 Reveal.initialize({
-  width: 1280, height: 720, margin: 0.06, center: false,
-  hash: true, slideNumber: 'c/t', transition: 'none',
-  plugins: [RevealMarkdown, RevealNotes],
+  width: 1280, height: 720, margin: 0, minScale: 0.2, maxScale: 3,
+  center: false, hash: true, controls: false, progress: false, slideNumber: false,
+  transition: 'fade', transitionSpeed: 'default', backgroundTransition: 'fade',
+  viewDistance: 3, preloadIframes: false,
+  katex: { local: false, version: 'latest', delimiters: [{ left: '$$', right: '$$', display: true }, { left: '\\(', right: '\\)', display: false }] },
+  plugins: [RevealNotes, RevealMath.KaTeX],
+}).then(() => {
+  splitMarkers(); stagger(); courses(); heatmaps(); steps();
+  document.querySelectorAll('canvas.walker-scene').forEach(walkerScene);
+  chrome();
 });
+for (const event of ['slidechanged', 'fragmentshown', 'fragmenthidden']) Reveal.on(event, () => { chrome(); steps(); });
 </script>
 </body>
 </html>
