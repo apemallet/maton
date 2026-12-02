@@ -1,12 +1,11 @@
-"""Build the reveal.js talk: inline Markdown slides, copy referenced data/ media."""
+"""Build the reveal.js talk: inline the HTML slides, copy referenced data/ media."""
 
-import html
 from pathlib import Path
 import re
 import shutil
 
-# Only real references (`src="data/..."`, `](data/...)`) count; prose mentions do not.
-MEDIA = re.compile(r'(?<=src=")data/[^"]+|(?<=\]\()data/[^)\s]+')
+# Only attribute references (`src="data/..."`, `poster=`, `data-src=`) count; prose mentions do not.
+MEDIA = re.compile(r'(?<=\ssrc=")data/[^"]+|(?<=\sposter=")data/[^"]+|(?<=\sdata-src=")data/[^"]+')
 PLACEHOLDER = '{{slides}}'
 
 
@@ -28,8 +27,7 @@ def build(slides: Path, template: Path, output: Path, root: Path = Path('.')) ->
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
     text = MEDIA.sub(lambda match: 'media/' + match.group(0).removeprefix('data/'), slides.read_text(encoding='utf-8'))
-    # The Markdown lives in a <textarea>; escaping keeps `</textarea>` and `&` literal.
-    (output / 'index.html').write_text(page.replace(PLACEHOLDER, html.escape(text, quote=False)), encoding='utf-8')
+    (output / 'index.html').write_text(page.replace(PLACEHOLDER, text), encoding='utf-8')
 
 
 def main() -> None:

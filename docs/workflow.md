@@ -10,7 +10,7 @@ train/ + evaluation settings → eval/{evaluation}/
 train/ metrics → plots/training.png   (return and curriculum level vs transitions)
 saved episode → render/{evaluation}/episode-0000.mp4
 walker → data/walkers/{walker}/{zero,neutral}.png
-talk/slides.md + referenced data/ media → data/talk/index.html
+talk/slides.html + referenced data/ media → data/talk/index.html
 ```
 
 Each job selects exactly one algorithm and contains only its trainer table.

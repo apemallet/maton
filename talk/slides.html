@@ -1,0 +1,669 @@
+<!--
+  Maton talk. One <section> per slide; speaker notes in <aside class="notes"> (press S).
+  Media: a src, data-src or poster attribute pointing into data/ is built by Snakemake and copied in.
+  Helpers (see template.html): .in (animated entrance), .panel, .chip, .frame + .label/.verdict (videos),
+  .figure (light matplotlib PNG shown dark), .placeholder (visual still to come), .heatmap (JSON spec),
+  svg.course (procedural course thumbnail), canvas.walker-scene (animated walker).
+  data-section names the footer label.
+-->
+
+<!-- ============================================================ title -->
+<section class="bleed" data-section="Intro" data-chrome="off">
+  <canvas class="walker-scene hero-canvas" data-seed="5" data-anchor="0.56" style="height:380px"></canvas>
+  <div class="hero-copy">
+    <p class="kicker in">Class project · Reinforcement learning</p>
+    <h1 class="in"><span class="grad">Maton</span></h1>
+    <p class="lede in" style="margin-top:24px">Teaching a simulated walker to cross obstacle courses,<br>with and without a <em>world model</em>.</p>
+    <div class="row in" style="gap:10px; margin-top:28px">
+      <span class="chip"><i class="c-tdmpc2"></i>TD-MPC2</span>
+      <span class="chip"><i class="c-dreamer"></i>DreamerV3</span>
+      <span class="chip"><i class="c-sac"></i>SAC</span>
+      <span class="chip"><i class="c-ppo"></i>PPO</span>
+    </div>
+  </div>
+  <p class="tiny" style="position:absolute; right:76px; top:82px; text-align:right; line-height:1.8">Mason Bott<br>Simon Walker</p>
+  <aside class="notes">One sentence: can a learned world model make a walker cope with terrain it has never seen better than model-free RL?</aside>
+</section>
+
+<!-- ============================================================ question -->
+<section data-section="Question">
+  <p class="kicker in">Research question</p>
+  <h2 class="in">Does learning a <em>world model</em> help an agent handle conditions it never trained on?</h2>
+  <div class="grid g3" style="margin-top:44px">
+    <div class="panel glow in">
+      <svg viewBox="0 0 240 90" class="diagram" style="height:90px">
+        <path d="M0 70 H40 V52 H70 V70 H110 M140 70 H170 V44 H200 V70 H240" stroke="var(--cyan)" stroke-width="2.5" fill="none"/>
+        <path d="M110 70 V90 M140 70 V90" stroke="var(--cyan)" stroke-width="2.5" opacity="0.4"/>
+        <path d="M225 30 V70" stroke="var(--gold)" stroke-width="2" stroke-dasharray="3 3"/><path d="M225 30 l14 6 -14 6z" fill="var(--gold)"/>
+      </svg>
+      <p class="tag" style="margin-top:14px">01 · now</p>
+      <h3 style="margin-top:4px">Unseen courses</h3>
+      <p>New obstacle layouts, never sampled in training.</p>
+    </div>
+    <div class="panel in" style="opacity:.75">
+      <svg viewBox="0 0 240 90" class="diagram" style="height:90px">
+        <path d="M0 70 H240" stroke="var(--cyan)" stroke-width="2.5"/>
+        <path d="M70 8 V52" stroke="var(--muted)" stroke-width="3" stroke-linecap="round"/><path d="M60 42 l10 14 10 -14" fill="none" stroke="var(--muted)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="86" y="36" class="lbl">g</text>
+        <path d="M130 62 h70" stroke="var(--muted)" stroke-width="3" stroke-linecap="round"/><path d="M190 54 l12 8 -12 8" fill="none" stroke="var(--muted)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="150" y="48" class="lbl">μ</text>
+      </svg>
+      <p class="tag" style="margin-top:14px">02 · stretch</p>
+      <h3 style="margin-top:4px">Unseen physics</h3>
+      <p>Different gravity and friction.</p>
+    </div>
+    <div class="panel in" style="opacity:.75">
+      <svg viewBox="0 0 240 90" class="diagram" style="height:90px">
+        <path d="M0 80 H240" stroke="var(--cyan)" stroke-width="2.5"/>
+        <g stroke="var(--blue)" stroke-width="7" stroke-linecap="round" fill="none">
+          <path d="M80 34 H160"/><path d="M88 34 l-8 22 6 22 M104 34 l8 22 -6 22 M138 34 l-8 22 6 22 M154 34 l8 22 -6 22"/>
+        </g>
+      </svg>
+      <p class="tag" style="margin-top:14px">03 · stretch</p>
+      <h3 style="margin-top:4px">Unseen bodies</h3>
+      <p>New walker shapes: more legs, new joints.</p>
+    </div>
+  </div>
+  <div class="row in" style="margin-top:40px; gap:16px; align-items:center">
+    <span class="tag">World model</span><span class="chip"><i class="c-tdmpc2"></i>TD-MPC2</span><span class="chip"><i class="c-dreamer"></i>DreamerV3</span>
+    <span style="flex:1; text-align:center" class="mono dim">vs</span>
+    <span class="tag">Model-free</span><span class="chip"><i class="c-sac"></i>SAC</span><span class="chip"><i class="c-ppo"></i>PPO</span>
+  </div>
+  <aside class="notes">Proposal: zero-shot generalisation, in this order. Today the first axis is live; physics and bodies are supported by the environment but not yet run.</aside>
+</section>
+
+<!-- ============================================================ environment -->
+<section data-section="Environment">
+  <p class="kicker in">Environment</p>
+  <h2 class="in">A planar biped in MuJoCo MJX</h2>
+  <div class="row" style="gap:40px; margin-top:6px">
+    <div class="in" style="width:500px; margin-top:-10px">
+      <svg viewBox="40 60 620 460" class="diagram">
+        <defs>
+          <linearGradient id="ray" x1="0" x2="1"><stop offset="0" stop-color="#ffc857" stop-opacity="0.75"/><stop offset="1" stop-color="#ffc857" stop-opacity="0.05"/></linearGradient>
+          <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <!-- terrain -->
+        <rect x="40" y="480" width="620" height="40" fill="rgba(62,230,255,0.07)"/>
+        <rect x="480" y="440" width="80" height="40" fill="rgba(62,230,255,0.14)" stroke="var(--cyan)" stroke-width="2"/>
+        <path d="M40 480 H480 M560 480 H660" stroke="var(--cyan)" stroke-width="2" filter="url(#glow)"/>
+        <!-- lidar: 9 rays, straight down to 15° above forward -->
+        <g stroke-width="1.6">
+          <path d="M233 239 L233 480 M233 239 L289 480 M233 239 L352 480 M233 239 L431 480 M233 239 L496 440" stroke="#ffc857" stroke-opacity="0.55"/>
+          <path d="M233 239 L640 423 M233 239 L640 320 M233 239 L640 226 M233 239 L640 130" stroke="url(#ray)"/>
+          <g fill="#ffd77a" filter="url(#glow)"><circle cx="233" cy="480" r="4"/><circle cx="289" cy="480" r="4"/><circle cx="352" cy="480" r="4"/><circle cx="431" cy="480" r="4"/><circle cx="496" cy="440" r="4"/></g>
+        </g>
+        <!-- walker (to scale: 260 px per metre) -->
+        <g stroke-linecap="round" filter="url(#glow)">
+          <path d="M230 278 L230 369 L203 456" stroke="#3a50b8" stroke-width="20"/>
+          <path d="M182 456 H224" stroke="#3a50b8" stroke-width="34"/>
+          <path d="M230 278 L236 200" stroke="#5b7cff" stroke-width="47"/>
+          <path d="M230 278 L260 364" stroke="#6f8dff" stroke-width="23"/><path d="M260 364 L262 455" stroke="#6f8dff" stroke-width="18"/>
+          <path d="M241 455 H283" stroke="#6f8dff" stroke-width="34"/>
+        </g>
+        <!-- joints, sensors -->
+        <g fill="var(--bg)" stroke="var(--text)" stroke-width="2.5"><circle cx="230" cy="278" r="7"/><circle cx="260" cy="364" r="7"/><circle cx="230" cy="369" r="6"/></g>
+        <circle cx="262" cy="472" r="6" fill="var(--good)"/><circle cx="203" cy="473" r="6" fill="var(--good)"/>
+        <text x="150" y="282" class="lbl" text-anchor="end">hip ×2</text><path d="M156 278 H218" stroke="var(--dim)" stroke-width="1"/>
+        <text x="150" y="374" class="lbl" text-anchor="end">knee ×2</text><path d="M156 370 H220" stroke="var(--dim)" stroke-width="1"/>
+        <text x="150" y="506" class="lbl" text-anchor="end">foot contact</text><path d="M156 502 H190 L200 482" stroke="var(--dim)" stroke-width="1" fill="none"/>
+        <text x="520" y="96" class="lbl" style="fill:var(--gold)">9 lidar rays · 3 m</text>
+        <!-- height -->
+        <path d="M110 177 V480" stroke="var(--dim)" stroke-width="1.2"/><path d="M102 177 H118 M102 480 H118" stroke="var(--dim)" stroke-width="1.2"/>
+        <text x="96" y="334" class="lbl" text-anchor="end">1.16 m</text>
+      </svg>
+    </div>
+    <div class="fill stack" style="margin-top:10px">
+      <div class="in">
+        <p class="tag">Observe · 53 floats</p>
+        <div style="display:flex; height:34px; margin-top:10px; border-radius:8px; overflow:hidden; gap:2px">
+          <div style="flex:40; background:linear-gradient(90deg,#5b7cff,#7b95ff)"></div>
+          <div style="flex:2; background:#a78bfa"></div>
+          <div style="flex:2; background:var(--good)"></div>
+          <div style="flex:9; background:var(--gold)"></div>
+        </div>
+        <div style="display:flex; gap:2px; margin-top:8px" class="small">
+          <div style="flex:40">Joint &amp; torso angles + rates<br><span class="dim mono" style="font-size:13px">sin/cos, 2 harmonics · 40</span></div>
+          <div style="flex:13; text-align:right; white-space:nowrap">vel · contact · <span class="c-gold">lidar</span><br><span class="dim mono" style="font-size:13px">2 · 2 · 9</span></div>
+        </div>
+      </div>
+      <hr class="rule in">
+      <div class="in">
+        <p class="tag">Act · 4 joint targets</p>
+        <svg viewBox="0 0 640 70" class="diagram" style="margin-top:10px">
+          <rect x="0" y="10" width="150" height="50" rx="10" class="node"/><text x="75" y="41" text-anchor="middle">policy</text>
+          <rect x="245" y="10" width="150" height="50" rx="10" class="node"/><text x="320" y="41" text-anchor="middle">PD control</text>
+          <rect x="490" y="10" width="150" height="50" rx="10" class="node" style="stroke:var(--cyan)"/><text x="565" y="41" text-anchor="middle">MJX physics</text>
+          <path d="M150 35 H245 M395 35 H490" class="flow" stroke="var(--cyan)"/>
+          <text x="197" y="24" class="lbl" text-anchor="middle">25 Hz</text><text x="442" y="24" class="lbl" text-anchor="middle">100 Hz</text>
+        </svg>
+      </div>
+      <hr class="rule in">
+      <div class="in row" style="gap:10px; flex-wrap:wrap">
+        <span class="chip">TOML-defined bodies</span><span class="chip">JAX-batched envs</span><span class="chip">no height or x in the observation</span>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Planar: x, z, pitch. Observation is egocentric: no absolute height or course position, so the policy must read the terrain through lidar. Position control: actions are PD joint targets.</aside>
+</section>
+
+<!-- ============================================================ objective -->
+<section data-section="Objective">
+  <p class="kicker in">Objective</p>
+  <div class="row in" style="justify-content:space-between; align-items:baseline">
+    <h2 style="margin:0">What the agent maximises</h2>
+    <div class="eq muted" style="font-size:28px">\(\displaystyle \max_\pi\ \mathbb{E}\Big[\textstyle\sum_t \gamma^t\, r_t\Big]\)</div>
+  </div>
+  <div class="panel glow in" style="margin-top:26px; padding:26px 30px 20px">
+    <div class="eq" style="text-align:center">
+      \(r_t \;=\; \textcolor{#3ee6ff}{\Phi(s_{t+1}) - \Phi(s_t)} \;+\; \textcolor{#7b95ff}{u\,\Delta t\,P(s_{t+1})} \;-\; \textcolor{#93a3b8}{c\,\overline{a_t^{\,2}}} \;+\; \textcolor{#ffc857}{R\;\mathbb{1}[\text{finish upright}]} \;-\; \textcolor{#ff6b6b}{\lambda\,\tfrac{W_t}{m g}}\)
+    </div>
+    <div class="eq-terms">
+      <div style="color:var(--cyan)"><b>Progress</b><span>potential-based, k = 20</span></div>
+      <div style="color:#7b95ff"><b>Posture</b><span>stay tall, u = 0.1</span></div>
+      <div style="color:var(--muted)"><b>Effort</b><span>c = 10⁻⁴</span></div>
+      <div style="color:var(--gold)"><b>Finish</b><span>R = 25</span></div>
+      <div style="color:var(--bad)"><b>Work</b><span>λ = 2, efficiency level only</span></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:22px; gap:22px">
+    <div class="panel in fill" style="padding:18px 22px">
+      <div class="row" style="justify-content:space-between; align-items:flex-start; gap:20px">
+        <div class="eq" style="font-size:24px">\(\Phi(s) = \textcolor{#3ee6ff}{k \cdot \min(x, L)} \cdot P(s)\)</div>
+        <div class="eq" style="font-size:24px">\(P(s) = \underbrace{\mathrm{clip}\big(\tfrac{h - 0.4H}{0.4H}\big)}_{\text{tall}} \cdot \underbrace{\max(\cos\theta, 0)}_{\text{upright}}\)</div>
+      </div>
+      <svg viewBox="0 0 640 104" class="diagram draw" style="margin-top:2px">
+        <path d="M20 92 H620" class="edge" style="stroke:var(--dim)"/>
+        <path d="M20 92 L230 54 L262 90 L300 90 L340 46 L500 18 H620" fill="none" stroke="var(--cyan)" stroke-width="2.5"/>
+        <path d="M500 6 V96" stroke="var(--gold)" stroke-width="1.5" stroke-dasharray="3 4"/>
+        <text x="200" y="40" class="lbl" text-anchor="middle" style="fill:var(--bad)">fall: Φ drops</text>
+        <text x="352" y="78" class="lbl">get up: restored</text>
+        <text x="510" y="44" class="lbl" style="fill:var(--gold)">finish</text>
+        <text x="620" y="86" class="lbl" text-anchor="end">x</text>
+        <text x="16" y="18" class="lbl">Φ</text>
+      </svg>
+    </div>
+    <div class="panel in" style="width:330px; padding:18px 22px">
+      <p class="tag" style="margin-bottom:12px">Episode ends when</p>
+      <div class="stack" style="font-size:18px">
+        <div><span class="c-good mono">✓</span>&nbsp; crosses the finish line upright</div>
+        <div><span class="c-bad mono">✗</span>&nbsp; fallen for 1 s · sunk 0.5 m</div>
+        <div><span class="c-bad mono">✗</span>&nbsp; leaves the course backwards</div>
+        <div><span class="muted mono">⏱</span>&nbsp; time limit (truncation)</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Progress is a potential difference, so the return telescopes to roughly k·L·P at the end: no reward farming by rocking back and forth. Multiplying progress by posture P means falling forfeits progress already earned, and getting back up restores it. The work term (mechanical work over body weight) only switches on in the efficiency level of No Man's Land.</aside>
+</section>
+
+<!-- ============================================================ curriculum -->
+<section data-section="Curriculum">
+  <p class="kicker in">Curriculum</p>
+  <h2 class="in">Six levels on an 8 m course; promotion is earned</h2>
+  <div class="grid g3" style="gap:16px; margin-top:4px">
+    <div class="panel in" style="padding:14px 18px 10px"><div class="row" style="justify-content:space-between"><span class="tag">Level 1</span><span class="small">flat</span></div><svg class="course" data-seed="1" data-terrain='{}'></svg></div>
+    <div class="panel in" style="padding:14px 18px 10px"><div class="row" style="justify-content:space-between"><span class="tag">Level 2</span><span class="small">small blocks</span></div><svg class="course" data-seed="8" data-terrain='{"block":0.25,"bh":0.05,"bw":0.2}'></svg></div>
+    <div class="panel in" style="padding:14px 18px 10px"><div class="row" style="justify-content:space-between"><span class="tag">Level 3</span><span class="small">larger blocks</span></div><svg class="course" data-seed="2" data-terrain='{"block":0.5,"bh":0.12,"bw":0.3}'></svg></div>
+    <div class="panel in" style="padding:14px 18px 10px"><div class="row" style="justify-content:space-between"><span class="tag">Level 4</span><span class="small">shallow recesses</span></div><svg class="course" data-seed="10" data-terrain='{"block":0.3,"bh":0.12,"bw":0.3,"gap":0.2,"gh":0.15,"gw":0.25}'></svg></div>
+    <div class="panel in" style="padding:14px 18px 10px"><div class="row" style="justify-content:space-between"><span class="tag">Level 5</span><span class="small">deep gaps</span></div><svg class="course" data-seed="6" data-terrain='{"block":0.3,"bh":0.18,"bw":0.3,"gap":0.35,"gh":10,"gw":0.45}'></svg></div>
+    <div class="panel in" style="padding:14px 18px 10px"><div class="row" style="justify-content:space-between"><span class="tag">Level 6</span><span class="small c-bad">treacherous</span></div><svg class="course" data-seed="5" data-terrain='{"block":0.35,"bh":0.22,"bw":0.35,"gap":0.55,"gh":20,"gw":0.65}'></svg></div>
+  </div>
+  <div class="row in" style="margin-top:24px; gap:14px; align-items:center">
+    <span class="chip"><i class="c-good"></i>success = cross the finish line upright</span>
+    <span class="chip"><i class="c-cyan"></i>promote: 4 of the last 10</span>
+    <span class="chip"><i class="c-gold"></i>evaluate: 10 unseen courses per level</span>
+  </div>
+  <aside class="notes">Each 1 m slot independently draws a block, a gap or flat floor. A clear run-out before the finish means a lunge over the last obstacle cannot win. Evaluation uses course seeds never seen in training: that's the zero-shot test.</aside>
+</section>
+
+<!-- ============================================================ learners -->
+<section data-section="Learners">
+  <p class="kicker in">Four learners, one environment</p>
+  <h2 class="in">Model the world, or just learn to act?</h2>
+  <div class="grid g2" style="gap:22px; margin-top:8px">
+    <div class="in tag" style="padding-left:4px">Model-free</div>
+    <div class="in tag" style="padding-left:4px">World model</div>
+    <div class="panel in" style="border-color:rgba(244,114,168,.3)">
+      <div class="row" style="gap:22px; align-items:center">
+        <svg viewBox="0 0 150 90" class="diagram" style="width:150px; flex:none">
+          <rect x="4" y="30" width="44" height="30" rx="7" class="node"/><text x="26" y="50" text-anchor="middle" style="font-size:12px">env</text>
+          <rect x="100" y="30" width="44" height="30" rx="7" class="node" style="stroke:var(--ppo)"/><text x="122" y="50" text-anchor="middle" style="font-size:12px">π</text>
+          <path d="M48 38 C70 10 80 10 100 38" class="flow" stroke="var(--ppo)"/><path d="M100 52 C80 80 70 80 48 52" class="flow" stroke="var(--ppo)"/>
+        </svg>
+        <div><h3 class="c-ppo">PPO</h3><p>Fresh rollouts, one clipped update, then throw them away.</p></div>
+      </div>
+    </div>
+    <div class="panel in" style="border-color:rgba(167,139,250,.3)">
+      <div class="row" style="gap:22px; align-items:center">
+        <svg viewBox="0 0 150 90" class="diagram" style="width:150px; flex:none">
+          <circle cx="24" cy="45" r="16" class="node" style="stroke:var(--dreamer)"/><text x="24" y="50" text-anchor="middle" style="font-size:12px">M</text>
+          <path d="M40 45 C70 10 110 10 140 20 M40 45 C70 40 110 40 140 45 M40 45 C70 80 110 80 140 70" class="flow" stroke="var(--dreamer)"/>
+          <text x="96" y="90" class="lbl" text-anchor="middle" style="font-size:11px">dreams</text>
+        </svg>
+        <div><h3 class="c-dreamer">DreamerV3</h3><p>Learn a world model, then train the policy inside its dreams.</p></div>
+      </div>
+    </div>
+    <div class="panel in" style="border-color:rgba(245,181,68,.3)">
+      <div class="row" style="gap:22px; align-items:center">
+        <svg viewBox="0 0 150 90" class="diagram" style="width:150px; flex:none">
+          <rect x="4" y="30" width="40" height="30" rx="7" class="node"/><text x="24" y="50" text-anchor="middle" style="font-size:12px">env</text>
+          <path d="M58 28 v34 a14 5 0 0 0 28 0 v-34 a14 5 0 0 0 -28 0 a14 5 0 0 0 28 0" fill="rgba(245,181,68,.08)" stroke="var(--sac)" stroke-width="1.5"/>
+          <rect x="104" y="30" width="42" height="30" rx="7" class="node" style="stroke:var(--sac)"/><text x="125" y="50" text-anchor="middle" style="font-size:12px">π, Q</text>
+          <path d="M44 45 H58 M86 45 H104" class="flow" stroke="var(--sac)"/>
+        </svg>
+        <div><h3 class="c-sac">SAC</h3><p>Replay every transition; maximise reward <em>and</em> entropy.</p></div>
+      </div>
+    </div>
+    <div class="panel in glow" style="border-color:rgba(62,230,255,.35)">
+      <div class="row" style="gap:22px; align-items:center">
+        <svg viewBox="0 0 150 90" class="diagram" style="width:150px; flex:none">
+          <circle cx="20" cy="45" r="7" fill="var(--tdmpc2)"/>
+          <g class="flow" stroke="var(--tdmpc2)" stroke-opacity=".5"><path d="M27 45 L70 18 L112 10 M27 45 L70 38 L112 32 M27 45 L70 60 L112 64 M27 45 L70 78 L112 86"/></g>
+          <path d="M27 45 L70 38 L112 32" stroke="var(--tdmpc2)" stroke-width="3" fill="none"/><circle cx="112" cy="32" r="5" fill="var(--tdmpc2)"/>
+          <text x="132" y="37" class="lbl" style="font-size:11px">best</text>
+        </svg>
+        <div><h3 class="c-tdmpc2">TD-MPC2</h3><p>Learn a latent model, then <em>plan</em> with it at every step.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="row in" style="margin-top:22px; gap:12px"><span class="chip">same env, budget &amp; evaluations</span><span class="chip">SAC + TD-MPC2 share one off-policy driver</span></div>
+  <aside class="notes">Two axes of comparison. Model-free vs world model. Within world models: Dreamer uses the model to train a policy offline; TD-MPC2 uses it online to plan every action. SAC is TD-MPC2's model-free twin: same replay, seeding and update ratio.</aside>
+</section>
+
+<!-- ============================================================ TD-MPC2 -->
+<section data-section="TD-MPC2">
+  <p class="kicker in" style="color:var(--tdmpc2)">TD-MPC2 · Hansen et al. 2024</p>
+  <h2 class="in">Plan in a learned latent space — no decoder</h2>
+  <svg viewBox="0 0 1128 440" class="diagram in">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="rgba(150,200,255,.6)"/></marker>
+      <marker id="ahc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#03afc4"/></marker>
+      <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#ffc857"/></marker>
+      <radialGradient id="zg"><stop offset="0" stop-color="#3ee6ff" stop-opacity=".45"/><stop offset="1" stop-color="#3ee6ff" stop-opacity=".05"/></radialGradient>
+    </defs>
+    <!-- world model row -->
+    <text x="0" y="16" class="lbl">WORLD MODEL</text>
+    <rect x="0" y="70" width="96" height="64" rx="12" class="node"/><text x="48" y="99" text-anchor="middle">obs</text><text x="48" y="120" text-anchor="middle" class="lbl">53</text>
+    <path d="M130 64 L210 82 V122 L130 140 Z" class="node" style="stroke:var(--tdmpc2)"/><text x="168" y="108" text-anchor="middle">h</text>
+    <text x="170" y="164" text-anchor="middle" class="lbl">encoder</text>
+    <path d="M96 102 H128" class="edge" marker-end="url(#ah)"/>
+    <path d="M210 102 H246" class="edge" marker-end="url(#ah)"/>
+    <g>
+      <circle cx="286" cy="102" r="38" fill="url(#zg)" stroke="var(--tdmpc2)" stroke-width="2"/><text x="286" y="109" text-anchor="middle" style="font-size:20px">z₀</text>
+      <circle cx="546" cy="102" r="38" fill="url(#zg)" stroke="var(--tdmpc2)" stroke-width="2" stroke-dasharray="5 4"/><text x="546" y="109" text-anchor="middle" style="font-size:20px">z₁</text>
+      <circle cx="806" cy="102" r="38" fill="url(#zg)" stroke="var(--tdmpc2)" stroke-width="2" stroke-dasharray="5 4"/><text x="806" y="109" text-anchor="middle" style="font-size:20px">z₂</text>
+      <circle cx="1066" cy="102" r="38" fill="url(#zg)" stroke="var(--tdmpc2)" stroke-width="2" stroke-dasharray="5 4"/><text x="1066" y="109" text-anchor="middle" style="font-size:20px">z₃</text>
+    </g>
+    <g>
+      <rect x="386" y="80" width="62" height="44" rx="10" class="node" style="stroke:var(--tdmpc2)"/><text x="417" y="108" text-anchor="middle">d</text>
+      <rect x="646" y="80" width="62" height="44" rx="10" class="node" style="stroke:var(--tdmpc2)"/><text x="677" y="108" text-anchor="middle">d</text>
+      <rect x="906" y="80" width="62" height="44" rx="10" class="node" style="stroke:var(--tdmpc2)"/><text x="937" y="108" text-anchor="middle">d</text>
+      <path d="M324 102 H384 M448 102 H506 M584 102 H644 M708 102 H766 M844 102 H904 M968 102 H1026" class="flow" stroke="var(--tdmpc2)" marker-end="url(#ahc)"/>
+    </g>
+    <!-- actions -->
+    <g>
+      <text x="417" y="30" text-anchor="middle" style="fill:var(--gold)">a₀</text><text x="677" y="30" text-anchor="middle" style="fill:var(--gold)">a₁</text><text x="937" y="30" text-anchor="middle" style="fill:var(--gold)">a₂</text>
+      <path d="M417 38 V78 M677 38 V78 M937 38 V78" stroke="var(--gold)" stroke-width="2" marker-end="url(#ahg)"/>
+    </g>
+    <!-- heads -->
+    <g class="lbl">
+      <path d="M546 140 V170 M806 140 V170 M1066 140 V170" class="edge"/>
+      <rect x="506" y="172" width="80" height="34" rx="8" class="node"/><text x="546" y="194" text-anchor="middle" style="fill:var(--text); font-family:var(--sans)">R</text>
+      <rect x="766" y="172" width="80" height="34" rx="8" class="node"/><text x="806" y="194" text-anchor="middle" style="fill:var(--text); font-family:var(--sans)">R</text>
+      <rect x="1026" y="172" width="80" height="34" rx="8" class="node"/><text x="1066" y="194" text-anchor="middle" style="fill:var(--text); font-family:var(--sans)">R + Q×5</text>
+      <path d="M286 140 V170" class="edge"/>
+      <rect x="246" y="172" width="80" height="34" rx="8" class="node" style="stroke:var(--gold)"/><text x="286" y="194" text-anchor="middle" style="fill:var(--text); font-family:var(--sans)">π prior</text>
+    </g>
+    <text x="676" y="232" text-anchor="middle" class="lbl">imagined rollout · horizon 3 · SimNorm latents (512)</text>
+    <!-- planner -->
+    <g class="fragment lift" data-fragment-index="1">
+      <text x="0" y="292" class="lbl">PLANNER · MPPI, EVERY STEP</text>
+      <rect x="0" y="312" width="216" height="76" rx="14" class="node"/><text x="108" y="345" text-anchor="middle">sample</text><text x="108" y="370" text-anchor="middle" class="lbl">512 + 24 from π</text>
+      <rect x="276" y="312" width="216" height="76" rx="14" class="node" style="stroke:var(--tdmpc2)"/><text x="384" y="345" text-anchor="middle">imagine &amp; score</text><text x="384" y="370" text-anchor="middle" class="lbl">Σ R + γ³ Q</text>
+      <rect x="552" y="312" width="216" height="76" rx="14" class="node"/><text x="660" y="345" text-anchor="middle">keep elites</text><text x="660" y="370" text-anchor="middle" class="lbl">top 64</text>
+      <rect x="828" y="312" width="140" height="76" rx="14" class="node"/><text x="898" y="345" text-anchor="middle">refit μ, σ</text><text x="898" y="370" text-anchor="middle" class="lbl">×6</text>
+      <rect x="1012" y="312" width="116" height="76" rx="14" class="node" style="stroke:var(--gold); fill:rgba(255,200,87,.08)"/><text x="1070" y="345" text-anchor="middle">act</text><text x="1070" y="370" text-anchor="middle" class="lbl">first action</text>
+      <path d="M216 350 H274 M492 350 H550 M768 350 H826 M968 350 H1010" class="flow" stroke="var(--tdmpc2)" marker-end="url(#ahc)"/>
+      <path d="M898 388 V420 H108 V390" class="flow" stroke="var(--tdmpc2)" stroke-opacity=".55" marker-end="url(#ahc)"/>
+      <path d="M384 312 V250" stroke="rgba(150,200,255,.25)" stroke-width="1.5" stroke-dasharray="3 5"/>
+    </g>
+  </svg>
+  <aside class="notes">Encoder maps the observation to a normalised latent. A latent dynamics model rolls forward three steps under candidate actions; heads predict reward, value (5-critic ensemble) and a policy prior. Training: latent consistency + reward + value + termination losses. Acting: MPPI. Sample action sequences, score them in imagination, refit a Gaussian on the elites six times, execute the first action, repeat next step. Click to reveal the planner.</aside>
+</section>
+
+<!-- ============================================================ Dreamer -->
+<section data-section="DreamerV3">
+  <p class="kicker in" style="color:var(--dreamer)">DreamerV3 · Hafner et al. 2023</p>
+  <h2 class="in">Learn the world, then practise in dreams</h2>
+  <div class="grid g2" style="gap:26px; margin-top:0">
+    <div class="panel in" style="padding:18px 22px 10px">
+      <p class="tag" style="margin-bottom:10px">1 · World model <span class="dim">· real replay</span></p>
+      <svg viewBox="0 20 480 270" class="diagram">
+        <defs><marker id="ahv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#987ce9"/></marker></defs>
+        <!-- three steps -->
+        <g>
+          <rect x="20" y="236" width="90" height="44" rx="10" class="node"/><text x="65" y="264" text-anchor="middle">xₜ₋₁</text>
+          <rect x="195" y="236" width="90" height="44" rx="10" class="node"/><text x="240" y="264" text-anchor="middle">xₜ</text>
+          <rect x="370" y="236" width="90" height="44" rx="10" class="node"/><text x="415" y="264" text-anchor="middle">xₜ₊₁</text>
+          <path d="M65 236 V190 M240 236 V190 M415 236 V190" class="edge" marker-end="url(#ah)"/>
+          <rect x="20" y="130" width="90" height="58" rx="12" class="node" style="stroke:var(--dreamer)"/><text x="65" y="155" text-anchor="middle">h · z</text><text x="65" y="176" text-anchor="middle" class="lbl">state</text>
+          <rect x="195" y="130" width="90" height="58" rx="12" class="node" style="stroke:var(--dreamer)"/><text x="240" y="155" text-anchor="middle">h · z</text><text x="240" y="176" text-anchor="middle" class="lbl">state</text>
+          <rect x="370" y="130" width="90" height="58" rx="12" class="node" style="stroke:var(--dreamer)"/><text x="415" y="155" text-anchor="middle">h · z</text><text x="415" y="176" text-anchor="middle" class="lbl">state</text>
+          <path d="M110 159 H193 M285 159 H368" class="flow" stroke="var(--dreamer)" marker-end="url(#ahv)"/>
+          <text x="152" y="150" class="lbl" text-anchor="middle">GRU</text><text x="327" y="150" class="lbl" text-anchor="middle">GRU</text>
+          <path d="M240 130 V96" class="edge" marker-end="url(#ah)"/>
+          <rect x="150" y="30" width="56" height="64" rx="10" class="node"/><text x="178" y="58" text-anchor="middle">x̂</text><text x="178" y="80" text-anchor="middle" class="lbl">dec</text>
+          <rect x="212" y="30" width="56" height="64" rx="10" class="node"/><text x="240" y="58" text-anchor="middle">r̂</text><text x="240" y="80" text-anchor="middle" class="lbl">rew</text>
+          <rect x="274" y="30" width="56" height="64" rx="10" class="node"/><text x="302" y="58" text-anchor="middle">ĉ</text><text x="302" y="80" text-anchor="middle" class="lbl">cont</text>
+        </g>
+      </svg>
+    </div>
+    <div class="panel in glow" style="padding:18px 22px 10px; border-color:rgba(167,139,250,.35)">
+      <p class="tag" style="margin-bottom:10px">2 · Actor-critic <span class="dim">· 15 imagined steps</span></p>
+      <svg viewBox="0 10 480 280" class="diagram">
+        <defs>
+          <radialGradient id="cloud"><stop offset="0" stop-color="#a78bfa" stop-opacity=".22"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></radialGradient>
+        </defs>
+        <ellipse cx="270" cy="150" rx="230" ry="150" fill="url(#cloud)"/>
+        <rect x="0" y="121" width="100" height="58" rx="12" class="node" style="stroke:var(--dreamer)"/><text x="50" y="146" text-anchor="middle">h · z</text><text x="50" y="167" text-anchor="middle" class="lbl">from replay</text>
+        <g class="pulse">
+          <path d="M100 150 C150 150 160 70 220 64 S320 40 460 36" class="flow" stroke="var(--dreamer)"/>
+          <path d="M100 150 C160 150 200 120 260 118 S380 110 460 104" class="flow" stroke="var(--dreamer)"/>
+          <path d="M100 150 C160 150 200 180 260 184 S380 196 460 200" class="flow" stroke="var(--dreamer)"/>
+          <path d="M100 150 C150 150 160 232 220 238 S320 262 460 268" class="flow" stroke="var(--dreamer)"/>
+        </g>
+        <g fill="var(--dreamer)"><circle cx="220" cy="64" r="5"/><circle cx="260" cy="118" r="5"/><circle cx="260" cy="184" r="5"/><circle cx="220" cy="238" r="5"/><circle cx="340" cy="45" r="5"/><circle cx="360" cy="112" r="5"/><circle cx="360" cy="193" r="5"/><circle cx="340" cy="257" r="5"/></g>
+        <rect x="330" y="130" width="64" height="40" rx="10" class="node" style="fill:var(--bg-2)"/><text x="362" y="156" text-anchor="middle">π · V</text>
+      </svg>
+    </div>
+  </div>
+  <div class="row in" style="margin-top:18px; gap:12px"><span class="chip">upstream DreamerV3, shrunk for a laptop CPU</span><span class="chip">decoder: reconstructs observations</span></div>
+  <aside class="notes">Recurrent state-space model: deterministic GRU state h plus stochastic categorical z. Trained to reconstruct observations, predict reward and episode continuation. The actor and critic never touch the real environment: they learn on 15-step rollouts imagined by the model.</aside>
+</section>
+
+<!-- ============================================================ model-free -->
+<section data-section="Baselines">
+  <p class="kicker in">Model-free baselines</p>
+  <h2 class="in">Two model-free baselines</h2>
+  <div class="grid g2" style="gap:26px; margin-top:30px">
+    <div class="panel in" style="border-color:rgba(244,114,168,.3)">
+      <h3 class="c-ppo">PPO <span class="dim mono" style="font-size:15px; font-weight:400">· on-policy</span></h3>
+      <svg viewBox="0 0 480 210" class="diagram" style="margin-top:12px">
+        <defs><marker id="ahp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#d0538a"/></marker></defs>
+        <g><rect x="0" y="20" width="120" height="30" rx="8" class="node"/><rect x="6" y="26" width="120" height="30" rx="8" class="node"/><rect x="12" y="32" width="120" height="30" rx="8" class="node"/><text x="72" y="52" text-anchor="middle" style="font-size:15px">16 envs</text></g>
+        <rect x="180" y="24" width="120" height="44" rx="10" class="node"/><text x="240" y="52" text-anchor="middle">rollout</text>
+        <rect x="350" y="24" width="120" height="44" rx="10" class="node"/><text x="410" y="52" text-anchor="middle">GAE</text>
+        <rect x="350" y="140" width="120" height="44" rx="10" class="node" style="stroke:var(--ppo)"/><text x="410" y="168" text-anchor="middle">clip update</text>
+        <rect x="180" y="140" width="120" height="44" rx="10" class="node" style="stroke:var(--ppo)"/><text x="240" y="168" text-anchor="middle">actor · critic</text>
+        <path d="M132 46 H178 M300 46 H348 M410 68 V138 M350 162 H302" class="flow" stroke="var(--ppo)" marker-end="url(#ahp)"/>
+        <path d="M180 162 H72 V64" class="flow" stroke="var(--ppo)" marker-end="url(#ahp)"/>
+        <text x="40" y="200" class="lbl" style="fill:var(--bad)">data discarded after each update</text>
+      </svg>
+    </div>
+    <div class="panel in" style="border-color:rgba(245,181,68,.3)">
+      <h3 class="c-sac">SAC <span class="dim mono" style="font-size:15px; font-weight:400">· off-policy, max-entropy</span></h3>
+      <svg viewBox="0 0 480 210" class="diagram" style="margin-top:12px">
+        <defs><marker id="ahs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#cf9105"/></marker></defs>
+        <g><rect x="0" y="20" width="120" height="30" rx="8" class="node"/><rect x="6" y="26" width="120" height="30" rx="8" class="node"/><rect x="12" y="32" width="120" height="30" rx="8" class="node"/><text x="72" y="52" text-anchor="middle" style="font-size:15px">N envs</text></g>
+        <path d="M200 30 v56 a40 12 0 0 0 80 0 v-56 a40 12 0 0 0 -80 0 a40 12 0 0 0 80 0" fill="rgba(245,181,68,.07)" stroke="var(--sac)" stroke-width="1.6"/>
+        <text x="240" y="76" text-anchor="middle">replay</text>
+        <rect x="350" y="20" width="120" height="44" rx="10" class="node" style="stroke:var(--sac)"/><text x="410" y="48" text-anchor="middle">Q₁, Q₂</text>
+        <rect x="350" y="92" width="120" height="44" rx="10" class="node" style="stroke:var(--sac)"/><text x="410" y="120" text-anchor="middle">actor π</text>
+        <rect x="350" y="160" width="120" height="40" rx="10" class="node"/><text x="410" y="186" text-anchor="middle">entropy α</text>
+        <path d="M132 46 H198 M280 52 H348 M280 80 C310 80 320 114 348 114" class="flow" stroke="var(--sac)" marker-end="url(#ahs)"/>
+        <path d="M350 114 C250 114 150 150 72 66" class="flow" stroke="var(--sac)" stroke-opacity=".5" marker-end="url(#ahs)"/>
+        <text x="0" y="200" class="lbl" style="fill:var(--good)">same driver as TD-MPC2</text>
+      </svg>
+    </div>
+  </div>
+  <aside class="notes">PPO is the cheap, scalable on-policy baseline. SAC is the proposal's model-free counterpart to TD-MPC2: both run on one off-policy driver with identical replay (on device), seeding and update ratio, so the only difference is the learner.</aside>
+</section>
+
+<!-- ============================================================ pipeline -->
+<section data-section="Infrastructure">
+  <p class="kicker in">Infrastructure</p>
+  <h2 class="in">One file per experiment; the rest is derived</h2>
+  <svg viewBox="0 0 1128 340" class="diagram in" style="margin-top:36px">
+    <defs><marker id="ahi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#3ee6ff"/></marker></defs>
+    <!-- inputs -->
+    <g>
+      <rect x="0" y="40" width="190" height="52" rx="12" class="node" style="stroke:var(--cyan)"/><text x="95" y="72" text-anchor="middle" class="mono" style="font-size:16px">job.toml</text>
+      <rect x="0" y="108" width="190" height="52" rx="12" class="node"/><text x="95" y="140" text-anchor="middle" class="mono" style="font-size:16px">walker.toml</text>
+      <rect x="0" y="176" width="190" height="52" rx="12" class="node"/><text x="95" y="208" text-anchor="middle" class="mono" style="font-size:16px">curriculum.toml</text>
+    </g>
+    <path d="M190 66 C225 66 225 134 252 134 M190 134 H252 M190 202 C225 202 225 134 252 134" class="edge"/>
+    <!-- session -->
+    <rect x="254" y="88" width="230" height="92" rx="16" class="node" style="stroke:var(--cyan); fill:rgba(62,230,255,.07)"/>
+    <text x="369" y="126" text-anchor="middle">training session</text><text x="369" y="152" text-anchor="middle" class="lbl">pause · resume · exact</text>
+    <!-- machines -->
+    <g>
+      <rect x="264" y="250" width="100" height="44" rx="10" class="node"/><text x="314" y="277" text-anchor="middle" class="lbl" style="fill:var(--text)">laptops</text>
+      <rect x="374" y="250" width="100" height="44" rx="10" class="node"/><text x="424" y="277" text-anchor="middle" class="lbl" style="fill:var(--text)">RTX 3080</text>
+      <path d="M314 250 V182 M424 250 V182" class="flow" stroke="var(--gold)"/>
+      <text x="369" y="324" text-anchor="middle" class="lbl" style="fill:var(--gold)">progress shared via Git LFS</text>
+    </g>
+    <!-- outputs -->
+    <path d="M484 134 H540" class="flow" stroke="var(--cyan)" marker-end="url(#ahi)"/>
+    <rect x="542" y="108" width="130" height="52" rx="12" class="node"/><text x="607" y="140" text-anchor="middle" class="mono" style="font-size:16px">train/</text>
+    <path d="M672 134 H736" class="flow" stroke="var(--cyan)" marker-end="url(#ahi)"/>
+    <rect x="738" y="108" width="150" height="52" rx="12" class="node"/><text x="813" y="140" text-anchor="middle" class="mono" style="font-size:16px">eval/</text>
+    <text x="813" y="186" text-anchor="middle" class="lbl">unseen seeds</text>
+    <path d="M888 134 C920 134 920 66 950 66 M888 134 H950 M888 134 C920 134 920 202 950 202" class="flow" stroke="var(--cyan)"/>
+    <rect x="952" y="40" width="176" height="52" rx="12" class="node"/><text x="1040" y="72" text-anchor="middle" class="mono" style="font-size:16px">videos</text>
+    <rect x="952" y="108" width="176" height="52" rx="12" class="node"/><text x="1040" y="140" text-anchor="middle" class="mono" style="font-size:16px">plots</text>
+    <rect x="952" y="176" width="176" height="52" rx="12" class="node" style="stroke:var(--cyan)"/><text x="1040" y="208" text-anchor="middle" class="mono" style="font-size:16px">this deck</text>
+    <text x="835" y="290" text-anchor="middle" class="lbl">Snakemake DAG · settings fingerprinted · outputs protected</text>
+  </svg>
+  <aside class="notes">A job TOML picks the algorithm, walker and curriculum. Sessions train for a set number of hours and resume bit-for-bit, on any machine: progress travels through Git LFS between laptops and the GPU box. Snakemake derives evaluations, videos, plots, and this deck from it.</aside>
+</section>
+
+<!-- ============================================================ videos: same course -->
+<section data-section="Results">
+  <div class="row" style="gap:34px; height:100%">
+    <div style="width:250px; flex:none; display:flex; flex-direction:column">
+      <p class="kicker in">Level 5 · gaps</p>
+      <h2 class="in" style="font-size:40px">Same unseen course, four learners</h2>
+      <p class="small in" style="margin-top:auto; margin-bottom:12px">Evaluation seed 1000: every learner sees the identical course.</p>
+    </div>
+    <div class="grid g2 fill" style="gap:14px; align-content:center">
+      <div class="frame in"><span class="label c-tdmpc2"><span class="dot"></span><span style="color:var(--text)">TD-MPC2</span></span><span class="verdict c-good">✓ 5.9 s</span>
+        <video data-src="data/jobs/biped-tdmpc2-v2-s0/render/level-5/episode-0000.mp4" data-autoplay loop muted playsinline></video></div>
+      <div class="frame in"><span class="label c-dreamer"><span class="dot"></span><span style="color:var(--text)">DreamerV3</span></span><span class="verdict c-bad">✗ 3.9 m</span>
+        <video data-src="data/jobs/biped-dreamer-v2-s0/render/level-5/episode-0000.mp4" data-autoplay loop muted playsinline></video></div>
+      <div class="frame in"><span class="label c-sac"><span class="dot"></span><span style="color:var(--text)">SAC</span></span><span class="verdict c-good">✓ 17.6 s</span>
+        <video data-src="data/jobs/biped-sac-v2-s0/render/level-5/episode-0000.mp4" data-autoplay loop muted playsinline></video></div>
+      <div class="frame in"><span class="label c-ppo"><span class="dot"></span><span style="color:var(--text)">PPO</span></span><span class="verdict c-bad">✗ 3.8 m</span>
+        <video data-src="data/jobs/biped-ppo-v2-s0/render/level-5/episode-0000.mp4" data-autoplay loop muted playsinline></video></div>
+    </div>
+  </div>
+  <aside class="notes">Evaluation seed 1000, so all four see the identical course. Gold rays are the lidar; dots mark hits.</aside>
+</section>
+
+<!-- ============================================================ hero video -->
+<section class="bleed" data-section="Results">
+  <div style="position:absolute; inset:44px 76px 70px; display:flex; flex-direction:column; align-items:center">
+    <div class="frame in" style="width:1000px">
+      <span class="label c-tdmpc2"><span class="dot"></span><span style="color:var(--text)">TD-MPC2 · L6</span></span>
+      <video data-src="data/jobs/biped-tdmpc2-v2-s0/render/level-6/episode-0000.mp4" data-autoplay loop muted playsinline></video>
+    </div>
+    <p class="lede in" style="margin-top:22px; text-align:center">Level 6, unseen course: up blocks, over <em>10–20 m deep</em> gaps.</p>
+  </div>
+  <aside class="notes">The hardest level: dense blocks and gaps up to 0.65 m wide and 20 m deep. Unseen course.</aside>
+</section>
+
+<!-- ============================================================ failure modes -->
+<section data-section="Results">
+  <p class="kicker in">Failure modes</p>
+  <h2 class="in">Every learner fails differently</h2>
+  <div class="grid g3" style="gap:18px; margin-top:6px">
+    <div class="in">
+      <div class="frame"><span class="label c-dreamer"><span class="dot"></span><span style="color:var(--text)">Dreamer · L6</span></span>
+        <video data-src="data/jobs/biped-dreamer-v2-s0/render/level-6/episode-0000.mp4" data-autoplay loop muted playsinline></video></div>
+      <h3 style="margin-top:16px">Commits to the jump</h3><p class="small">Falls into the first wide gap</p>
+    </div>
+    <div class="in">
+      <div class="frame"><span class="label c-sac"><span class="dot"></span><span style="color:var(--text)">SAC · L6</span></span>
+        <video data-src="data/jobs/biped-sac-v2-s0/render/level-6/episode-0000.mp4" data-autoplay loop muted playsinline></video></div>
+      <h3 style="margin-top:16px">Stays upright, stalls</h3><p class="small">Safe, but never commits past an obstacle</p>
+    </div>
+    <div class="in">
+      <div class="frame"><span class="label c-ppo"><span class="dot"></span><span style="color:var(--text)">PPO · L1</span></span>
+        <video data-src="data/jobs/biped-ppo-v2-s0/render/level-1/episode-0000.mp4" data-autoplay loop muted playsinline></video></div>
+      <h3 style="margin-top:16px">Walks, too slowly</h3><p class="small">Times out at 6.5 m — the time limit, not the gait</p>
+    </div>
+  </div>
+  <aside class="notes">PPO's result is an artefact: the 512-step limit (20.5 s) was kept when the course doubled to 8 m, which needs 0.39 m/s; PPO walks at ~0.31 m/s. A rerun with a longer limit is the fair comparison.</aside>
+</section>
+
+<!-- ============================================================ heatmap -->
+<section data-section="Results">
+  <p class="kicker in">Zero-shot success</p>
+  <h2 class="in">Successes on 10 unseen courses per level</h2>
+  <div class="heatmap in" style="margin-top:22px">
+    <script type="application/json">
+    {
+      "max": 10,
+      "noteHeader": "train time",
+      "columns": [["L1", "flat"], ["L2", "small blocks"], ["L3", "large blocks"], ["L4", "recesses"], ["L5", "deep gaps"], ["L6", "treacherous"]],
+      "rows": [
+        {"key": "tdmpc2", "name": "TD-MPC2", "values": [10, 9, 4, 9, 7, 6], "note": "1.4 h · GPU"},
+        {"key": "dreamer", "name": "DreamerV3", "values": [10, 10, 9, 8, 0, 0], "note": "1.2 h · CPU"},
+        {"key": "sac", "name": "SAC", "values": [10, 10, 1, 3, 3, 0], "note": "0.3 h · GPU"},
+        {"key": "ppo", "name": "PPO*", "values": [0, 0, 0, 0, 0, 0], "note": "0.2 h · GPU"}
+      ]
+    }
+    </script>
+  </div>
+  <div class="bottom row in" style="justify-content:space-between; align-items:flex-end">
+    <p class="tiny">seed 0 · 524k transitions · deterministic policy</p>
+    <p class="tiny">* time limit too short for 8 m; rerun pending</p>
+  </div>
+  <aside class="notes">Single seed so far: read as a snapshot, not a verdict. TD-MPC2 is the only learner that crosses gaps; Dreamer is the most reliable on blocks; SAC is safe but stalls.</aside>
+</section>
+
+<!-- ============================================================ learning curves -->
+<section data-section="Results">
+  <div class="row" style="gap:40px; height:100%">
+    <div style="width:300px; flex:none">
+      <p class="kicker in">Training</p>
+      <h2 class="in" style="font-size:40px">Return and curriculum level over training</h2>
+      <div class="stack steps in" style="margin-top:34px; font-size:22px">
+        <div><span class="dot c-tdmpc2"></span><span>TD-MPC2</span></div>
+        <div><span class="dot c-dreamer"></span><span>DreamerV3</span></div>
+        <div><span class="dot c-sac"></span><span>SAC</span></div>
+        <div><span class="dot c-ppo"></span><span>PPO</span></div>
+      </div>
+      <p class="tiny in" style="margin-top:30px">→ step through</p>
+    </div>
+    <div class="fill" style="position:relative">
+      <div class="figure in" style="position:absolute; inset:0 0 auto 0"><img src="data/jobs/biped-tdmpc2-v2-s0/plots/training.png" alt="TD-MPC2 training curve"></div>
+      <div class="figure fragment" style="position:absolute; inset:0 0 auto 0"><img src="data/jobs/biped-dreamer-v2-s0/plots/training.png" alt="Dreamer training curve"></div>
+      <div class="figure fragment" style="position:absolute; inset:0 0 auto 0"><img src="data/jobs/biped-sac-v2-s0/plots/training.png" alt="SAC training curve"></div>
+      <div class="figure fragment" style="position:absolute; inset:0 0 auto 0"><img src="data/jobs/biped-ppo-v2-s0/plots/training.png" alt="PPO training curve"></div>
+    </div>
+  </div>
+  <aside class="notes">Lower panel is the curriculum level: promotions need 4 successes in the last 10 episodes. Step through the four learners.</aside>
+</section>
+
+<!-- ============================================================ No Man's Land -->
+<section data-section="Next challenge">
+  <p class="kicker in" style="color:var(--bad)">Next challenge</p>
+  <h2 class="in">No Man's Land: one pit, then do it efficiently</h2>
+  <div class="row" style="gap:34px; margin-top:4px">
+    <div class="panel in" style="width:560px; padding:16px 20px">
+      <svg viewBox="0 0 540 450" class="diagram">
+        <defs>
+          <linearGradient id="pitg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6b6b" stop-opacity="0"/><stop offset="1" stop-color="#ff6b6b" stop-opacity=".18"/></linearGradient>
+          <marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#ffc857"/></marker>
+        </defs>
+        <!-- to scale, 200 px per metre: pit 0.85 m wide × 0.8 m deep; biped 1.16 m tall -->
+        <rect x="185" y="250" width="170" height="160" fill="url(#pitg)"/>
+        <path d="M0 250 H185 V410 H355 V250 H540" fill="none" stroke="var(--cyan)" stroke-width="2.5"/>
+        <rect x="440" y="222" width="60" height="28" fill="rgba(62,230,255,.14)" stroke="var(--cyan)" stroke-width="2"/>
+        <g stroke-linecap="round">
+          <path d="M110 95 L104 165 L100 235" stroke="#3a50b8" stroke-width="14" fill="none"/><path d="M84 235 H116" stroke="#3a50b8" stroke-width="30"/>
+          <path d="M110 95 L112 35" stroke="#5b7cff" stroke-width="36"/>
+          <path d="M110 95 L122 165 L116 235" stroke="#6f8dff" stroke-width="14" fill="none"/><path d="M100 235 H132" stroke="#6f8dff" stroke-width="30"/>
+        </g>
+        <path d="M52 17 V250" stroke="var(--muted)" stroke-width="1.2"/><path d="M46 17 H58 M46 250 H58" stroke="var(--muted)" stroke-width="1.2"/>
+        <text x="40" y="138" class="lbl" text-anchor="end">1.16 m</text>
+        <path d="M185 428 H355" stroke="var(--muted)" stroke-width="1.2"/><path d="M185 422 V434 M355 422 V434" stroke="var(--muted)" stroke-width="1.2"/>
+        <text x="270" y="448" text-anchor="middle" class="lbl">0.85 m</text>
+        <path d="M372 250 V410" stroke="var(--muted)" stroke-width="1.2"/><path d="M366 250 H378 M366 410 H378" stroke="var(--muted)" stroke-width="1.2"/>
+        <text x="384" y="336" class="lbl">0.8 m</text>
+        <path d="M150 190 C210 90 320 90 380 215" fill="none" stroke="var(--gold)" stroke-width="2" marker-end="url(#ahw)" class="flow"/>
+        <text x="268" y="98" text-anchor="middle" class="lbl" style="fill:var(--gold)">jump?</text>
+        <path d="M195 262 C200 380 220 396 270 396 C320 396 340 380 345 262" fill="none" stroke="var(--gold)" stroke-width="2" stroke-opacity=".7" marker-end="url(#ahw)" class="flow"/>
+        <text x="270" y="378" text-anchor="middle" class="lbl" style="fill:var(--gold)">climb?</text>
+      </svg>
+    </div>
+    <div class="fill stack">
+      <div class="panel in"><p class="tag">Level 1</p><h3 style="margin-top:6px">Cross the pit</h3></div>
+      <div class="panel in"><p class="tag">Level 2 · same course</p><h3 style="margin-top:6px">Cross it cheaply</h3>
+        <div class="eq" style="font-size:22px; margin-top:10px">\(W = \sum |\tau \cdot \omega|\,\Delta t \qquad \text{CoT} = \dfrac{W}{m g\, d}\)</div></div>
+      <div class="in row" style="gap:10px; flex-wrap:wrap"><span class="chip"><i class="c-tdmpc2"></i>fine-tuned from TD-MPC2</span><span class="chip">32× budget</span><span class="chip"><i class="c-gold pulse"></i>training</span></div>
+    </div>
+  </div>
+  <aside class="notes">Wider than any gap in the curriculum (0.85 m vs 0.65 m), but shallower than the walker is tall, so both jumping and climbing out are possible. Once it can cross, the second level adds a mechanical-work penalty; we report cost of transport on successful crossings only.</aside>
+</section>
+
+<!-- ============================================================ lessons -->
+<section data-section="Lessons"><div class="vc">
+  <p class="kicker in">What we learned</p>
+  <h2 class="in">Protocol mattered as much as the algorithm</h2>
+  <div class="grid g3" style="gap:22px; margin-top:20px">
+    <div class="panel in" style="padding:28px 26px">
+      <div class="big"><span class="c-good">10</span><span class="dim"> / </span><span class="c-bad">0</span><span class="dim"> / </span><span class="c-bad">0</span></div>
+      <h3 style="margin-top:22px">Seeds lie</h3>
+      <p style="margin-top:6px">Same config, seeds 0 / 1 / 2. Judge every change on several seeds.</p>
+    </div>
+    <div class="panel in" style="padding:28px 26px">
+      <div class="big"><span class="c-good">25</span><span class="dim">→</span><span class="c-bad">0</span></div>
+      <h3 style="margin-top:22px">One change at a time</h3>
+      <p style="margin-top:6px">Two observation changes in one commit: PPO collapsed, cause unknown.</p>
+    </div>
+    <div class="panel in" style="padding:28px 26px">
+      <div class="big c-cyan">1 s</div>
+      <h3 style="margin-top:22px">End hopeless episodes</h3>
+      <p style="margin-top:6px">Fallen walkers used to idle until timeout. Now a 1 s fall ends it.</p>
+    </div>
+  </div>
+  </div>
+  <aside class="notes">From the v1 history in docs/experiments.md. These shaped the v2 course: run-out before the finish, falls terminate, promotion needs 4 of the last 10.</aside>
+</section>
+
+<!-- ============================================================ roadmap -->
+<section data-section="Roadmap">
+  <p class="kicker in">Roadmap</p>
+  <h2 class="in">From one seed to the proposed comparison</h2>
+  <svg viewBox="0 0 1128 200" class="diagram" style="margin-top:56px">
+    <defs><linearGradient id="track" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="1090" y2="0"><stop offset="0" stop-color="#3ee6ff"/><stop offset=".42" stop-color="#3ee6ff"/><stop offset=".5" stop-color="#3ee6ff" stop-opacity=".25"/><stop offset="1" stop-color="#3ee6ff" stop-opacity=".08"/></linearGradient></defs>
+    <path d="M40 80 H1090" stroke="url(#track)" stroke-width="3"/>
+    <g class="in"><circle cx="60" cy="80" r="12" fill="var(--cyan)"/><text x="60" y="140" text-anchor="middle">MJX env</text><text x="60" y="164" text-anchor="middle" class="lbl">+ 4 learners</text><text x="60" y="40" text-anchor="middle" class="lbl c-good" style="fill:var(--good)">done</text></g>
+    <g class="in"><circle cx="260" cy="80" r="12" fill="var(--cyan)"/><text x="260" y="140" text-anchor="middle">v2 course</text><text x="260" y="164" text-anchor="middle" class="lbl">all four trained</text><text x="260" y="40" text-anchor="middle" class="lbl" style="fill:var(--good)">done</text></g>
+    <g class="in"><circle cx="460" cy="80" r="18" fill="none" stroke="var(--gold)" stroke-width="2" class="pulse"/><circle cx="460" cy="80" r="10" fill="var(--gold)"/><text x="460" y="140" text-anchor="middle">No Man's Land</text><text x="460" y="164" text-anchor="middle" class="lbl">+ efficiency</text><text x="460" y="40" text-anchor="middle" class="lbl" style="fill:var(--gold)">now</text></g>
+    <g class="in"><circle cx="660" cy="80" r="10" fill="var(--bg)" stroke="var(--muted)" stroke-width="2"/><text x="660" y="140" text-anchor="middle">≥ 3 seeds</text><text x="660" y="164" text-anchor="middle" class="lbl">confidence intervals</text></g>
+    <g class="in"><circle cx="860" cy="80" r="10" fill="var(--bg)" stroke="var(--muted)" stroke-width="2"/><text x="860" y="140" text-anchor="middle">Unseen physics</text><text x="860" y="164" text-anchor="middle" class="lbl">gravity · friction</text></g>
+    <g class="in"><circle cx="1060" cy="80" r="10" fill="var(--bg)" stroke="var(--muted)" stroke-width="2"/><text x="1060" y="140" text-anchor="middle">Unseen bodies</text><text x="1060" y="164" text-anchor="middle" class="lbl">e.g. quadruped</text></g>
+  </svg>
+  <div class="panel in" style="margin-top:40px; display:flex; align-items:center; gap:28px; padding:22px 28px">
+    <p class="tag" style="flex:none">Final comparison</p>
+    <div class="row fill" style="gap:12px; flex-wrap:wrap">
+      <span class="chip"><i class="c-cyan"></i>zero-shot success on held-out courses</span>
+      <span class="chip"><i class="c-blue"></i>learning curves vs environment steps</span>
+      <span class="chip"><i class="c-gold"></i>wall-clock cost</span>
+      <span class="chip"><i class="c-good"></i>side-by-side gait videos</span>
+    </div>
+  </div>
+  <aside class="notes">Next: fair PPO rerun, then multiple seeds for all four, then the stretch generalisation axes.</aside>
+</section>
+
+<!-- ============================================================ end -->
+<section class="bleed" data-section="" data-chrome="off">
+  <canvas class="walker-scene hero-canvas" data-seed="23" data-anchor="0.3" style="height:420px"></canvas>
+  <div class="hero-copy" style="text-align:right">
+    <p class="kicker in" style="justify-content:flex-end">Thank you</p>
+    <h1 class="in" style="font-size:96px"><span class="grad">Questions?</span></h1>
+  </div>
+  <aside class="notes">Questions.</aside>
+</section>

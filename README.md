@@ -21,7 +21,7 @@ just share biped-tdmpc2-v2-s0
 just job biped-ppo-v2-s0
 just build data/jobs/biped-ppo-v2-s0/render/level-1/episode-0000.mp4 -n
 just view-walker quadruped neutral
-just talk                       # status deck: talk/slides.md → data/talk/
+just talk                       # status deck: talk/slides.html → data/talk/
 ```
 
 Experiments live in [configs/jobs](configs/jobs). A job selects an algorithm,

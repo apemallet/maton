@@ -138,10 +138,10 @@ rule preview:
 
 rule talk:
     input:
-        slides="talk/slides.md",
+        slides="talk/slides.html",
         template="talk/template.html",
-        # Every src="data/..." or ](data/...) reference; Snakemake builds them first.
-        media=lambda w: media(Path("talk/slides.md"))
+        # Every src=, data-src= or poster= "data/..." reference; Snakemake builds them first.
+        media=lambda w: media(Path("talk/slides.html"))
     output:
         directory("data/talk")
     threads: 1
