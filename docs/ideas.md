@@ -7,3 +7,5 @@
 - let's make it do a jump
 - color each limb slightly different so we can tell if it's actually taking a step
 - let's give him a mouth and patch in either the critic surprisal or reward higher derivative
+- give him pain so he uses his eyes instead of tactical toe stubbing
+- level where he has to duck
