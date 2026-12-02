@@ -21,3 +21,33 @@ level = 2
 episodes = 100
 seed = 1000
 render = [0, 1, 2]
+
+# Sparse level-1 (pass the course) checks every 4,194,304 transitions (every 16th checkpoint).
+# The ~2 day run would otherwise leave 64 near-identical results; this gives 3 mid-run snapshots.
+[evaluations.pass-04194304]
+checkpoint = "step-04194304"
+level = 1
+episodes = 5
+seed = 1000
+render = [0]
+
+[evaluations.pass-08388608]
+checkpoint = "step-08388608"
+level = 1
+episodes = 5
+seed = 1000
+render = [0]
+
+[evaluations.pass-12582912]
+checkpoint = "step-12582912"
+level = 1
+episodes = 5
+seed = 1000
+render = [0]
+
+[evaluations.pass-final]
+checkpoint = "final"
+level = 1
+episodes = 5
+seed = 1000
+render = [0]
