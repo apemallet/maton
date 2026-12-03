@@ -125,3 +125,18 @@ print message:
 [private]
 bprint message:
     @echo "{{ BOLD }}{{ message }}{{ NORMAL }}"
+
+# INFO: --------------
+#         scp
+# --------------------
+
+push target="simon@layerlab":
+    rsync -avz --delete --prune-empty-dirs \
+        --exclude-from=<(git ls-files --ignored --exclude-standard --others --directory) \
+        --exclude=".git/" \
+        ./ {{target}}:~/projects/maton
+
+pull pattern target="simon@layerlab":
+    rsync -avz -m \
+        --include="*/" --include="{{pattern}}" --exclude="*" \
+        {{target}}:~/projects/maton/ ./
