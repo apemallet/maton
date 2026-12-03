@@ -1,7 +1,7 @@
 """Small training harness around the pinned, unmodified DreamerV3 agent."""
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from importlib.resources import files
 import json
 from pathlib import Path
@@ -14,10 +14,10 @@ from typing import Any, Callable
 import jax
 import jax.numpy as jnp
 import numpy as np
+from numpy.typing import ArrayLike
 
 from maton import sessions
-
-from maton.training import TrainingConfig, environment_step
+from maton.training import TrainingConfig, environment_step, select_environments
 from maton.curriculum import CurriculumProgress
 
 UPSTREAM_COMMIT = "e01491fad6434b2245a3b8ca201dd7faedcc458c"
@@ -40,10 +40,12 @@ class DreamerConfig:
     policy_maxstd: float = 1.0
     optimizer_warmup: int = 0
     learning_rate: float | None = None  # None shares training.learning_rate
+    num_envs: int = 1
+    multi_device: bool = False  # data parallel learner; policy and MJX use the first device
 
     def __post_init__(self):
-        for name in ("batch_size", "batch_length", "train_every", "replay_size", "hidden", "deter", "stoch", "classes", "imag_length"):
-            if getattr(self, name) < 1:
+        for name in ("batch_size", "batch_length", "train_every", "replay_size", "hidden", "deter", "stoch", "classes", "imag_length", "num_envs"):
+            if type(getattr(self, name)) is not int or getattr(self, name) < 1:
                 raise ValueError(f"dreamer.{name} must be positive")
         if self.batch_length < 2 or self.replay_size < self.batch_length * self.batch_size:
             raise ValueError("Dreamer needs batch_length >= 2 and enough replay capacity")
@@ -55,6 +57,8 @@ class DreamerConfig:
             raise ValueError("Dreamer policy standard deviations must be finite, positive, and ordered")
         if self.deter % 4 or self.hidden % 4:
             raise ValueError("Dreamer deter and hidden must be divisible by 4 RSSM blocks")
+        if self.train_every % self.num_envs:
+            raise ValueError("dreamer.train_every must be divisible by num_envs")
 
 
 class _JaxCompat:
@@ -102,6 +106,11 @@ def agent_config(config: DreamerConfig, training: TrainingConfig, output: Path, 
     from ruamel.yaml import YAML
     defaults = YAML(typ="safe").load(files("maton").joinpath("assets/dreamer_defaults.yaml").read_text(encoding="utf-8"))["defaults"]
     defaults["jax"].update(transfer_guard=False, precompile=False, profiler=False)
+    if config.multi_device:
+        devices = jax.local_devices(backend=config.platform)
+        if config.batch_size % len(devices):
+            raise ValueError("dreamer.batch_size must be divisible by the visible device count")
+        defaults["jax"]["train_devices"] = list(range(len(devices)))
     cfg = elements.Config(defaults).update({
         "logdir": str(output), "seed": seed, "batch_size": config.batch_size,
         "batch_length": config.batch_length, "report_length": config.batch_length,
@@ -139,10 +148,13 @@ def _spaces(obs_size: int, action_size: int):
     return obs, {"action": elements.Space(np.float32, (action_size,), -1, 1)}
 
 
-def _observation(vector, *, reward=0.0, first=False, last=False, terminal=False):
-    return {"vector": np.asarray(vector, np.float32), "reward": np.asarray(reward, np.float32),
-            "is_first": np.asarray(first), "is_last": np.asarray(last),
-            "is_terminal": np.asarray(terminal)}
+def _observation(vector, *, reward: ArrayLike = 0.0, first: ArrayLike = False,
+                 last: ArrayLike = False, terminal: ArrayLike = False):
+    vector = np.asarray(vector, np.float32)
+    shape = vector.shape[:-1]
+    return {"vector": vector, "reward": np.broadcast_to(np.asarray(reward, np.float32), shape),
+            "is_first": np.broadcast_to(first, shape), "is_last": np.broadcast_to(last, shape),
+            "is_terminal": np.broadcast_to(terminal, shape)}
 
 
 def _save(agent, path: Path, config: DreamerConfig, training: TrainingConfig, obs_size: int, action_size: int,
@@ -193,6 +205,8 @@ def load_agent(checkpoint: Path | str) -> DreamerPolicy:
     if payload["upstream_commit"] != UPSTREAM_COMMIT:
         raise ValueError("Checkpoint belongs to another DreamerV3 revision")
     config = DreamerConfig(**payload["config"])
+    if config.multi_device:
+        config = replace(config, platform=jax.default_backend(), multi_device=False)
     training = TrainingConfig(**payload["training"])
     _, _, Agent = _runtime()
     obs, act = _spaces(payload["obs_size"], payload["action_size"])
@@ -216,22 +230,46 @@ def train(env: Any, config: DreamerConfig, training: TrainingConfig, output: Pat
     weights, optimizer, counters, and curriculum from `output/resume`; replay starts empty."""
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
+    envs = config.num_envs
+    if training.steps % envs:
+        raise ValueError("training.steps must be divisible by num_envs")
     _, embodied, Agent = _runtime()
     key = jax.random.key(seed)
     key, reset_key = jax.random.split(key)
     curriculum = CurriculumProgress(env.curriculum)
-    reset_fn = jax.jit(env.reset)
-    observation_fn = jax.jit(env.observation)
-    state = reset_fn(reset_key, curriculum.level)
-    vector = np.asarray(observation_fn(state), np.float32)
-    obs_space, act_space = _spaces(vector.size, env.action_size)
+    reset = jax.vmap(env.reset, in_axes=(0, None))
+    observe = jax.vmap(env.observation)
+    step_fn = jax.vmap(lambda state, action: environment_step(env, state, action))
+
+    def reset_batch(key, level):
+        keys = key[None] if envs == 1 else jax.random.split(key, envs)
+        return reset(keys, level)
+
+    @jax.jit
+    def reset_all(key, level):
+        states = reset_batch(key, level)
+        return states, observe(states)
+
+    @jax.jit
+    def reset_finished(states, done, key, level):
+        states = select_environments(done, reset_batch(key, level), states)
+        return states, observe(states)
+
+    @jax.jit
+    def advance(states, actions):
+        states = step_fn(states, actions)
+        return states, (observe(states), states.reward, states.done, states.terminated, states.success, states.level)
+
+    states, vector = reset_all(reset_key, curriculum.level)
+    obs_size = vector.shape[-1]
+    obs_space, act_space = _spaces(obs_size, env.action_size)
     agent = Agent(obs_space, act_space, agent_config(config, training, output, seed))
     if checkpoint is not None and not sessions.resuming(output):
         with checkpoint.open("rb") as file:
             payload = pickle.load(file)
         if payload["upstream_commit"] != UPSTREAM_COMMIT:
             raise ValueError("Checkpoint belongs to another DreamerV3 revision")
-        if (payload["obs_size"], payload["action_size"]) != (vector.size, env.action_size):
+        if (payload["obs_size"], payload["action_size"]) != (obs_size, env.action_size):
             raise ValueError("Continuation checkpoint observation/action dimensions differ")
         fresh = agent.save()
         loaded = payload["agent"]["params"]
@@ -243,15 +281,20 @@ def train(env: Any, config: DreamerConfig, training: TrainingConfig, output: Pat
             if "opt" not in name.split("/"):
                 fresh["params"][name] = loaded[name]
         agent.load(fresh)
-    replay = embodied.Replay(length=config.batch_length, capacity=config.replay_size, seed=seed)
+
+    def new_replay():
+        return embodied.Replay(length=config.batch_length, capacity=config.replay_size, seed=seed)
+
+    replay = new_replay()
     stream = embodied.streams.Consec(
         embodied.streams.Stateless(lambda: replay.sample(config.batch_size)),
         length=config.batch_length, consec=1, prefix=0, contiguous=True)
-    batches = iter(agent.stream(stream))
+    batches = None
+    discard_prefetch = False
     train_carry = agent.init_train(config.batch_size)
-    policy_carry = agent.init_policy(1)
-    obs = _observation(vector, first=True)
-    episode_return, episodes, updates, step, prior_seconds = 0.0, 0, 0, 0, 0.0
+    policy_carry = agent.init_policy(envs)
+    episode_return = np.zeros(envs)
+    episodes, updates, step, prior_seconds = 0, 0, 0, 0.0
     resumed = sessions.resuming(output)
     if resumed:
         host = json.loads((sessions.directory(output) / "state.json").read_text())
@@ -261,10 +304,15 @@ def train(env: Any, config: DreamerConfig, training: TrainingConfig, output: Pat
         curriculum.restore(host["curriculum"])
         key = sessions.unkeys(jnp.asarray(host["key"], jnp.uint32))
         key, reset_key = jax.random.split(key)
-        state = reset_fn(reset_key, curriculum.level)
-        obs = _observation(observation_fn(state), first=True)
+        states, vector = reset_all(reset_key, curriculum.level)
         print(f"Dreamer: resuming at {step}/{training.steps} transitions with empty replay", flush=True)
     started = time.perf_counter()
+    obs = _observation(vector, first=True)
+
+    def record_rows(obs, actions, extras, workers):
+        rows = {**obs, "action": actions, **extras}
+        for index in workers:
+            replay.add({k: v[index] for k, v in rows.items()}, worker=int(index))
 
     def save_checkpoint() -> None:
         _save_resume(agent, output, dict(step=step, episodes=episodes, updates=updates,
@@ -272,34 +320,49 @@ def train(env: Any, config: DreamerConfig, training: TrainingConfig, output: Pat
                                          key=np.asarray(sessions.keys(key)).tolist(),
                                          curriculum=curriculum.state()))
 
-    step_fn = jax.jit(lambda state, action: environment_step(env, state, action))
     metrics_file = output / "metrics.jsonl"
     with metrics_file.open("a" if resumed else "w") as metrics:
         while step < training.steps:
-            policy_carry, actions, extras = agent.policy(
-                policy_carry, {k: v[None] for k, v in obs.items()}, mode="train")
-            action = np.asarray(actions["action"][0], np.float32)
-            replay.add({**obs, "action": action,
-                        **{k: np.asarray(v[0]) for k, v in extras.items()}})
-            if bool(obs["is_last"]):
+            if obs["is_last"].any():
+                # Record the last observation before starting a fresh sequence for that worker.
+                _, actions, extras = agent.policy(policy_carry, obs, mode="train")
+                done = obs["is_last"]
+                record_rows(obs, actions["action"], extras, np.flatnonzero(done))
                 key, reset_key = jax.random.split(key)
-                state = reset_fn(reset_key, curriculum.level)
-                obs = _observation(observation_fn(state), first=True)
-                continue  # Replay needs episode boundaries; these are not env transitions.
-            else:
-                state = step_fn(state, action)
-                step += 1
-                obs = _observation(observation_fn(state), reward=state.reward,
-                                   last=state.done, terminal=state.terminated)
-                episode_return += float(state.reward)
-                if bool(state.done):
-                    episodes += 1
-                    curriculum.record(bool(state.success), int(state.level))
-                    metrics.write(json.dumps({"step": step, "episode_return": episode_return, "episodes": episodes,
-                                              "success": bool(state.success), "episode_level": int(state.level),
-                                              "curriculum": curriculum.snapshot()}) + "\n")
-                    episode_return = 0.0
+                states, vector = reset_finished(states, done, reset_key, curriculum.level)
+                obs = _observation(vector, first=done, reward=np.where(done, 0, obs["reward"]))
+            policy_carry, actions, extras = agent.policy(policy_carry, obs, mode="train")
+            actions = np.asarray(actions["action"], np.float32)
+            record_rows(obs, actions, extras, range(envs))
+            states, result = advance(states, actions)
+            vector, reward, done, terminated, success, level = jax.device_get(result)
+            step += envs
+            obs = _observation(vector, reward=reward, last=done, terminal=terminated)
+            episode_return += reward
+            prior_efficiency = curriculum.efficiency_weight
+            for index in np.flatnonzero(done):
+                episodes += 1
+                curriculum.record(bool(success[index]), int(level[index]))
+                metrics.write(json.dumps({"step": step, "episode_return": episode_return[index], "episodes": episodes,
+                                          "success": bool(success[index]), "episode_level": int(level[index]),
+                                          "curriculum": curriculum.snapshot()}) + "\n")
+                episode_return[index] = 0.0
+            if curriculum.efficiency_weight != prior_efficiency:
+                # Switch all workers to the new objective and sample only its rewards.
+                replay = new_replay()
+                discard_prefetch = batches is not None
+                key, reset_key = jax.random.split(key)
+                states, vector = reset_all(reset_key, curriculum.level)
+                policy_carry = agent.init_policy(envs)
+                episode_return[:] = 0.0
+                obs = _observation(vector, first=True)
             if len(replay) >= config.batch_size and step % config.train_every == 0:
+                if batches is None:
+                    batches = iter(agent.stream(stream))
+                if discard_prefetch:
+                    # The stream may have queued one batch before replay was replaced.
+                    batches.load(batches.save())
+                    discard_prefetch = False
                 train_carry, _, mets = agent.train(train_carry, next(batches))
                 updates += 1
                 record: dict[str, int | float] = {"step": step, "updates": updates}
@@ -313,14 +376,16 @@ def train(env: Any, config: DreamerConfig, training: TrainingConfig, output: Pat
                 if updates == 1 or updates % LOG_EVERY_UPDATES == 0:
                     metrics.write(json.dumps(record) + "\n")
                     metrics.flush()
-            if training.checkpoint_due(step - 1, step):
-                _save(agent, output / f"dreamer-{step:08d}.pkl", config, training, vector.size, env.action_size, seed, step, curriculum)
+            if training.checkpoint_due(step - envs, step):
+                _save(agent, output / f"dreamer-{step:08d}.pkl", config, training, obs_size, env.action_size, seed, step, curriculum)
                 save_checkpoint()
+                print(f"Dreamer {step}/{training.steps}: updates={updates} episodes={episodes} "
+                      f"level={curriculum.level + 1}", flush=True)
             if step < training.steps and pause(step):
                 save_checkpoint()
                 break
         if step >= training.steps:
-            _save(agent, output / "dreamer.pkl", config, training, vector.size, env.action_size, seed, training.steps, curriculum)
+            _save(agent, output / "dreamer.pkl", config, training, obs_size, env.action_size, seed, training.steps, curriculum)
     summary = {"steps": step, "complete": step >= training.steps, "updates": updates, "episodes": episodes,
                "seconds": prior_seconds + time.perf_counter() - started,
                "checkpoint": str(output / "dreamer.pkl"), "upstream_commit": UPSTREAM_COMMIT,

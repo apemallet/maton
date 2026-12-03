@@ -2,6 +2,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import jax
 import jax.numpy as jnp
 from typing import NamedTuple
 
@@ -63,7 +64,7 @@ def fake_runtime(monkeypatch):
             return stream
 
         def policy(self, carry, obs, mode):
-            return carry, {'action': np.zeros((1, 2), np.float32)}, {}
+            return carry, {'action': np.zeros((len(obs['vector']), 2), np.float32)}, {}
 
         def train(self, carry, batch):
             return carry, {}, {'loss': np.array(1.)}
@@ -230,3 +231,62 @@ def test_continuation_resets_optimizer_counters_and_curriculum(tmp_path, monkeyp
     assert loads[0]['params']['weight'][0] == 5
     assert loads[0]['params']['opt/momentum'][0] == 0
     assert loads[0]['counters'] == dict(updates=0, batches=0, actions=0)
+
+
+def test_parallel_dreamer_workers_start_fresh_when_efficiency_changes(tmp_path, monkeypatch):
+    Env = fake_runtime(monkeypatch)
+    elements, embodied, Base = dreamer._runtime()
+
+    class EfficientEnv(Env):
+        curriculum = CurriculumConfig((Level('hard', 2, Env.flat),
+                                       Level('efficient', 2, Env.flat, efficiency_penalty=2.0)))
+
+        def step_with_efficiency(self, state, action, weight):
+            return self.step(state, action)._replace(reward=1 - weight)
+
+    buffers = []
+
+    class Replay(embodied.Replay):
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+            self.rows = []
+            buffers.append(self.rows)
+
+        def add(self, step, worker=0):
+            self.rows.append((worker, float(step['reward']), bool(step['is_first'])))
+            super().add(step, worker)
+
+    monkeypatch.setattr(embodied, 'Replay', Replay)
+    monkeypatch.setattr(dreamer, '_runtime', lambda: (elements, embodied, Base))
+    result = dreamer.train(EfficientEnv(), DreamerConfig(num_envs=2, batch_length=2, train_every=2),
+                           TrainingConfig(steps=8, checkpoint_every=4), tmp_path)
+    assert result['steps'] == 8 and result['episodes'] == 4
+    assert result['curriculum']['complete']
+    assert buffers[0] == [(0, 0.0, True), (1, 0.0, True), (0, 1.0, False), (1, 1.0, False)]
+    assert buffers[1][:4] == [(0, 0.0, True), (1, 0.0, True), (0, -1.0, False), (1, -1.0, False)]
+
+
+def test_upstream_dreamer_trains_on_multiple_devices(tmp_path, monkeypatch):
+    device_count = len(jax.local_devices(backend='cpu'))
+    if device_count < 2:
+        pytest.skip('requires multiple JAX CPU devices')
+    runtime = dreamer._runtime
+    Env = fake_runtime(monkeypatch)
+    monkeypatch.setattr(dreamer, '_runtime', runtime)
+
+    class EfficientEnv(Env):
+        curriculum = CurriculumConfig((Level('hard', 4, Env.flat),
+                                       Level('efficient', 2, Env.flat, efficiency_penalty=2.0)))
+
+        def step_with_efficiency(self, state, action, weight):
+            return self.step(state, action)._replace(reward=1 - weight)
+
+    config = DreamerConfig(num_envs=2, batch_size=device_count, batch_length=2, train_every=2, multi_device=True)
+    training = TrainingConfig(steps=20, checkpoint_every=4)
+    result = dreamer.train(EfficientEnv(), config, training, tmp_path)
+    assert result['complete'] and result['curriculum']['complete']
+    assert result['updates'] > 0
+    assert (tmp_path / 'dreamer-00000012.pkl').is_file()
+    agent = dreamer.load_agent(tmp_path / 'dreamer.pkl')
+    assert agent.agent.train_mesh.size == 1
+    assert agent.curriculum_level == 1

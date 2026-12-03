@@ -1,0 +1,13 @@
+# Single host with CUDA_VISIBLE_DEVICES set by the caller or scheduler.
+cores: 8
+resources:
+  training_slots: 1
+printshellcmds: true
+set-threads:
+  train: 8
+set-resources:
+  train:
+    mem_mb: 65536
+    runtime: 10080  # minutes
+  evaluate:
+    training_slots: 1

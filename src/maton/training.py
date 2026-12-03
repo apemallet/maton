@@ -31,3 +31,12 @@ def environment_step(env, state, action):
         return env.step(state, action)
     weights = jnp.asarray([level.efficiency_penalty for level in env.curriculum.levels], dtype=jnp.float32)
     return shaped(state, action, weights[state.level])
+
+
+def select_environments(mask, fresh, old):
+    """Replace the state of selected lanes in a batched environment pytree."""
+    import jax
+    import jax.numpy as jnp
+
+    return jax.tree.map(lambda new, previous: jnp.where(
+        mask.reshape(mask.shape + (1,) * (new.ndim - 1)), new, previous), fresh, old)

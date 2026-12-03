@@ -1,4 +1,5 @@
 """Configurable planar walkers with MJX dynamics and geometric range sensing."""
+from copy import copy
 from dataclasses import dataclass
 import math
 from xml.etree import ElementTree as ET
@@ -125,6 +126,14 @@ class WalkerEnv:
         self._data = mjx.make_data(self.mjx_model)
         self._ground_count = rectangle_count(terrain)
         self._fall_steps = max(1, math.ceil(config.fall_timeout / (config.timestep * config.frame_skip) - 1e-9))
+
+    def with_sharding(self, sharding: jax.sharding.NamedSharding) -> "WalkerEnv":
+        """Copy the environment with its JAX constants on the training mesh."""
+        env = copy(self)
+        vars(env).update(jax.tree.map(
+            lambda value: jax.device_put(value, sharding) if isinstance(value, jax.Array) else value,
+            vars(self)))
+        return env
 
     def _model(self, terrain: Array):
         rect = rectangles(terrain, self.terrain_config)

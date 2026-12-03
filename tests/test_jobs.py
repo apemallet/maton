@@ -176,10 +176,34 @@ def test_advanced_job_resolves_root_references_and_has_its_own_evaluation():
     assert job.name == 'advanced/biped-tdmpc2-NML-s0'
     assert job.source is not None and job.source.name == 'biped-tdmpc2-v2-s0'
     assert job.source_train() == Path('data/jobs/biped-tdmpc2-v2-s0/train')
-    assert set(job.evaluations) == {'no-mans-land'}
+    assert set(job.evaluations) == {'no-mans-land', 'pass-04194304', 'pass-08388608',
+                                    'pass-12582912', 'pass-final'}
     assert job.evaluations['no-mans-land'].level == 2
     assert job.config().resolved()['training']['steps'] == 32 * job.source.config().resolved()['training']['steps']
     assert job.config().environment().observation_size == job.source.config().environment().observation_size
+
+
+@pytest.mark.parametrize('algorithm', ['tdmpc2', 'dreamer'])
+def test_nml_v2_jobs_share_curriculum_and_have_exact_evaluation_checkpoints(algorithm):
+    from maton.curriculum import CurriculumConfig
+
+    job = Job.load(f'configs/jobs/advanced/biped-{algorithm}-NML-v2-s0.toml')
+    assert job.source is not None and job.source.name == f'biped-{algorithm}-v2-s0'
+    levels = CurriculumConfig.load(job.reference('curriculum')).levels
+    assert [level.terrain.central_gap_width for level in levels] == [0.25, 0.45, 0.65, 0.85, 0.85]
+    assert levels[-1].terrain == levels[-2].terrain
+    assert [level.efficiency_penalty for level in levels] == [0, 0, 0, 0, 2]
+    trainer = job.config().trainer_config()
+    assert trainer.multi_device
+    training = job.settings['training']
+    assert training['steps'] % trainer.num_envs == 0
+    assert training['checkpoint_every'] % trainer.num_envs == 0
+    for evaluation in job.evaluations.values():
+        if evaluation.checkpoint != 'final':
+            step = int(evaluation.checkpoint.removeprefix('step-'))
+            assert step < training['steps'] and step % training['checkpoint_every'] == 0
+    assert job.evaluations['hard-final'].level == 4
+    assert job.evaluations['efficient-final'].level == 5
 
 
 def test_nested_source_artifacts_do_not_collide_with_root_job(tmp_path):

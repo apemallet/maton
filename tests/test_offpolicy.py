@@ -90,6 +90,37 @@ def test_training_budget_checkpoints_and_deterministic_evaluation(tmp_path):
     assert first.shape == (1,) and np.all(np.abs(first) <= 1)
 
 
+def test_data_parallel_tdmpc2_resumes_sharded_replay(tmp_path):
+    # Run on a multi-GPU host or with two virtual CPU devices via XLA_FLAGS.
+    device_count = jax.local_device_count()
+    if device_count < 2:
+        pytest.skip("requires multiple JAX devices")
+    envs = device_count
+    config = tdmpc2.Config(**(TINY | dict(num_envs=envs, batch_size=2 * envs, seed_steps=3 * envs,
+                                         log_every=envs, multi_device=True)))
+    training = TrainingConfig(steps=6 * envs, checkpoint_every=2 * envs)
+    full = tmp_path / "full"
+    partial = tmp_path / "partial"
+    tdmpc2.train(ToyEnv(), config, training, full, seed=3)
+    tdmpc2.train(ToyEnv(), config, training, partial, seed=3, pause=lambda n: n >= 4 * envs)
+    resumed = tdmpc2.train(ToyEnv(), config, training, partial, seed=3)
+    assert resumed["complete"] and resumed["updates"] == training.steps
+    assert (partial / "tdmpc2.eqx").read_bytes() == (full / "tdmpc2.eqx").read_bytes()
+
+
+def test_data_parallel_tdmpc2_places_mjx_constants_on_mesh(tmp_path):
+    from maton.jobs import Job
+
+    device_count = jax.local_device_count()
+    if device_count < 2:
+        pytest.skip("requires multiple JAX devices")
+    smoke = Job.load("configs/jobs/smoke-tdmpc2.toml").config()
+    config = tdmpc2.Config(**(smoke.trainer | dict(num_envs=device_count, batch_size=2 * device_count,
+                                                  multi_device=True)))
+    result = tdmpc2.train(smoke.environment(), config, TrainingConfig(steps=3 * device_count), tmp_path)
+    assert result["complete"] and result["updates"] > 0
+
+
 def test_update_ratio_scales_gradient_steps_and_budget_must_divide(tmp_path):
     config = tdmpc2.TDMPC2Config(**TINY | dict(update_ratio=0.25))
     result = tdmpc2.train(ToyEnv(), config, TrainingConfig(steps=24), tmp_path / "a")

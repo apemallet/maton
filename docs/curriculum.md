@@ -23,8 +23,8 @@ continues there until its transition budget is exhausted.
 PPO shares one progression counter across environments. Promotion affects new
 episodes only. Already-running episodes retain their level, and their later
 finishes cannot count toward a different level. Dreamer changes level on reset.
-The policy, optimizer, and Dreamer replay are retained across promotions. TD-MPC2/SAC
-restart all environments and clear replay when promotion changes the efficiency penalty.
+Trainers retain the policy and optimizer across promotions. Dreamer, TD-MPC2, and
+SAC restart all environments and clear replay when the efficiency penalty changes.
 
 Episodes end (terminate) when the walker:
 - crosses the finish line: a success only if upright;
@@ -47,6 +47,23 @@ Omit `--level` to evaluate the checkpoint's current level. Episode metadata
 records the level and successful completion.
 
 # No Man’s Land
+
+[NML v2](../configs/curricula/no-mans-land-v2.toml) keeps the 8.25 m course and
+0.8 m pit depth. Each level promotes after four successes in the last ten
+episodes.
+
+| Level | Central gap | Efficiency penalty |
+| --- | --- | --- |
+| 1 | 0.25 m | 0 |
+| 2 | 0.45 m | 0 |
+| 3 | 0.65 m | 0 |
+| 4 | 0.85 m | 0 |
+| 5 | 0.85 m | 2 |
+
+Levels 4 and 5 use identical terrain. See [workflow runs](workflow.md#no-mans-land-v2)
+for the DreamerV3 and TD-MPC2 jobs.
+
+## Original course
 
 [`no-mans-land.toml`](../configs/curricula/no-mans-land.toml) has **two levels sharing identical terrain**:
 8.25 m with hard-level random blocks and exactly one central pit, **0.85 m wide ×
@@ -85,7 +102,7 @@ efficiency_penalty = 2.0
 - Work is `Σ |joint torque × joint velocity| × physics dt`, integrated at every
   physics substep, including braking. Reward subtracts `efficiency_penalty × work / (mass × gravity)`.
   No Man’s Land uses weight **2**; its earlier action-cost and survival bonuses are zero.
-- TD-MPC2/SAC clear and refill replay with the learned policy when the penalty starts,
+- Dreamer/TD-MPC2/SAC clear and refill replay with the learned policy when the penalty starts,
   restarting all environments on the new level, so old unpenalized episodes cannot
   refill the new buffer.
 - Evaluations report success, work (J), and **cost of transport**: total work divided

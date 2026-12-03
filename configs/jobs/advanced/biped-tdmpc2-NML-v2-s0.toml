@@ -1,0 +1,42 @@
+extends = "advanced/biped-tdmpc2-NML-s0"
+curriculum = "../../curricula/no-mans-land-v2.toml"
+inherit_evaluations = false
+
+[training]
+steps = 16_800_000
+checkpoint_every = 1_050_000
+
+[tdmpc2]
+num_envs = 48
+batch_size = 384
+multi_device = true
+
+# Observe the active curriculum early and compare the hard course at fixed seeds.
+[evaluations.curriculum-01050000]
+checkpoint = "step-01050000"
+episodes = 20
+
+[evaluations.hard-04200000]
+checkpoint = "step-04200000"
+level = 4
+episodes = 20
+
+[evaluations.hard-08400000]
+checkpoint = "step-08400000"
+level = 4
+episodes = 20
+
+[evaluations.hard-12600000]
+checkpoint = "step-12600000"
+level = 4
+episodes = 20
+
+[evaluations.hard-final]
+level = 4
+episodes = 100
+render = [0, 1, 2]
+
+[evaluations.efficient-final]
+level = 5
+episodes = 100
+render = [0, 1, 2]
