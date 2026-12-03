@@ -162,3 +162,32 @@ just train advanced/biped-tdmpc2-NML-s0 2
 
 The DAG includes `biped-tdmpc2-v2-s0/train` → child `train` → 100 held-out evaluations on level 2,
 three videos, and training plots. Status discovers nested jobs; share uses their full names.
+
+# No Man’s Land v2
+
+The [TD-MPC2](../configs/jobs/advanced/biped-tdmpc2-NML-v2-s0.toml) and
+[DreamerV3](../configs/jobs/advanced/biped-dreamer-NML-v2-s0.toml) forks each train
+for 16.8 million transitions from their matching v2 walking checkpoint. They use
+the [five-level gap curriculum](curriculum.md#no-mans-land). Each saves a snapshot
+every 1.05 million transitions. After training, Snakemake evaluates the first snapshot
+on its active level and snapshots 4, 8, and 12 on the hard course. Final
+evaluations use 100 shared seeds each on hard and hard with the efficiency penalty.
+
+On the Linux CUDA host, with `CUDA_VISIBLE_DEVICES` already set:
+
+```sh
+just devices
+just job advanced/biped-tdmpc2-NML-v2-s0 --workflow-profile profiles/multi-gpu
+just job advanced/biped-dreamer-NML-v2-s0 --workflow-profile profiles/multi-gpu
+```
+
+- Run one workflow at a time per visible device set. The profile serializes
+  training and GPU evaluations within a workflow and declares 65,536 MB of host
+  memory and a seven-day training runtime. The calling environment owns GPU allocation.
+- TD-MPC2 shards environments and replay across visible devices. Both learners
+  split the global batch across devices and synchronize gradients. DreamerV3
+  collects trajectories with batched MJX and policy inference on the first device.
+- The presets fit 1, 2, 3, 4, 6, 8, 12, 16, or 24 visible devices. For a different device
+  count, make `batch_size` and TD-MPC2's `num_envs` divisible by that count.
+  Align the training budget and checkpoint interval to `num_envs`, and update
+  the evaluation checkpoint names if the saved steps change.

@@ -16,12 +16,13 @@ from typing import Any, Callable, Protocol
 import equinox as eqx
 import jax
 import jax.numpy as jnp
+from jax.sharding import Mesh, NamedSharding, PartitionSpec as P
 from jaxtyping import Array
 import numpy as np
 
 from maton import sessions
 from maton.curriculum import CurriculumProgress
-from maton.training import TrainingConfig, environment_step
+from maton.training import TrainingConfig, environment_step, select_environments
 
 
 @dataclass(frozen=True)
@@ -137,11 +138,6 @@ def seed_steps(config: OffPolicyConfig, episode_length: int, steps: int) -> int:
     return min(math.ceil(seeded / config.num_envs) * config.num_envs, steps)
 
 
-def _select(done: Array, fresh, old):
-    return jax.tree.map(lambda new, previous: jnp.where(done.reshape(done.shape + (1,) * (new.ndim - 1)),
-                                                        new, previous), fresh, old)
-
-
 def _save(path: Path, name: str, model, metadata: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     eqx.tree_serialise_leaves(path, model)
@@ -150,7 +146,7 @@ def _save(path: Path, name: str, model, metadata: dict[str, Any]) -> None:
 
 def train(env: Any, name: str, make: MakeLearner, config: OffPolicyConfig, training: TrainingConfig,
           output: str | Path, seed: int = 0, pause: Callable[[int], bool] = sessions.never,
-          checkpoint: Path | None = None) -> dict[str, Any]:
+          checkpoint: Path | None = None, *, multi_device: bool = False) -> dict[str, Any]:
     """Train to `training.steps`, resuming from `output/resume` when present; `pause(steps)`
     ends the session early with resumable state saved."""
     output = Path(output)
@@ -158,6 +154,22 @@ def train(env: Any, name: str, make: MakeLearner, config: OffPolicyConfig, train
     envs = config.num_envs
     if training.steps % envs:
         raise ValueError("training.steps must be divisible by num_envs")
+    devices = jax.local_devices() if multi_device else []
+    if devices and (envs % len(devices) or config.batch_size % len(devices)):
+        raise ValueError("num_envs and batch_size must be divisible by the visible device count")
+    mesh = Mesh(np.asarray(devices), ("data",)) if len(devices) > 1 else None
+
+    def sharding(spec):
+        return None if mesh is None else jax.tree.map(partial(NamedSharding, mesh), spec)
+
+    def place(value, spec):
+        return value if mesh is None else jax.device_put(value, sharding(spec))
+
+    if devices:
+        print(f"{name} training devices: {devices}", flush=True)
+    lane, replicated = P("data"), P()
+    if mesh is not None and hasattr(env, "with_sharding"):
+        env = env.with_sharding(NamedSharding(mesh, replicated))
     episode_length = env.config.episode_length
     seeding = seed_steps(config, episode_length, training.steps)
     curriculum = CurriculumProgress(env.curriculum)
@@ -165,10 +177,16 @@ def train(env: Any, name: str, make: MakeLearner, config: OffPolicyConfig, train
     step = jax.vmap(lambda state, action: environment_step(env, state, action),
                     in_axes=(0, 0))
     observe = jax.vmap(env.observation)
+    reset_all = jax.jit(reset, out_shardings=sharding(lane))
+    observe_all = jax.jit(observe, out_shardings=sharding(lane))
     key = jax.random.key(seed)
     key, reset_key, init_key = jax.random.split(key, 3)
-    states = jax.jit(reset)(jax.random.split(reset_key, envs), curriculum.level)
-    observation = jax.jit(observe)(states)
+
+    def reset_environments(key):
+        states = reset_all(place(jax.random.split(key, envs), lane), place(curriculum.level, replicated))
+        return states, observe_all(states)
+
+    states, observation = reset_environments(reset_key)
     learner = make(config, observation.shape[-1], env.action_size, episode_length, training)
     continuing = checkpoint is not None
     model = None
@@ -177,6 +195,7 @@ def train(env: Any, name: str, make: MakeLearner, config: OffPolicyConfig, train
     state = learner.init(init_key, model)
     rows = max(learner.horizon, math.ceil(min(config.buffer_size, training.steps) / envs))
     replay = Replay.create(rows, envs, observation.shape[-1], env.action_size)
+    replay_spec = jax.tree.map(lambda x: P(None, "data") if x.ndim > 1 else replicated, replay)
     carry = learner.init_carry(envs)
     first = jnp.ones(envs, bool)
 
@@ -194,7 +213,22 @@ def train(env: Any, name: str, make: MakeLearner, config: OffPolicyConfig, train
             host["stored"], host["refill_until"] = 0, host["transitions"] + seeding
         print(f"{name}: resuming at {host['transitions']}/{training.steps} transitions", flush=True)
 
-    @partial(jax.jit, static_argnames="random", donate_argnames="replay")
+    state = place(state, replicated)
+    carry, states, observation, first = place((carry, states, observation, first), lane)
+    replay = place(replay, replay_spec)
+
+    def sample(replay, key):
+        return replay.sample(key, config.batch_size, learner.horizon)
+
+    if mesh is not None:
+        @partial(jax.shard_map, mesh=mesh, in_specs=(replay_spec, replicated), out_specs=P(None, "data"))
+        def sample(replay, key):
+            # Form a global batch from uniform local samples without gathering the ring.
+            key = jax.random.fold_in(key, jax.lax.axis_index("data"))
+            return replay.sample(key, config.batch_size // len(devices), learner.horizon)
+
+    @partial(jax.jit, static_argnames="random", donate_argnames="replay",
+             out_shardings=sharding((lane, lane, lane, lane, replay_spec, lane)))
     def collect(model, carry, states, observation, first, replay, key, level, random):
         act_key, reset_key = jax.random.split(key)
         if random:
@@ -205,22 +239,22 @@ def train(env: Any, name: str, make: MakeLearner, config: OffPolicyConfig, train
         successor = observe(following)
         done = following.terminated | following.truncated
         replay = replay.add(observation, action, following.reward, successor, following.terminated, done)
-        states = jax.lax.cond(done.any(), lambda: _select(done, reset(jax.random.split(reset_key, envs), level),
-                                                             following), lambda: following)
+        states = jax.lax.cond(done.any(), lambda: select_environments(
+            done, reset(jax.random.split(reset_key, envs), level), following), lambda: following)
         observation = jnp.where(done[:, None], observe(states), successor)
         info = (following.reward, done, following.success, following.level)
         return carry, states, observation, done, replay, info
 
-    @partial(jax.jit, donate_argnames="state")
+    @partial(jax.jit, donate_argnames="state", out_shardings=sharding((replicated, replicated)))
     def update(state, replay, key, count):
         def body(_, carry):
             state, key, total = carry
             key, sample_key, update_key = jax.random.split(key, 3)
-            batch = replay.sample(sample_key, config.batch_size, learner.horizon)
+            batch = sample(replay, sample_key)
             state, metrics = learner.update(state, batch, update_key)
             return state, key, jax.tree.map(jnp.add, total, metrics)
 
-        shapes = jax.eval_shape(learner.update, state, replay.sample(key, config.batch_size, learner.horizon), key)[1]
+        shapes = jax.eval_shape(learner.update, state, sample(replay, key), key)[1]
         zeros = jax.tree.map(lambda shape: jnp.zeros(shape.shape, shape.dtype), shapes)
         state, _, total = jax.lax.fori_loop(0, count, body, (state, key, zeros))
         return state, jax.tree.map(lambda value: value / jnp.maximum(count, 1), total)
@@ -247,7 +281,7 @@ def train(env: Any, name: str, make: MakeLearner, config: OffPolicyConfig, train
             transitions = host["transitions"]
             key, collect_key, update_key = jax.random.split(key, 3)
             carry, states, observation, first, replay, info = collect(
-                state.model, carry, states, observation, first, replay, collect_key,
+                state.model, carry, states, observation, first, replay, place(collect_key, replicated),
                 jnp.asarray(curriculum.level, jnp.int32), random=transitions < seeding and not continuing)
             previous, transitions = transitions, transitions + envs
             host["transitions"], host["stored"] = transitions, host["stored"] + 1
@@ -263,11 +297,10 @@ def train(env: Any, name: str, make: MakeLearner, config: OffPolicyConfig, train
             if curriculum.efficiency_weight != prior_efficiency:
                 # Begin the new reward level together; old episodes must not refill new replay.
                 key, reset_key = jax.random.split(key)
-                states = jax.jit(reset)(jax.random.split(reset_key, envs), curriculum.level)
-                observation = jax.jit(observe)(states)
-                carry, first = learner.init_carry(envs), jnp.ones(envs, bool)
+                states, observation = reset_environments(reset_key)
+                carry, first = place((learner.init_carry(envs), jnp.ones(envs, bool)), lane)
                 episode_return[:] = 0.0
-                replay = Replay.create(rows, envs, observation.shape[-1], env.action_size)
+                replay = place(Replay.create(rows, envs, observation.shape[-1], env.action_size), replay_spec)
                 host["stored"], host["refill_until"] = 0, transitions + seeding
                 host["debt"] = 0.0
             ready = transitions >= max(seeding, host["refill_until"]) and host["stored"] >= learner.horizon
@@ -279,7 +312,7 @@ def train(env: Any, name: str, make: MakeLearner, config: OffPolicyConfig, train
                     count = int(host["debt"])
                     host["debt"] -= count
                 if count:
-                    state, metrics = update(state, replay, update_key, jnp.asarray(count, jnp.int32))
+                    state, metrics = update(state, replay, place(update_key, replicated), jnp.asarray(count, jnp.int32))
                     host["updates"] += count
                     window["metrics"].append((count, jax.device_get(metrics)))
             complete = transitions >= training.steps

@@ -24,6 +24,7 @@ from maton.training import TrainingConfig
 
 @dataclass(frozen=True)
 class TDMPC2Config(OffPolicyConfig):
+    multi_device: bool = False  # shard training across the local JAX devices
     # World model (official 5M-parameter defaults).
     latent_dim: int = 512
     mlp_dim: int = 512
@@ -318,7 +319,8 @@ class TDMPC2:
 
 def train(env: Any, config: TDMPC2Config, training: TrainingConfig, output: str | Path, seed: int = 0,
           pause=sessions.never, checkpoint: Path | None = None):
-    return offpolicy.train(env, "tdmpc2", TDMPC2, config, training, output, seed, pause, checkpoint)
+    return offpolicy.train(env, "tdmpc2", TDMPC2, config, training, output, seed, pause, checkpoint,
+                           multi_device=config.multi_device)
 
 
 def load_agent(path: str | Path) -> offpolicy.OffPolicyAgent:

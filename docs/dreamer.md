@@ -10,6 +10,9 @@ trains the upstream world model, imagination policy, and value function.
 - `[dreamer]` controls replay, network size, device, optimizer warmup, and action
   noise bounds. Initial upstream action standard deviation is approximately
   `minstd + 0.881 * (maxstd - minstd)`; it learns within those bounds.
+- `num_envs` batches MJX rollouts on the first device with one replay stream per
+  environment. `multi_device = true` shards the global training batch across
+  visible devices on `platform`. `train_every` counts total transitions.
 - `metrics.jsonl`: update losses (first update, then every 64th) and every completed episode return. Upstream returns
   training metrics one update asynchronously behind the update counter.
 - `dreamer.pkl`: final checkpoint; `dreamer-XXXXXXXX.pkl`: periodic snapshots.

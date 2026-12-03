@@ -1,0 +1,36 @@
+successes_required = 4
+window = 10
+
+[terrain]
+slots = 5
+spacing = 1.25
+start_length = 1.0
+run_out = 1.0
+block_frequency = 0.35
+block_height = 0.22
+block_width = 0.35
+gap_frequency = 0.0
+central_gap_width = 0.85
+central_gap_depth = 0.8
+
+[[levels]]
+name = "no-mans-land-narrow"
+[levels.terrain]
+central_gap_width = 0.25
+
+[[levels]]
+name = "no-mans-land-medium"
+[levels.terrain]
+central_gap_width = 0.45
+
+[[levels]]
+name = "no-mans-land-wide"
+[levels.terrain]
+central_gap_width = 0.65
+
+[[levels]]
+name = "no-mans-land-hard"
+
+[[levels]]
+name = "no-mans-land-hard-efficient"
+efficiency_penalty = 2.0

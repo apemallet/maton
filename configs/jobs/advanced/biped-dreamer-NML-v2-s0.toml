@@ -1,0 +1,54 @@
+extends = "biped-dreamer-v2-s0"
+continue_from = { job = "biped-dreamer-v2-s0", checkpoint = "final" }
+curriculum = "../../curricula/no-mans-land-v2.toml"
+inherit_evaluations = false
+
+[env]
+episode_length = 1024
+terrain_relative_height = true
+fall_timeout = 3.0
+control_cost = 0.0
+upright_reward = 0.0
+
+[training]
+steps = 16_800_000
+learning_rate = 0.0001
+checkpoint_every = 1_050_000
+
+[dreamer]
+platform = "cuda"
+num_envs = 16
+batch_size = 96
+train_every = 64
+replay_size = 131_072
+multi_device = true
+
+# Observe the active curriculum early and compare the hard course at fixed seeds.
+[evaluations.curriculum-01050000]
+checkpoint = "step-01050000"
+episodes = 20
+
+[evaluations.hard-04200000]
+checkpoint = "step-04200000"
+level = 4
+episodes = 20
+
+[evaluations.hard-08400000]
+checkpoint = "step-08400000"
+level = 4
+episodes = 20
+
+[evaluations.hard-12600000]
+checkpoint = "step-12600000"
+level = 4
+episodes = 20
+
+[evaluations.hard-final]
+level = 4
+episodes = 100
+render = [0, 1, 2]
+
+[evaluations.efficient-final]
+level = 5
+episodes = 100
+render = [0, 1, 2]
