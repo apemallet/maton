@@ -183,6 +183,16 @@ def test_continuation_loads_model_with_fresh_targets_and_optimizer(tmp_path, mod
         np.testing.assert_allclose(before, after, rtol=0, atol=1e-25)
 
 
+def test_continuation_runs_steady_updates_without_the_seed_burst(tmp_path):
+    config = tdmpc2.TDMPC2Config(**TINY)
+    training = TrainingConfig(steps=24)
+    fresh = tdmpc2.train(ToyEnv(), config, training, tmp_path / "fresh")
+    assert fresh["updates"] == 8 + 16  # burst of round(8 × 1) at step 8, then one per transition
+    child = tdmpc2.train(ToyEnv(), config, training, tmp_path / "child",
+                         checkpoint=tmp_path / "fresh" / "tdmpc2.eqx")
+    assert child["updates"] == 2 * 9  # no burst: 2 per collection from step 8 through 24
+
+
 def test_efficiency_switch_clears_old_rewards_and_survives_resume(tmp_path):
     import json
     from maton import sessions
