@@ -47,9 +47,9 @@ Omit `--checkpoint` for final weights. Evaluation defaults to the checkpoint
 curriculum level; `--level 6` selects the last level. Each episode contains:
 
 - `trajectory.npz`: initial and subsequent qpos/qvel, actions, observations,
-  rewards, and terrain.
-- `model.xml`: the exact sampled course and robot.
-- `episode.json`: seed, return, distance, duration, level, and success.
+  rewards, work, terrain, and `physics` (friction, mass, strength, gravity scales).
+- `model.xml`: the exact sampled course, robot, and randomized physics.
+- `episode.json`: seed, return, distance, duration, level, success, and `physics`.
 
 `maton render EVAL/episode-0000` produces `episode.mp4` from a side-on projection
 of the saved MuJoCo geometry. It needs no display, GPU, or policy checkpoint.

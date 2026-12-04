@@ -224,3 +224,49 @@ def test_height_is_measured_from_the_stepped_base_floor():
     for x, floor in [(0.5, 0.0), (1.5, -0.35), (2.5, 0.2), (3.5, 0.2)]:
         data = state.data.replace(qpos=state.data.qpos.at[0].set(x))
         assert float(env.height(data, lowered)) == pytest.approx(env.walker.spawn_height - floor, abs=1e-5)
+
+
+def test_efficiency_penalty_uses_the_episode_weight(env, monkeypatch):
+    from mujoco import mjx
+    state = jax.jit(env.reset)(jax.random.key(0))
+    state = eqx.tree_at(lambda s: (s.data.qvel, s.physics), state,
+                        (state.data.qvel.at[3:].set(2), jnp.array([1.0, 1.2, 0.9, 1.05])))
+    monkeypatch.setattr(mjx, 'step', lambda model, data: data.replace(qfrc_actuator=data.qfrc_actuator.at[3:].set(3)))
+    transition = jax.jit(env.transition)
+    (base, work), (penalized, _) = transition(state, jnp.zeros(4), 0.0), transition(state, jnp.zeros(4), 2.0)
+    assert float(base.reward - penalized.reward) == pytest.approx(2 * float(work) / (env.weight * 1.2 * 1.05), rel=1e-5)
+
+
+def test_cpu_model_applies_the_episode_physics():
+    config = EnvConfig(reset_noise=0, randomize_friction=0.3, randomize_mass=0.2,
+                       randomize_strength=0.2, randomize_gravity=0.1)
+    env = WalkerEnv(config, TerrainConfig(slots=1))
+    state = env.reset(jax.random.key(3))
+    friction, mass, strength, gravity = np.asarray(state.physics)
+    nominal, model = env.model, env.cpu_model(state)
+    np.testing.assert_allclose(model.geom_friction[:, 0], nominal.geom_friction[:, 0] * friction, rtol=1e-6)
+    np.testing.assert_allclose(model.body_mass, nominal.body_mass * mass, rtol=1e-6)
+    np.testing.assert_allclose(model.body_inertia, nominal.body_inertia * mass, rtol=1e-6)
+    np.testing.assert_allclose(model.actuator_gear[:, 0], nominal.actuator_gear[:, 0] * strength, rtol=1e-6)
+    np.testing.assert_allclose(model.opt.gravity, nominal.opt.gravity * gravity, rtol=1e-6)
+
+
+def test_potential_is_continuous_across_pit_edges_with_terrain_relative_height():
+    from maton.terrain import rectangles
+    env = WalkerEnv(EnvConfig(reset_noise=0, progress_mode='upright', progress_scale=20.0,
+                              terrain_relative_height=True),
+                    TerrainConfig(slots=5, spacing=1.25, start_length=1.0, run_out=1.0, block_frequency=0, gap_frequency=0,
+                                  central_gap_width=0.85, central_gap_depth=0.8))
+    state = env.reset(jax.random.key(0))
+    rect = np.asarray(rectangles(state.terrain, env.terrain_config))
+    pit = rect[np.argmin(rect[:, 2])]
+    assert pit[2] == pytest.approx(-0.8)
+    potential = jax.jit(env.potential)
+    for edge in pit[:2]:
+        for z in (0.0, -0.8):  # standing at ground level, or on the pit floor
+            values = [float(potential(state.data.replace(qpos=state.data.qpos.at[0].set(edge + dx).at[1].set(z)),
+                                      state.terrain)) for dx in (-1e-3, 1e-3)]
+            assert abs(values[1] - values[0]) < 20.0 * 2e-3 + 1e-4
+    # Height checks still use the surface underneath: standing on the pit floor is upright.
+    inside = state.data.replace(qpos=state.data.qpos.at[0].set(pit[:2].mean()).at[1].set(-0.8))
+    assert float(env.height(inside, state.terrain)) == pytest.approx(env.walker.spawn_height)

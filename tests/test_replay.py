@@ -61,6 +61,24 @@ def test_record_exact_course_and_render_without_policy(tmp_path):
     assert video.stat().st_size > 0
 
 
+def test_record_saves_randomized_physics_and_a_matching_model(tmp_path):
+    env = WalkerEnv(EnvConfig(episode_length=2, frame_skip=1, randomize_friction=0.3, randomize_mass=0.2,
+                              randomize_strength=0.2, randomize_gravity=0.1),
+                    TerrainConfig(slots=1, block_frequency=0, gap_frequency=0))
+    episode = record(env, lambda _: np.zeros(4), tmp_path / "episode", 9)
+    physics = np.load(episode / "trajectory.npz")["physics"]
+    expected = np.asarray(jax.jit(env.reset, static_argnames="replay")(jax.random.key(9), 0, replay=False).physics)
+    np.testing.assert_allclose(physics, expected, rtol=1e-6)
+    assert not np.allclose(physics, 1)
+    metadata = json.loads((episode / "episode.json").read_text())
+    assert list(metadata["physics"]) == ["friction", "mass", "strength", "gravity"]
+    np.testing.assert_allclose(list(metadata["physics"].values()), physics)
+    model = mujoco.MjModel.from_xml_path(str(episode / "model.xml"))
+    np.testing.assert_allclose(model.body_mass, env.model.body_mass * physics[1], rtol=1e-5)
+    np.testing.assert_allclose(model.actuator_gear[:, 0], env.model.actuator_gear[:, 0] * physics[2], rtol=1e-5)
+    np.testing.assert_allclose(model.opt.gravity, env.model.opt.gravity * physics[3], rtol=1e-5)
+
+
 def test_limb_brightness_is_stable_and_shared_by_each_bodys_geometries():
     model = SimpleNamespace(
         nbody=4, body_parentid=np.array([0, 0, 1, 2]),
