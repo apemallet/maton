@@ -42,13 +42,24 @@ class EnvConfig:
     randomize_mass: float = 0.0
     randomize_strength: float = 0.0  # motor torque
     randomize_gravity: float = 0.0
+    # Fixed physics multipliers, applied with the randomized scales (e.g. held-out evaluations).
+    mass_scale: float = 1.0
+    strength_scale: float = 1.0
+    gravity_scale: float = 1.0
 
     @property
     def randomization(self) -> tuple[float, float, float, float]:
         """Fractions in PHYSICS order: friction, mass, strength, gravity."""
         return (self.randomize_friction, self.randomize_mass, self.randomize_strength, self.randomize_gravity)
 
+    @property
+    def scales(self) -> tuple[float, float, float, float]:
+        """Fixed multipliers in PHYSICS order; `friction` itself sets the friction level."""
+        return (1.0, self.mass_scale, self.strength_scale, self.gravity_scale)
+
     def __post_init__(self):
+        if not all(math.isfinite(x) and 0 < x < 10 for x in self.scales):
+            raise ValueError("mass_scale, strength_scale, and gravity_scale must lie in (0, 10)")
         if not all(math.isfinite(x) and 0 <= x < 1 for x in self.randomization):
             raise ValueError("Physics randomization fractions must lie in [0, 1)")
         if type(self.terrain_relative_height) is not bool:
@@ -173,7 +184,7 @@ class WalkerEnv:
             level = jnp.where(jax.random.uniform(replay_key) < self.curriculum.replay, earlier, level)
         terrain_key, pose_key, physics_key = jax.random.split(key, 3)
         spread = jnp.array(self.config.randomization)
-        physics = 1 + spread * jax.random.uniform(physics_key, (4,), minval=-1.0, maxval=1.0)
+        physics = jnp.array(self.config.scales) * (1 + spread * jax.random.uniform(physics_key, (4,), minval=-1.0, maxval=1.0))
         terrain = jnp.stack([sample_terrain(terrain_key, x.terrain) for x in self.curriculum.levels])[level]
         pose = jax.random.uniform(pose_key, (self.model.nq,), minval=-self.config.reset_noise, maxval=self.config.reset_noise)
         data = self._data.replace(qpos=pose, qvel=jnp.zeros(self.model.nv), ctrl=jnp.zeros(self.action_size))

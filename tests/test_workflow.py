@@ -89,6 +89,19 @@ def test_dag_and_stage_invalidation(workflow):
     assert 'new job name' in run('-n', success=False)
 
 
+def test_evaluation_overrides_rerun_evaluations_but_never_training(workflow):
+    root, run = workflow
+    run()
+    path = root / 'configs/jobs/smoke-ppo.toml'
+    path.write_text(path.read_text() + '\n[evaluations.ood-nml]\nlevel = 2\n'
+                    'curriculum = "../curricula/no-mans-land-v2.toml"\n'
+                    'env = { terrain_relative_height = true, gravity_scale = 0.8 }\n')
+    planned = run('-n')
+    assert 'rule evaluate:' in planned and 'rule train:' not in planned
+    run()
+    assert (root / 'data/jobs/smoke-ppo/eval/ood-nml/summary.json').is_file()
+
+
 def test_protected_training_and_preview_target(workflow):
     root, run = workflow
     run('data/jobs/smoke-ppo/train')

@@ -376,12 +376,14 @@ class OffPolicyAgent:
         return np.asarray(action[0])
 
 
-def load_agent(path: str | Path, final: str, make: MakeLearner, config_type: type) -> OffPolicyAgent:
+def load_agent(path: str | Path, final: str, make: MakeLearner, config_type: type,
+               overrides: dict[str, Any] | None = None) -> OffPolicyAgent:
+    """`overrides` replace saved config fields that only affect acting (e.g. `mpc`)."""
     path = Path(path)
     if path.is_dir():
         path = path / final
     metadata = json.loads(path.with_suffix(".json").read_text())
-    learner = make(config_type(**metadata["config"]), metadata["observation_size"], metadata["action_size"],
+    learner = make(config_type(**metadata["config"] | (overrides or {})), metadata["observation_size"], metadata["action_size"],
                    metadata["episode_length"], TrainingConfig(**metadata["training"]))
     model = eqx.tree_deserialise_leaves(path, learner.init_model(jax.random.key(0)))
     return OffPolicyAgent(learner, model, metadata["curriculum"]["level"])

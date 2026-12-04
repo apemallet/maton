@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from maton.algorithms import algorithm as lookup
+from maton.algorithms import algorithm as lookup, use_evaluation_platform
 from maton.config import load_run, save_run
 from maton.jobs import Job
 from maton.sessions import Pause, resuming
@@ -59,6 +59,7 @@ def main(argv: list[str] | None = None) -> None:
         config = load_run(args.run)
         if args.episodes < 1:
             parser.error("--episodes must be positive")
+        use_evaluation_platform(config.algorithm)  # match Snakemake evaluations
         spec = lookup(config.algorithm)
         agent = spec.load().load_agent(args.checkpoint or spec.checkpoint(args.run))
         env = config.environment()

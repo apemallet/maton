@@ -1,7 +1,7 @@
 """Named experiments and stage-specific configuration, without importing JAX."""
 
 from copy import deepcopy
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 import hashlib
 import json
 from pathlib import Path
@@ -28,11 +28,17 @@ def read_toml(path: Path) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class Evaluation:
+    """A named evaluation protocol. `curriculum` (a held-out curriculum file, resolved by
+    `Job.load`), `env` (EnvConfig overrides), and `mpc` (TD-MPC2 planning on or off) change
+    only evaluation: never the training spec."""
     checkpoint: str = 'final'
     level: int | None = None
     seed: int = 1000
     episodes: int = 1
     render: tuple[int, ...] = ()
+    curriculum: str | None = None
+    env: dict[str, Any] = field(default_factory=dict)
+    mpc: bool | None = None
 
     def __post_init__(self):
         if not isinstance(self.checkpoint, str) or not re.fullmatch(r'final|step-[0-9]{8,}', self.checkpoint):
@@ -48,10 +54,27 @@ class Evaluation:
         if len(set(self.render)) != len(self.render):
             raise ValueError('render indices must be unique')
         object.__setattr__(self, 'render', tuple(self.render))
+        if self.curriculum is not None and not isinstance(self.curriculum, str):
+            raise ValueError('evaluation curriculum must be a path')
+        if not isinstance(self.env, dict) or not all(isinstance(key, str) for key in self.env):
+            raise ValueError('evaluation env must be a table of environment settings')
+        if self.mpc is not None and type(self.mpc) is not bool:
+            raise ValueError('evaluation mpc must be a boolean')
 
     def spec(self) -> dict[str, Any]:
-        """Rendering selection does not affect recorded trajectories."""
-        return {k: v for k, v in asdict(self).items() if k != 'render'}
+        """Recorded-trajectory identity: rendering selection is excluded; unset overrides are
+        omitted (older specs stay valid); a curriculum counts by its contents, not its path."""
+        values = {k: v for k, v in asdict(self).items() if k != 'render'}
+        for name in ('curriculum', 'env', 'mpc'):
+            if values[name] in (None, {}):
+                del values[name]
+        if self.curriculum is not None:
+            values['curriculum'] = read_toml(Path(self.curriculum))
+        return values
+
+    def agent_options(self) -> dict[str, Any]:
+        """Keyword overrides for the trainer's `load_agent`."""
+        return {} if self.mpc is None else dict(mpc=self.mpc)
 
 
 @dataclass(frozen=True)
@@ -102,6 +125,9 @@ def inherited(path: Path, stack: tuple[Path, ...]) -> tuple[dict[str, Any], tupl
         for name in ('walker', 'curriculum'):
             if isinstance(base.get(name), str):
                 base[name] = str((parent_path.parent / base[name]).resolve())
+        for protocol in (base.get('evaluations') or {}).values():
+            if isinstance(protocol, dict) and isinstance(protocol.get('curriculum'), str):
+                protocol['curriculum'] = str((parent_path.parent / protocol['curriculum']).resolve())
     inherit_evaluations = values.pop('inherit_evaluations', True)
     if type(inherit_evaluations) is not bool:
         raise ValueError('inherit_evaluations must be a boolean')
@@ -150,7 +176,14 @@ class Job:
         for name, options in protocols.items():
             if not re.fullmatch(NAME, name) or not isinstance(options, dict):
                 raise ValueError('Evaluations must be named tables using lowercase kebab-case')
+            options = dict[str, Any](options)
+            if isinstance(options.get('curriculum'), str):
+                options['curriculum'] = str((path.parent / options['curriculum']).resolve())
             evaluations[name] = Evaluation(**options)
+            if evaluations[name].mpc is not None and algorithm != 'tdmpc2':
+                raise ValueError(f'{name}: mpc applies only to tdmpc2 evaluations')
+            if evaluations[name].curriculum is not None and evaluations[name].level is None:
+                raise ValueError(f'{name}: an evaluation curriculum needs an explicit level')
         curve = values.pop('curve', None)
         if curve is not None and not isinstance(curve, dict):
             raise ValueError('curve must be a table')
@@ -164,9 +197,11 @@ class Job:
             if not isinstance(values.get(reference), str):
                 raise ValueError(f'Job TOML must reference a {reference} file')
         job = cls(path, algorithm, values, evaluations, inputs, source, checkpoint, curve)
-        levels = read_toml(job.reference('curriculum')).get('levels', [])
-        if any(e.level is not None and e.level > len(levels) for e in evaluations.values()):
-            raise ValueError('Evaluation level is outside this curriculum')
+        levels = len(read_toml(job.reference('curriculum')).get('levels', []))
+        for evaluation in evaluations.values():
+            count = levels if evaluation.curriculum is None else len(read_toml(Path(evaluation.curriculum)).get('levels', []))
+            if evaluation.level is not None and evaluation.level > count:
+                raise ValueError('Evaluation level is outside this curriculum')
         return job
 
     def reference(self, name: str) -> Path:

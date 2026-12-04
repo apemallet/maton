@@ -240,3 +240,88 @@ def test_curve_settings_and_snapshot_selection(tmp_path):
     assert chosen[1_048_576] == train / 'sac.eqx'
     with pytest.raises(ValueError):
         Curve(every=0)
+
+
+HELD_OUT = """[terrain]
+slots = 1
+block_frequency = 0
+gap_frequency = 0
+
+[[levels]]
+name = "held-out"
+
+[[levels]]
+name = "held-out-two"
+
+[levels.terrain]
+block_frequency = 0.5
+"""
+
+
+def overridden_job(tmp_path, protocol):
+    path = copy_job(tmp_path)
+    (tmp_path / 'held-out.toml').write_text(HELD_OUT)
+    path.write_text(path.read_text() + '\n[evaluations.ood]\n' + protocol)
+    return path
+
+
+def test_evaluation_overrides_never_change_training_identity(tmp_path):
+    base = Job.load(copy_job(tmp_path))
+    path = overridden_job(tmp_path, 'level = 2\ncurriculum = "held-out.toml"\n'
+                                    'env = { friction = 0.6, gravity_scale = 0.8 }\n')
+    job = Job.load(path)
+    assert fingerprint(job.training_spec()) == fingerprint(base.training_spec())
+    assert job.evaluations['level-1'].spec() == base.evaluations['level-1'].spec()
+    assert set(base.evaluations['level-1'].spec()) == {'checkpoint', 'level', 'seed', 'episodes'}
+    spec = job.evaluations['ood'].spec()
+    assert spec['env'] == {'friction': 0.6, 'gravity_scale': 0.8}
+    assert [level['name'] for level in spec['curriculum']['levels']] == ['held-out', 'held-out-two']
+    held_out = tmp_path / 'held-out.toml'
+    held_out.write_text(HELD_OUT + '# comment\n')
+    assert Job.load(path).evaluations['ood'].spec() == spec  # contents, not formatting or path
+    held_out.write_text(HELD_OUT.replace('slots = 1', 'slots = 2'))
+    assert Job.load(path).evaluations['ood'].spec() != spec
+
+
+def test_inherited_evaluation_curriculum_stays_relative_to_its_declaring_job(tmp_path):
+    root = tmp_path / 'jobs'
+    root.mkdir()
+    overridden_job(root, 'level = 1\ncurriculum = "held-out.toml"\n')
+    (root / 'advanced').mkdir()
+    child = root / 'advanced' / 'child.toml'
+    child.write_text('extends = "test-job"\nseed = 1\n[evaluations.local]\nlevel = 1\ncurriculum = "../held-out.toml"\n')
+    job = Job.load(child)
+    assert Path(job.evaluations['ood'].curriculum or '') == (root / 'held-out.toml').resolve()
+    assert Path(job.evaluations['local'].curriculum or '') == (root / 'held-out.toml').resolve()
+
+
+@pytest.mark.parametrize('protocol,message', [
+    ('level = 1\nmpc = false\n', 'mpc applies only to tdmpc2'),
+    ('curriculum = "held-out.toml"\n', 'explicit level'),
+    ('level = 3\ncurriculum = "held-out.toml"\n', 'outside this curriculum'),
+    ('level = 1\nenv = 3\n', 'env must be a table'),
+])
+def test_bad_evaluation_overrides(tmp_path, protocol, message):
+    with pytest.raises(ValueError, match=message):
+        Job.load(overridden_job(tmp_path, protocol))
+    with pytest.raises(ValueError, match='mpc must be a boolean'):
+        Evaluation(mpc=1)  # pyright: ignore[reportArgumentType]
+
+
+def test_evaluation_environments_apply_overrides_and_share_compiled_envs(tmp_path):
+    from maton.workflow import evaluation_environments
+    path = overridden_job(tmp_path, 'level = 2\ncurriculum = "held-out.toml"\n'
+                                    'env = { friction = 0.6, gravity_scale = 0.8, randomize_friction = 0.0 }\n')
+    path.write_text(path.read_text() + '\n[evaluations.ood-again]\nlevel = 1\ncurriculum = "held-out.toml"\n'
+                    'env = { friction = 0.6, gravity_scale = 0.8, randomize_friction = 0.0 }\n')
+    job = Job.load(path)
+    envs = evaluation_environments(job.config(), job.evaluations)
+    assert envs['level-1'].config == job.config().environment().config
+    ood = envs['ood']
+    assert ood is envs['ood-again']
+    assert ood.config.friction == 0.6 and ood.config.scales == (1.0, 1.0, 1.0, 0.8)
+    assert [level.name for level in ood.curriculum.levels] == ['held-out', 'held-out-two']
+    path.write_text(path.read_text() + '\n[evaluations.blind]\nlevel = 1\nenv = { lidar_count = 3 }\n')
+    job = Job.load(path)
+    with pytest.raises(ValueError, match='observation or action size'):
+        evaluation_environments(job.config(), job.evaluations)

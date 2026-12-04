@@ -327,5 +327,7 @@ def train(env: Any, config: TDMPC2Config, training: TrainingConfig, output: str 
                            multi_device=config.multi_device)
 
 
-def load_agent(path: str | Path) -> offpolicy.OffPolicyAgent:
-    return offpolicy.load_agent(path, "tdmpc2.eqx", TDMPC2, TDMPC2Config)
+def load_agent(path: str | Path, mpc: bool | None = None) -> offpolicy.OffPolicyAgent:
+    """`mpc=False` evaluates the trained policy prior without MPPI planning."""
+    return offpolicy.load_agent(path, "tdmpc2.eqx", TDMPC2, TDMPC2Config,
+                                {} if mpc is None else dict(mpc=mpc))

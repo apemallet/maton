@@ -34,6 +34,7 @@ See [workflow](workflow.md) for names, artifact paths, evaluations, and rebuild 
 | `terrain_relative_height` | `false` | Fall and sink checks measure height above the surface beneath (pit floors, block tops) instead of the base floor. The progress potential always uses the base floor. |
 | `sink_depth` | `0.5` | Torso this many metres below the local base floor (e.g. in a deep gap) terminates as a failure; positive. |
 | `randomize_friction`, `randomize_mass`, `randomize_strength`, `randomize_gravity` | `0.0` | Per-episode physics scales drawn from `1 ± fraction`, in `[0, 1)`. Mass also scales inertia; strength scales motor torque. Observations do not reveal them. |
+| `mass_scale`, `strength_scale`, `gravity_scale` | `1.0` | Fixed physics multipliers in `(0, 10)`, applied on top of the randomized scales; for held-out evaluations. Friction has its own `friction` setting. |
 | `upright_reward` | `0.0` | Optional posture reward per simulated second; nonnegative. |
 
 Position mode uses each joint's motor target range, neutral, gains, and torque cap
@@ -201,7 +202,8 @@ Defaults are the official 5M configuration; see [TD-MPC2](tdmpc2.md).
 
 Snakemake calls these commands. Use workflow targets for managed artifacts;
 CLI output directories must be new. Evaluation settings belong in job TOML
-for managed runs.
+for managed runs: `[evaluations.<name>]` may also set `curriculum`, `env` overrides,
+and (TD-MPC2) `mpc`; see [workflow](workflow.md).
 
 
 | Command   | Option         | Default / purpose                                                               |
