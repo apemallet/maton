@@ -27,7 +27,7 @@ def training_signature(wildcards):
 
 
 def evaluation_signature(wildcards):
-    return job(wildcards).evaluations[wildcards.evaluation].spec()
+    return {name: evaluation.spec() for name, evaluation in job(wildcards).evaluations.items()}
 
 
 def render_input(wildcards):
@@ -36,15 +36,14 @@ def render_input(wildcards):
     index = int(wildcards.episode)
     if wildcards.episode != f"{index:04d}" or not 0 <= index < protocol.episodes:
         raise ValueError("Episode must be a canonical, existing evaluation index")
-    root = f"data/jobs/{wildcards.job}/eval/{wildcards.evaluation}"
-    return root
+    return f"data/jobs/{wildcards.job}/eval"
 
 
 def targets(name):
     experiment = Job.load(f"configs/jobs/{name}.toml")
     return [f"data/jobs/{name}/train", f"data/jobs/{name}/plots/training.png"] + [
-        f"data/jobs/{name}/eval/{evaluation}" for evaluation in experiment.evaluations
-    ] + [
+        f"data/jobs/{name}/eval"
+    ] * bool(experiment.evaluations) + [
         f"data/jobs/{name}/render/{evaluation}/episode-{index:04d}.mp4"
         for evaluation, protocol in experiment.evaluations.items() for index in protocol.render
     ]
@@ -82,16 +81,17 @@ rule evaluate:
         train="data/jobs/{job}/train",
         config=lambda w: ancient(job_config(w))
     output:
-        directory("data/jobs/{job}/eval/{evaluation}")
+        # Every named evaluation, built in one process: one startup and compile per job.
+        directory("data/jobs/{job}/eval")
     params:
         protocol=evaluation_signature
     threads: 1
     resources:
         mem_mb=2048,
-        runtime=60
+        runtime=240
     shell:
         "uv run python -m maton.workflow evaluate --config {input.config:q} "
-        "--evaluation {wildcards.evaluation:q} --train {input.train:q} --output {output:q}"
+        "--train {input.train:q} --output {output:q}"
 
 
 rule render:
