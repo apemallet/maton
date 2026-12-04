@@ -192,3 +192,12 @@ def test_walker_curriculum_promotes_on_a_sustained_rate_and_steps_precede_larger
     assert all(level.successes_required / level.window >= 0.75 and level.window >= 20 for level in curriculum.levels)
     assert 0 < curriculum.replay < 0.5
     assert CurriculumConfig.from_dict(curriculum.to_dict()) == curriculum  # run snapshots round-trip
+
+
+def test_replay_rejects_mixed_efficiency_penalties():
+    flat = TerrainConfig(slots=1, block_frequency=0, gap_frequency=0)
+    mixed = (Level('pass', 1, flat), Level('efficient', 1, flat, efficiency_penalty=2.0))
+    with pytest.raises(ValueError, match='efficiency_penalty'):
+        CurriculumConfig(mixed, replay=0.25)
+    CurriculumConfig(mixed)  # no replay: each level keeps its own reward
+    CurriculumConfig(tuple(Level(name, 1, flat, efficiency_penalty=2.0) for name in 'ab'), replay=0.25)

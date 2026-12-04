@@ -45,6 +45,9 @@ class CurriculumConfig:
             raise ValueError("Levels must share slots, spacing, start_length, and run_out (fixed MJX shapes)")
         if len({x.name for x in self.levels}) != len(self.levels):
             raise ValueError("Curriculum level names must be unique")
+        if self.replay > 0 and len({x.efficiency_penalty for x in self.levels}) > 1:
+            raise ValueError("replay needs one efficiency_penalty across levels: replayed episodes "
+                             "would mix unpenalized and penalized rewards in one replay buffer")
 
     @classmethod
     def load(cls, path: Path) -> "CurriculumConfig":

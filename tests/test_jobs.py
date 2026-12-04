@@ -193,6 +193,8 @@ def test_nml_v2_jobs_share_curriculum_and_have_exact_evaluation_checkpoints(algo
     assert [level.terrain.central_gap_width for level in levels] == [0.25, 0.45, 0.65, 0.85, 0.85]
     assert levels[-1].terrain == levels[-2].terrain
     assert [level.efficiency_penalty for level in levels] == [0, 0, 0, 0, 2]
+    assert all((level.successes_required, level.window) == (15, 20) for level in levels)
+    assert CurriculumConfig.load(job.reference('curriculum')).replay == 0
     trainer = job.config().trainer_config()
     assert trainer.multi_device
     training = job.settings['training']
@@ -204,6 +206,9 @@ def test_nml_v2_jobs_share_curriculum_and_have_exact_evaluation_checkpoints(algo
             assert step < training['steps'] and step % training['checkpoint_every'] == 0
     assert job.evaluations['hard-final'].level == 4
     assert job.evaluations['efficient-final'].level == 5
+    if algorithm == 'dreamer':
+        assert (trainer.train_every, trainer.replay_size) == (96, 1_048_576)
+        assert trainer.batch_size * trainer.batch_length // trainer.train_every == 64  # replay ratio, as v4
 
 
 def test_nested_source_artifacts_do_not_collide_with_root_job(tmp_path):
