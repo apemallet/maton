@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> None:
                                    args.output, config.seed, pause=pause, checkpoint=checkpoint)
         print(json.dumps(result, indent=2))
     elif args.command == "rollout":
-        from maton.replay import record, summarize_episodes
+        from maton.replay import evaluate
         config = load_run(args.run)
         if args.episodes < 1:
             parser.error("--episodes must be positive")
@@ -65,11 +65,7 @@ def main(argv: list[str] | None = None) -> None:
         level = args.level - 1 if args.level is not None else agent.curriculum_level
         if not 0 <= level < len(env.curriculum.levels):
             parser.error("--level is outside this curriculum")
-        episodes = []
-        for index in range(args.episodes):
-            agent.reset()
-            episodes.append(record(env, agent, args.output / f"episode-{index:04d}", args.seed + index, level))
-        print(json.dumps(summarize_episodes(episodes, args.output / "summary.json"), indent=2))
+        print(json.dumps(evaluate(env, agent, args.output, args.seed, args.episodes, level), indent=2))
     elif args.command == "view-walker":
         from maton.preview import preview_walker
         print(preview_walker(args.walker, args.output, neutral=args.neutral))

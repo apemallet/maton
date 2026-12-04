@@ -89,6 +89,15 @@ def record(env: Any, policy: Callable, output: Path, seed: int, level: int = 0) 
     return output
 
 
+def evaluate(env: Any, agent: Any, output: Path, seed: int, episodes: int, level: int) -> dict:
+    """Record `episodes` consecutive seeds into output/episode-XXXX and summarize them."""
+    paths = []
+    for index in range(episodes):
+        agent.reset()
+        paths.append(record(env, agent, output / f"episode-{index:04d}", seed + index, level))
+    return summarize_episodes(paths, output / "summary.json")
+
+
 def summarize_episodes(episodes: list[Path], output: Path) -> dict:
     """Summarize held-out checkpoint rollouts, keeping per-seed evidence."""
     if not episodes:

@@ -6,7 +6,7 @@ Names identify experiments; settings are read from TOML, never inferred from nam
 
 ```text
 job + walker + curriculum → train/
-train/ + evaluation settings → eval/{evaluation}/
+train/ + evaluation settings → eval/{evaluation}/ (all built by one process per job)
 train/ metrics → plots/training.png   (return and curriculum level vs transitions)
 saved episode → render/{evaluation}/episode-0000.mp4
 saved episode → trace/{evaluation}/episode-0000.json   (2D geometry for the talk's replay canvas)
@@ -77,7 +77,7 @@ just smoke                       # default: smoke-ppo, including one video
 just job smoke-dreamer
 just job biped-ppo-v3-s0 -n          # review work without executing it
 just build data/jobs/biped-ppo-v3-s0/train
-just build data/jobs/biped-ppo-v3-s0/eval/level-1
+just build data/jobs/biped-ppo-v3-s0/eval   # all named evaluations, one process
 just build data/jobs/biped-ppo-v3-s0/render/level-1/episode-0000.mp4
 just view-walker biped neutral
 ```

@@ -153,19 +153,29 @@ def summary_line(row: dict) -> str:
             f"{row['hours']:.2f} h over {row['sessions']} session{'s' if row['sessions'] != 1 else ''}")
 
 
-def build_evaluation(job: Job, name: str, train: Path, output: Path) -> None:
-    from maton.cli import main
-    evaluation = job.evaluations[name]
-    checkpoint = job.checkpoint(train, evaluation)
-    if not checkpoint.is_file():
-        raise ValueError(f'Checkpoint does not exist: {checkpoint}; use an actual saved transition count')
+def build_evaluations(job: Job, train: Path, output: Path) -> None:
+    """Every named evaluation in one process: the environment compiles once, and each
+    checkpoint loads once however many evaluations share it."""
+    from maton.algorithms import algorithm
+    from maton.config import load_run
+    from maton.replay import evaluate
+    checkpoints = {name: job.checkpoint(train, evaluation) for name, evaluation in job.evaluations.items()}
+    if missing := sorted({str(path) for path in checkpoints.values() if not path.is_file()}):
+        raise ValueError(f'Checkpoints do not exist: {missing}; use actual saved transition counts')
+    config = load_run(train)
+    env, trainer = config.environment(), algorithm(config.algorithm).load()
+    agents: dict[Path, Any] = {}
     with staged_directory(output) as stage:
-        args = ['rollout', str(train), '--checkpoint', str(checkpoint), '--output', str(stage),
-                '--seed', str(evaluation.seed), '--episodes', str(evaluation.episodes)]
-        if evaluation.level is not None:
-            args += ['--level', str(evaluation.level)]
-        main(args)
-        (stage / 'evaluation.json').write_text(json.dumps(evaluation.spec(), indent=2) + '\n')
+        for name, evaluation in job.evaluations.items():
+            if checkpoints[name] not in agents:
+                agents[checkpoints[name]] = trainer.load_agent(checkpoints[name])
+            agent = agents[checkpoints[name]]
+            level = evaluation.level - 1 if evaluation.level is not None else agent.curriculum_level
+            if not 0 <= level < len(env.curriculum.levels):
+                raise ValueError(f'{name}: level {level + 1} is outside this curriculum')
+            summary = evaluate(env, agent, stage / name, evaluation.seed, evaluation.episodes, level)
+            (stage / name / 'evaluation.json').write_text(json.dumps(evaluation.spec(), indent=2) + '\n')
+            print(f'{name}: {summary["successes"]}/{summary["episodes"]} successes', flush=True)
 
 
 def build_render(episode: Path, output: Path) -> None:
@@ -203,7 +213,6 @@ def main() -> None:
         command.add_argument('--config', type=Path, required=True)
         command.add_argument('--output', type=Path, required=True)
         if name == 'evaluate':
-            command.add_argument('--evaluation', required=True)
             command.add_argument('--train', type=Path, required=True)
     for name in ('render', 'trace'):
         command = commands.add_parser(name)
@@ -226,7 +235,7 @@ def main() -> None:
     if args.stage == 'train':
         build_train(Job.load(args.config), args.output)
     elif args.stage == 'evaluate':
-        build_evaluation(Job.load(args.config), args.evaluation, args.train, args.output)
+        build_evaluations(Job.load(args.config), args.train, args.output)
     elif args.stage == 'session':
         log = run_session(Job.load(args.config), args.hours, args.steps)
         print(summary_line(status([Job.load(args.config)])[0]) + (' (complete)' if log['complete'] else ''))

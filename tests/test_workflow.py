@@ -37,8 +37,9 @@ if stage == 'train':
     output.mkdir(parents=True)
     (output / 'provenance.json').write_text(json.dumps({'training_fingerprint': fingerprint(job.training_spec())}))
 elif stage == 'evaluate':
-    output.mkdir(parents=True)
-    (output / 'summary.json').write_text('{}')
+    for name in Job.load(args['--config']).evaluations:
+        (output / name).mkdir(parents=True)
+        (output / name / 'summary.json').write_text('{}')
 else:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text('stand-in artifact')
@@ -122,7 +123,7 @@ def test_source_changes_need_explicit_rebuilds(workflow):
 
     # Data dependencies still invalidate the video without a force flag.
     newer = (root / video).stat().st_mtime + 10
-    os.utime(episode.parent / '.snakemake_timestamp', (newer, newer))
+    os.utime(episode.parent.parent / '.snakemake_timestamp', (newer, newer))
     planned = run(video, '-n')
     assert 'rule render:' in planned
     assert 'rule train:' not in planned and 'rule evaluate:' not in planned
