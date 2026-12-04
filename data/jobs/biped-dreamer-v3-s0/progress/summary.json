@@ -1,0 +1,18 @@
+{
+  "steps": 524288,
+  "complete": true,
+  "updates": 32736,
+  "episodes": 1578,
+  "seconds": 2946.7315910490006,
+  "checkpoint": "data/jobs/biped-dreamer-v3-s0/progress/dreamer.pkl",
+  "upstream_commit": "e01491fad6434b2245a3b8ca201dd7faedcc458c",
+  "curriculum": {
+    "level": 5,
+    "name": "dangerous-gaps",
+    "successes": 0,
+    "successes_required": 7,
+    "window": 10,
+    "complete": false,
+    "efficiency_weight": 0.0
+  }
+}
