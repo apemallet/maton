@@ -1,23 +1,41 @@
 """Record physics trajectories and summarize saved evaluations."""
 
 from collections.abc import Callable
+from functools import partial
 import json
 from pathlib import Path
 from typing import Any
 
 import jax
+import jax.numpy as jnp
 import numpy as np
 import mujoco
+
+
+# Compiled once per environment and reused across episodes; level and weight are traced.
+@partial(jax.jit, static_argnums=0)
+def _reset(env: Any, key: jax.Array, level: jax.Array) -> Any:
+    return env.reset(key, level)
+
+
+@partial(jax.jit, static_argnums=0)
+def _transition(env: Any, state: Any, action: jax.Array, weight: jax.Array) -> Any:
+    return env.transition(state, action, weight)
+
+
+@partial(jax.jit, static_argnums=0)
+def _observe(env: Any, state: Any) -> jax.Array:
+    return env.observation(state)
 
 
 def record(env: Any, policy: Callable, output: Path, seed: int, level: int = 0) -> Path:
     if not 0 <= level < len(env.curriculum.levels):
         raise ValueError("Invalid curriculum level")
     output.mkdir(parents=True, exist_ok=False)
-    state = jax.jit(env.reset)(jax.random.key(seed), level)
-    weight = env.curriculum.levels[level].efficiency_penalty
-    transition = jax.jit(lambda state, action: env.transition(state, action, weight))
-    observe = jax.jit(env.observation)
+    state = _reset(env, jax.random.key(seed), jnp.asarray(level))
+    weight = jnp.float32(env.curriculum.levels[level].efficiency_penalty)
+    transition = lambda state, action: _transition(env, state, action, weight)
+    observe = lambda state: _observe(env, state)
     positions = [np.asarray(state.data.qpos)]
     velocities = [np.asarray(state.data.qvel)]
     actions, rewards, observations, work = [], [], [], []
@@ -59,7 +77,7 @@ def record(env: Any, policy: Callable, output: Path, seed: int, level: int = 0) 
     heights = poses[:, 1] + env.walker.spawn_height
     from maton.terrain import floor_elevation, rectangles
     if not env.config.terrain_relative_height:  # base floor, matching WalkerEnv.height
-        heights -= np.asarray(floor_elevation(jax.numpy.asarray(poses[:, 0]), state.terrain, env.terrain_config))
+        heights -= np.asarray(floor_elevation(jnp.asarray(poses[:, 0]), state.terrain, env.terrain_config))
     else:
         rect = np.asarray(rectangles(state.terrain, env.terrain_config))
         inside = (poses[:, 0, None] >= rect[:, 0]) & (poses[:, 0, None] <= rect[:, 1])
