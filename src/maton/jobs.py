@@ -54,6 +54,23 @@ class Evaluation:
         return {k: v for k, v in asdict(self).items() if k != 'render'}
 
 
+@dataclass(frozen=True)
+class Curve:
+    """Learning curve: every `every` transitions, evaluate that snapshot on every level."""
+    every: int
+    episodes: int = 10
+    seed: int = 2000
+
+    def __post_init__(self):
+        if any(type(x) is not int for x in (self.every, self.episodes, self.seed)):
+            raise ValueError('curve every, episodes, and seed must be integers')
+        if self.every < 1 or self.episodes < 1 or self.seed < 0:
+            raise ValueError('curve needs positive every/episodes and a nonnegative seed')
+
+    def spec(self) -> dict[str, Any]:
+        return asdict(self)
+
+
 def merge(base: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
     """Tables merge recursively; scalar values and arrays replace their parents."""
     result = deepcopy(base)
@@ -90,6 +107,7 @@ def inherited(path: Path, stack: tuple[Path, ...]) -> tuple[dict[str, Any], tupl
         raise ValueError('inherit_evaluations must be a boolean')
     if not inherit_evaluations:
         base.pop('evaluations', None)
+        base.pop('curve', None)
     return merge(base, values), (*inputs, path)
 
 
@@ -102,6 +120,7 @@ class Job:
     config_paths: tuple[Path, ...] = ()
     source: "Job | None" = None
     source_checkpoint: str = "final"
+    curve: Curve | None = None
 
     @property
     def name(self) -> str:
@@ -132,6 +151,10 @@ class Job:
             if not re.fullmatch(NAME, name) or not isinstance(options, dict):
                 raise ValueError('Evaluations must be named tables using lowercase kebab-case')
             evaluations[name] = Evaluation(**options)
+        curve = values.pop('curve', None)
+        if curve is not None and not isinstance(curve, dict):
+            raise ValueError('curve must be a table')
+        curve = None if curve is None else Curve(**curve)
         unknown = values.keys() - {'seed', 'walker', 'curriculum', 'env', 'training', algorithm}
         if unknown:
             raise ValueError(f'Unknown job settings: {sorted(unknown)}')
@@ -140,7 +163,7 @@ class Job:
         for reference in ('walker', 'curriculum'):
             if not isinstance(values.get(reference), str):
                 raise ValueError(f'Job TOML must reference a {reference} file')
-        job = cls(path, algorithm, values, evaluations, inputs, source, checkpoint)
+        job = cls(path, algorithm, values, evaluations, inputs, source, checkpoint, curve)
         levels = read_toml(job.reference('curriculum')).get('levels', [])
         if any(e.level is not None and e.level > len(levels) for e in evaluations.values()):
             raise ValueError('Evaluation level is outside this curriculum')

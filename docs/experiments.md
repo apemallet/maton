@@ -69,6 +69,28 @@ Open issue: PPO needs `episode_length=512`; Dreamer needs ≈800. Falls never
 terminate, so fallen walkers waste most of a long episode. `configs/walker.toml`
 currently uses 512 (PPO passes; Dreamer does not).
 
+# v3 course
+
+Biped seed 0, 524k transitions (`*-v3-s0`, now `*-v4-s0` with the changes below).
+Holes wider than the foot, steps and drops, jittered obstacles, physics randomization,
+7-of-10 promotion. Dreamer at upstream size12m, PPO at 256 units. Successes / 10:
+
+| Trainer | Hours | L1 flat | L2 small blocks | L3 larger blocks | L4 step-ups | L5 shallow trenches | L6 | L7 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Dreamer | 0.82 | 10 | 10 | 8 | 10 | 1 | 0 | 0 |
+| TD-MPC2 | 1.23 | 9 | 7 | 4 | 9 | 1 | 0 | 0 |
+| SAC | 0.43 | 10 | 8 | 1 | 9 | 2 | 0 | 0 |
+| PPO | 0.18 | 8 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+- Larger blocks were the wall: SAC and TD-MPC2 spent 250–320k transitions there.
+  Step-ups then passed within ~5k transitions. Nobody trained on deep gaps except
+  Dreamer (reached L6 at 409k), so v2's TD-MPC2 gap crossings did not recur: v2 gaps
+  were often narrower than the foot, and v2 TD-MPC2 reached gaps at 71k.
+- Little forgetting: Dreamer stayed 10/10 on L1, L2, L4. SAC's L3 promotion was a lucky
+  7-of-10 streak (25% success on 20 seeds at promotion, 35% at the end).
+- v4: 1M transitions, steps before larger blocks, 15-of-20 promotion, 25% level replay,
+  30-episode evaluations, and every-level learning curves (`curve/`).
+
 # v2 course
 
 Biped seed 0, 524k transitions, the 8 m v2 course (`*-v2-s0`). Successes over 10

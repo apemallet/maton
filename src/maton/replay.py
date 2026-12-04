@@ -15,7 +15,7 @@ import mujoco
 # Compiled once per environment and reused across episodes; level and weight are traced.
 @partial(jax.jit, static_argnums=0)
 def _reset(env: Any, key: jax.Array, level: jax.Array) -> Any:
-    return env.reset(key, level)
+    return env.reset(key, level, replay=False)
 
 
 @partial(jax.jit, static_argnums=0)

@@ -36,7 +36,7 @@ Brief falls can recover; a fall held for `fall_timeout` ends the episode.
 
 # Checkpoints and inspection
 
-`maton train --config configs/jobs/biped-ppo-v3-s0.toml --output data/RUN`
+`maton train --config configs/jobs/biped-ppo-v4-s0.toml --output data/RUN`
 saves resolved settings in `run.json`. Outputs must be new directories.
 PPO checkpoints hold inference weights; Dreamer holds agent/optimizer state.
 Training resumes from saved progress; see [sessions](workflow.md#sessions-pause-resume-share).

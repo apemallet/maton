@@ -7,8 +7,8 @@ The separate [curriculum TOML](../configs/curricula/walker.toml) defines:
 | --- | --- |
 | 1 | Flat floor: learn to walk to the end |
 | 2 | Small blocks (5–10 cm) in half the slots |
-| 3 | Denser, larger blocks (7.5–15 cm) |
-| 4 | **Step-ups:** plateaus and lasting drops (±0.3 m), no obstacles |
+| 3 | **Step-ups:** plateaus and lasting drops (±0.3 m), no obstacles |
+| 4 | Larger blocks (7–14 cm) in half the slots |
 | 5 | Blocks, steps, and shallow trenches 0.4–1 m wide (adjacent ones merge) |
 | 6 | Deep (5–10 m) gaps, 0.35–0.5 m wide, on stepped floor |
 | 7 | Dense mixed terrain, ±0.45 m steps, treacherous 10–20 m gaps |
@@ -18,9 +18,11 @@ by a single footfall. Obstacles are placed randomly within their slots.
 
 Courses are 8 m: 1 m clear start, six 1 m obstacle slots, then 1 m clear
 **run-out** before the finish line, so a lunge over the last obstacle cannot win.
-Floor continues 2 m past the finish. Promotion needs **7 successes among the last
-10 episodes** at a level (`successes_required`, `window`; global or per level), so
-a few lucky finishes no longer promote. Success means crossing the finish line
+Floor continues 2 m past the finish. Promotion needs **15 successes among the last
+20 episodes** at a level (`successes_required`, `window`; global or per level): v3's
+7-of-10, checked after every episode, let a ~30% policy through on a lucky streak.
+**Replay:** `replay = 0.25` makes a quarter of training episodes play a uniformly
+chosen earlier level; they never count toward promotion. Evaluations never replay. Success means crossing the finish line
 upright. Finishing the last level marks the curriculum complete; training
 continues there until its transition budget is exhausted.
 
@@ -47,6 +49,7 @@ Run snapshots embed the entire resolved curriculum. Checkpoints and summaries
 include the current level and success count; metrics record progression.
 Saved level indices are zero-based; the CLI uses level numbers starting at one.
 `maton rollout RUN --output EVAL --level 7` explicitly tests the final level.
+A job's `[curve]` evaluates snapshots on every level: see [workflow](workflow.md).
 Omit `--level` to evaluate the checkpoint's current level. Episode metadata
 records the level and successful completion.
 
@@ -77,7 +80,7 @@ maximum gap (0.65 m), but shallower than the biped (~1.16 m tall). Jumping acros
 or climbing out are intended strategies; feasibility still needs training evidence.
 
 The [advanced TD-MPC2 job](../configs/jobs/advanced/biped-tdmpc2-NML-s0.toml)
-loads the v3 policy, then trains for **16,777,216 additional transitions (32×)**.
+loads the v4 policy, then trains for **16,777,216 additional transitions (16×)**.
 Episodes allow 40.96 s; falls allow 3 s to recover. Height checks use local terrain
 (`env.terrain_relative_height`) so standing on the pit floor does not count as fallen.
 Observations and policy shapes stay compatible with the parent checkpoint.

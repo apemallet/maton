@@ -1,8 +1,9 @@
 # Geometry topology is shared by every level; changes do not recompile MJX.
 # 1 m start + 6 obstacle slots + 1 m clear run-out = 8 m to the finish line.
 # Widths are [min, max] metres; the biped foot is ~0.31 m long, so real holes are wider.
-successes_required = 7  # promote after 7 finishes among the last 10 episodes
-window = 10
+successes_required = 15  # promote after 15 finishes among the last 20 episodes (75%)
+window = 20               # ...a sustained rate, not a lucky streak
+replay = 0.25             # a quarter of training episodes revisit an earlier level
 
 [terrain]
 slots = 6
@@ -24,19 +25,20 @@ block_height = 0.1
 block_width = [0.15, 0.4]
 
 [[levels]]
-name = "larger-blocks"
-[levels.terrain]
-block_frequency = 0.6
-block_height = 0.15
-block_width = [0.2, 0.6]
-
-[[levels]]
 name = "step-ups"
 # Steps only: raised plateaus and lasting drops below the start floor.
 [levels.terrain]
 step_frequency = 0.5
 step_height = [0.05, 0.12]
 elevation = [-0.3, 0.3]
+
+[[levels]]
+name = "larger-blocks"
+# After step-ups, so stepping onto a 7-14 cm block builds on stepping up a plateau.
+[levels.terrain]
+block_frequency = 0.5
+block_height = 0.14
+block_width = [0.2, 0.6]
 
 [[levels]]
 name = "shallow-trenches"

@@ -1,5 +1,5 @@
-extends = "biped-tdmpc2-v3-s0"
-continue_from = { job = "biped-tdmpc2-v3-s0", checkpoint = "final" }
+extends = "biped-tdmpc2-v4-s0"
+continue_from = { job = "biped-tdmpc2-v4-s0", checkpoint = "final" }
 curriculum = "../../curricula/no-mans-land.toml"
 inherit_evaluations = false
 
@@ -11,7 +11,7 @@ control_cost = 0.0  # effort shaping starts only after demonstrated success
 upright_reward = 0.0  # avoid rewarding stationary survival during efficiency training
 
 [training]
-steps = 16_777_216  # 32x the baseline, additional transitions; finish gate does not stop training
+steps = 16_777_216  # 16x the baseline, additional transitions; finish gate does not stop training
 learning_rate = 0.0001
 checkpoint_every = 262_144
 

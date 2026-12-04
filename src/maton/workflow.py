@@ -101,7 +101,7 @@ def share(job: Job) -> None:
     if git('config', '--get', 'filter.lfs.clean', capture_output=True).returncode != 0:
         raise SystemExit("Git LFS is not enabled here; run 'just install' first.")
     root = progress_directory(job).parent
-    paths = [str(root / name) for name in ('progress', 'eval', 'render', 'plots') if (root / name).exists()]
+    paths = [str(root / name) for name in ('progress', 'eval', 'curve', 'render', 'plots') if (root / name).exists()]
     git('add', *paths, check=True)
     git('commit', '-m', summary_line(status([job])[0]), '--', *paths, check=True)
 
@@ -153,13 +153,65 @@ def summary_line(row: dict) -> str:
             f"{row['hours']:.2f} h over {row['sessions']} session{'s' if row['sessions'] != 1 else ''}")
 
 
-def build_evaluations(job: Job, train: Path, output: Path) -> None:
-    """Every named evaluation in one process: the environment compiles once, and each
-    checkpoint loads once however many evaluations share it."""
+def use_evaluation_platform(job: Job) -> None:
+    """Small policies evaluate fastest on the CPU; call before any JAX backend starts."""
     import jax
     from maton.algorithms import algorithm
     if (platform := algorithm(job.algorithm).evaluation_platform) is not None:
-        jax.config.update('jax_platforms', platform)  # before any backend initializes
+        jax.config.update('jax_platforms', platform)
+
+
+def curve_checkpoints(job: Job, train: Path) -> dict[int, Path]:
+    """The first snapshot at or after each multiple of `curve.every`, plus the final weights."""
+    from maton.algorithms import algorithm
+    import re
+    assert job.curve is not None
+    spec = algorithm(job.algorithm)
+    pattern = re.compile(re.escape(spec.snapshot).replace(r'\{step\}', '([0-9]+)') + '$')
+    snapshots = sorted((int(match[1]), path) for path in train.rglob('*')
+                       if (match := pattern.search(path.relative_to(train).as_posix())))
+    total = int(json.loads((train / 'run.json').read_text())['training']['steps'])
+    chosen = {}
+    for target in range(job.curve.every, total, job.curve.every):
+        if found := next(((step, path) for step, path in snapshots if step >= target), None):
+            chosen[found[0]] = found[1]
+    chosen[total] = spec.checkpoint(train)
+    return dict(sorted(chosen.items()))
+
+
+def build_curve(job: Job, train: Path, output: Path) -> None:
+    """Success rate on every level at each curve checkpoint: shows transfer and forgetting."""
+    use_evaluation_platform(job)
+    from maton.algorithms import algorithm
+    from maton.config import load_run
+    from maton.plots import plot_curve
+    from maton.replay import evaluate
+    assert job.curve is not None
+    config = load_run(train)
+    env, trainer = config.environment(), algorithm(config.algorithm).load()
+    names = [level.name for level in env.curriculum.levels]
+    rows = []
+    with staged_directory(output) as stage, tempfile.TemporaryDirectory() as scratch:
+        for step, checkpoint in curve_checkpoints(job, train).items():
+            agent = trainer.load_agent(checkpoint)
+            rates = []
+            for level in range(len(names)):
+                summary = evaluate(env, agent, Path(scratch) / f'{step}-{level}', job.curve.seed,
+                                   job.curve.episodes, level)
+                rates.append(summary['successes'] / summary['episodes'])
+            rows.append(dict(steps=step, success_rate=rates))
+            print(f'curve {step}: ' + ' '.join(f'{rate:.0%}' for rate in rates), flush=True)
+        stage.mkdir()
+        curve = dict(job=job.name, levels=names, settings=job.curve.spec(), checkpoints=rows)
+        (stage / 'curve.json').write_text(json.dumps(curve, indent=2) + '\n')
+        plot_curve(curve, stage / 'curve.png')
+
+
+def build_evaluations(job: Job, train: Path, output: Path) -> None:
+    """Every named evaluation in one process: the environment compiles once, and each
+    checkpoint loads once however many evaluations share it."""
+    use_evaluation_platform(job)
+    from maton.algorithms import algorithm
     from maton.config import load_run
     from maton.replay import evaluate
     checkpoints = {name: job.checkpoint(train, evaluation) for name, evaluation in job.evaluations.items()}
@@ -211,11 +263,11 @@ def build_preview(walker: Path, pose: str, output: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='stage', required=True)
-    for name in ('train', 'evaluate'):
+    for name in ('train', 'evaluate', 'curve'):
         command = commands.add_parser(name)
         command.add_argument('--config', type=Path, required=True)
         command.add_argument('--output', type=Path, required=True)
-        if name == 'evaluate':
+        if name != 'train':
             command.add_argument('--train', type=Path, required=True)
     for name in ('render', 'trace'):
         command = commands.add_parser(name)
@@ -239,6 +291,8 @@ def main() -> None:
         build_train(Job.load(args.config), args.output)
     elif args.stage == 'evaluate':
         build_evaluations(Job.load(args.config), args.train, args.output)
+    elif args.stage == 'curve':
+        build_curve(Job.load(args.config), args.train, args.output)
     elif args.stage == 'session':
         log = run_session(Job.load(args.config), args.hours, args.steps)
         print(summary_line(status([Job.load(args.config)])[0]) + (' (complete)' if log['complete'] else ''))
