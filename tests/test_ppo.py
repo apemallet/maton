@@ -1,3 +1,4 @@
+import csv
 import json
 
 import equinox as eqx
@@ -6,7 +7,8 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from maton.ppo import PPOConfig, Policy, action, advantages, load_policy, log_probability, train
+from maton.ppo import (PPOConfig, Policy, action, advantages, load_policy, log_probability,
+                        make_update, train)
 from maton.training import TrainingConfig
 from maton.curriculum import CurriculumConfig, Level
 from maton.terrain import TerrainConfig
@@ -155,3 +157,56 @@ def test_continuation_copies_weights_resets_budget_and_resumes_child(tmp_path):
     with pytest.raises((ValueError, RuntimeError), match='shape'):
         train(ToyEnv(), PPOConfig(num_envs=2, rollout_steps=4, epochs=1, minibatch_size=4, hidden_size=16),
               training, tmp_path / 'incompatible', checkpoint=source / 'checkpoints/step-00000016.eqx')
+
+
+def _metrics(path):
+    with (path / "metrics.csv").open() as stream:
+        return list(csv.DictReader(stream))
+
+
+def test_metrics_log_each_update_window_across_pause_and_resume(tmp_path):
+    config = PPOConfig(num_envs=2, rollout_steps=4, epochs=1, minibatch_size=4, hidden_size=8)
+    training = TrainingConfig(steps=32, checkpoint_every=16)
+    straight = train(ToyEnv(), config, training, tmp_path / "straight", seed=4)
+    train(ToyEnv(), config, training, tmp_path / "paused", seed=4, pause=lambda steps: steps >= 8)
+    train(ToyEnv(), config, training, tmp_path / "paused", seed=4)
+    rows = _metrics(tmp_path / "straight")
+    assert rows == _metrics(tmp_path / "paused")
+    counts = [int(row["episodes"]) for row in rows]
+    # Three-step episodes on 2 envs x 4 steps: 2 or 4 finish per update, never a running total.
+    assert set(counts) <= {2, 4} and sum(counts) == straight["episodes"]
+    returns = [float(row["episode_return_mean"]) for row in rows]
+    assert len(set(returns)) > 1
+
+
+def test_huge_critic_targets_do_not_shrink_actor_updates():
+    config = PPOConfig(num_envs=2, rollout_steps=4, minibatch_size=8, hidden_size=8)
+    policy = Policy(3, 2, 8, jax.random.PRNGKey(0))
+    keys = jax.random.split(jax.random.PRNGKey(1), 4)
+    observations = jax.random.normal(keys[0], (8, 3))
+    raw = jax.random.normal(keys[1], (8, 2))
+    old_logprob = log_probability(jax.vmap(policy)(observations)[0], policy.log_std, raw) - 0.05
+    targets = jax.random.uniform(keys[2], (8,), minval=-100, maxval=185)
+    advantage = jax.random.normal(keys[3], (8,))
+    init, update = make_update(config, 3e-4)
+
+    def stepped(scale):
+        state, result = init(policy), policy
+        for _ in range(3):
+            result, state, _ = update(result, state, (observations, raw, old_logprob,
+                                                      targets * scale, advantage))
+        return result
+
+    def change(result, part):
+        return [np.asarray(a - b) for a, b in zip(jax.tree.leaves(eqx.filter(part(result), eqx.is_inexact_array)),
+                                                    jax.tree.leaves(eqx.filter(part(policy), eqx.is_inexact_array)))]
+
+    def actor(p):
+        return (p.actor, p.log_std)
+
+    normal, huge = stepped(1.0), stepped(1000.0)
+    for a, b in zip(change(normal, actor), change(huge, actor)):
+        np.testing.assert_allclose(a, b, rtol=1e-6, atol=1e-9)
+    assert max(np.abs(a).max() for a in change(normal, actor)) > 1e-4
+    assert not all(np.allclose(a, b) for a, b in zip(change(normal, lambda p: p.critic),
+                                                      change(huge, lambda p: p.critic)))

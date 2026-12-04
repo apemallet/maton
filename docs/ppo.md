@@ -1,7 +1,9 @@
 # PPO baseline
 
 - Equinox actor and critic: two 64-unit tanh hidden layers; four tanh-normal joint actions.
-- Clipped PPO, GAE, Adam, gradient clipping; normalized batch advantages.
+- Clipped PPO, GAE, normalized batch advantages.
+- Separate Adam optimizers for the actor (with `log_std`) and the critic, each with its own
+  `max_grad_norm` clip: critic gradients from large returns cannot shrink actor steps.
 - True terminations stop value bootstrap. Time limits bootstrap from the final observation; both stop the GAE trace.
 - Entropy regularization uses the underlying Gaussian entropy; `initial_std` sets initial exploration around the actor mean.
 - `configs/jobs/smoke-ppo.toml` checks integration; `biped-ppo-v4-s0.toml` uses a larger walking budget.
@@ -13,6 +15,8 @@ Falls and pit entries remain live until recovery, finish, or timeout.
 Curriculum promotion counts upright course finishes across environments. In-flight
 episodes finish on their assigned level; old-level completions cannot promote the next.
 Metrics and checkpoint metadata include curriculum progress.
+`metrics.csv` logs one row per update: `episodes` and `episode_return_mean` cover only the
+episodes finished during that rollout, like the off-policy trainers.
 
 Training writes `metrics.csv`, `summary.json`, `policy.eqx`, and numbered inference
 snapshots in `checkpoints/`. Every snapshot has JSON model metadata.
