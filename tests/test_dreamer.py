@@ -1,4 +1,5 @@
 from pathlib import Path
+import types
 
 import numpy as np
 import pytest
@@ -12,9 +13,12 @@ from maton.training import TrainingConfig
 from maton.curriculum import CurriculumConfig, Level
 from maton.terrain import TerrainConfig
 
+TINY = dict(layers=1, blocks=4)  # fast test networks
+
 
 def test_config_validation():
-    for kwargs in ({"batch_length": 1}, {"hidden": 31}, {"optimizer_warmup": -1}, {"learning_rate": 0.0}, {"learning_rate": float("inf")}, {"policy_minstd": 0}, {"policy_maxstd": float("nan")}, {"policy_minstd": 0.5, "policy_maxstd": 0.1}):
+    for kwargs in ({"batch_length": 1}, {"hidden": 31}, {"optimizer_warmup": -1}, {"learning_rate": 0.0}, {"learning_rate": float("inf")}, {"policy_minstd": 0}, {"policy_maxstd": float("nan")}, {"policy_minstd": 0.5, "policy_maxstd": 0.1},
+                   {"layers": 0}, {"blocks": 0}, {"blocks": 3}, {"deter": 64, "hidden": 36, "blocks": 8}):
         with pytest.raises(ValueError):
             DreamerConfig(**kwargs)
 
@@ -35,6 +39,14 @@ def test_small_upstream_config(tmp_path: Path):
     assert own.opt.lr == 0.00004
 
 
+def test_layers_and_blocks_reach_the_upstream_agent(tmp_path: Path):
+    default = agent_config(DreamerConfig(), TrainingConfig(), tmp_path, 0)
+    assert default.dyn.rssm.blocks == 8
+    assert [default.enc.simple.layers, default.dec.simple.layers, default.policy.layers, default.value.layers] == [3] * 4
+    small = agent_config(DreamerConfig(layers=1, blocks=4), TrainingConfig(), tmp_path, 0)
+    assert small.dyn.rssm.blocks == 4 and small.policy.layers == small.enc.simple.layers == 1
+
+
 def test_observation_boundary_semantics():
     obs = _observation([1, 2], reward=0.5, last=True, terminal=False)
     assert obs["vector"].dtype == np.float32
@@ -53,6 +65,8 @@ def fake_runtime(monkeypatch):
     class Agent:
         def __init__(self, obs_space, act_space, config):
             assert act_space['action'].shape == (2,)
+            self.config = config
+            self.n_actions = types.SimpleNamespace(value=0)
 
         def init_train(self, size):
             return None
@@ -109,6 +123,7 @@ def test_budget_and_checkpoint_units_exclude_episode_reset_bookkeeping(tmp_path,
     class Agent:
         def __init__(self, obs_space, act_space, config):
             assert act_space['action'].shape == (2,)
+            self.config = config
 
         def init_train(self, size):
             return None
@@ -153,7 +168,7 @@ def test_budget_and_checkpoint_units_exclude_episode_reset_bookkeeping(tmp_path,
                          state.level, state.steps >= 1)
 
     monkeypatch.setattr(dreamer, '_runtime', lambda: (elements, embodied, Agent))
-    result = dreamer.train(Env(), DreamerConfig(batch_length=2, train_every=2),
+    result = dreamer.train(Env(), DreamerConfig(**TINY, batch_length=2, train_every=2),
                            TrainingConfig(steps=8, checkpoint_every=3), tmp_path)
     assert result['steps'] == 8
     assert result['episodes'] == 4
@@ -191,10 +206,10 @@ def test_evaluation_uses_policy_prediction(monkeypatch):
 def test_pause_and_resume_keeps_budget_counters_and_curriculum(tmp_path, monkeypatch):
     Env = fake_runtime(monkeypatch)
     training = TrainingConfig(steps=8, checkpoint_every=3)
-    paused = dreamer.train(Env(), DreamerConfig(batch_length=2, train_every=2), training, tmp_path,
+    paused = dreamer.train(Env(), DreamerConfig(**TINY, batch_length=2, train_every=2), training, tmp_path,
                            pause=lambda step: step >= 4)
     assert not paused["complete"] and paused["steps"] == 4 and not (tmp_path / "dreamer.pkl").exists()
-    resumed = dreamer.train(Env(), DreamerConfig(batch_length=2, train_every=2), training, tmp_path)
+    resumed = dreamer.train(Env(), DreamerConfig(**TINY, batch_length=2, train_every=2), training, tmp_path)
     assert resumed["complete"] and resumed["steps"] == 8
     assert resumed["episodes"] == 4 and resumed["curriculum"]["complete"]
     assert (tmp_path / "dreamer.pkl").exists()
@@ -216,7 +231,7 @@ def test_continuation_resets_optimizer_counters_and_curriculum(tmp_path, monkeyp
 
     monkeypatch.setattr(dreamer, '_runtime', lambda: (elements, embodied, Agent))
     source = tmp_path / 'source'
-    dreamer.train(Env(), DreamerConfig(batch_length=2, train_every=2), TrainingConfig(steps=8), source)
+    dreamer.train(Env(), DreamerConfig(**TINY, batch_length=2, train_every=2), TrainingConfig(steps=8), source)
     checkpoint = source / 'dreamer.pkl'
     with checkpoint.open('rb') as stream:
         payload = pickle.load(stream)
@@ -225,12 +240,26 @@ def test_continuation_resets_optimizer_counters_and_curriculum(tmp_path, monkeyp
     payload['agent']['counters'] = dict(updates=99, batches=99, actions=99)
     with checkpoint.open('wb') as stream:
         pickle.dump(payload, stream)
-    result = dreamer.train(Env(), DreamerConfig(batch_length=2, train_every=2), TrainingConfig(steps=1),
+    result = dreamer.train(Env(), DreamerConfig(**TINY, batch_length=2, train_every=2), TrainingConfig(steps=1),
                            tmp_path / 'child', checkpoint=checkpoint)
     assert result['steps'] == 1 and result['curriculum']['level'] == 0
     assert loads[0]['params']['weight'][0] == 5
     assert loads[0]['params']['opt/momentum'][0] == 0
     assert loads[0]['counters'] == dict(updates=0, batches=0, actions=0)
+
+
+def test_checkpoints_without_layers_load_the_one_layer_architecture(tmp_path, monkeypatch):
+    import pickle
+
+    Env = fake_runtime(monkeypatch)
+    dreamer.train(Env(), DreamerConfig(batch_length=2, train_every=2), TrainingConfig(steps=4), tmp_path)
+    assert dreamer.load_agent(tmp_path / 'dreamer.pkl').agent.config.policy.layers == 3
+    payload = pickle.loads((tmp_path / 'dreamer.pkl').read_bytes())
+    for name in ('layers', 'blocks'):  # saved before these settings existed
+        del payload['config'][name]
+    (tmp_path / 'legacy.pkl').write_bytes(pickle.dumps(payload))
+    config = dreamer.load_agent(tmp_path / 'legacy.pkl').agent.config
+    assert config.policy.layers == config.enc.simple.layers == 1 and config.dyn.rssm.blocks == 4
 
 
 def test_parallel_dreamer_workers_start_fresh_when_efficiency_changes(tmp_path, monkeypatch):
@@ -258,7 +287,7 @@ def test_parallel_dreamer_workers_start_fresh_when_efficiency_changes(tmp_path, 
 
     monkeypatch.setattr(embodied, 'Replay', Replay)
     monkeypatch.setattr(dreamer, '_runtime', lambda: (elements, embodied, Base))
-    result = dreamer.train(EfficientEnv(), DreamerConfig(num_envs=2, batch_length=2, train_every=2),
+    result = dreamer.train(EfficientEnv(), DreamerConfig(**TINY, num_envs=2, batch_length=2, train_every=2),
                            TrainingConfig(steps=8, checkpoint_every=4), tmp_path)
     assert result['steps'] == 8 and result['episodes'] == 4
     assert result['curriculum']['complete']
@@ -281,7 +310,7 @@ def test_upstream_dreamer_trains_on_multiple_devices(tmp_path, monkeypatch):
         def step_with_efficiency(self, state, action, weight):
             return self.step(state, action)._replace(reward=1 - weight)
 
-    config = DreamerConfig(num_envs=2, batch_size=device_count, batch_length=2, train_every=2, multi_device=True)
+    config = DreamerConfig(**TINY, num_envs=2, batch_size=device_count, batch_length=2, train_every=2, multi_device=True)
     training = TrainingConfig(steps=20, checkpoint_every=4)
     result = dreamer.train(EfficientEnv(), config, training, tmp_path)
     assert result['complete'] and result['curriculum']['complete']

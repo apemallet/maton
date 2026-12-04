@@ -143,11 +143,13 @@ value function. Unexposed upstream settings use the bundled, pinned defaults.
 | `batch_length` | `8` | Replay records per sampled sequence, including episode boundaries; integer at least two. |
 | `train_every` | `16` | Actual environment transitions between updates once replay has enough sequences; positive integer. |
 | `replay_size` | `2048` | Replay record capacity; at least `batch_size * batch_length`. |
-| `hidden` | `32` | RSSM/encoder/decoder/head width; positive integer divisible by four. |
-| `deter` | `64` | Deterministic recurrent state size; positive integer divisible by four. |
+| `hidden` | `32` | RSSM/encoder/decoder/head width; positive integer divisible by `blocks`. |
+| `deter` | `64` | Deterministic recurrent state size; positive integer divisible by `blocks`. |
 | `stoch` | `4` | Categorical stochastic latent variables; positive integer. |
 | `classes` | `4` | Categories per latent variable; positive integer. |
 | `imag_length` | `5` | Imagined rollout horizon; positive integer. |
+| `layers` | `3` | MLP depth of encoder, decoder, policy, and value (upstream `3`); positive integer. |
+| `blocks` | `8` | RSSM block-diagonal groups (upstream `8`); positive integer. |
 | `policy_minstd` / `policy_maxstd` | `0.1` / `1.0` | Bounds on the actor's action standard deviation; positive, ordered. Position control needs far less than upstream's range. |
 | `optimizer_warmup` | `0` | Optimizer warmup updates; nonnegative integer. |
 | `learning_rate` | unset | Overrides `[training].learning_rate` for Dreamer only; upstream uses `4e-5`. |
