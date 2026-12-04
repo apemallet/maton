@@ -5,7 +5,9 @@ Uses Danijar Hafner's upstream DreamerV3 model and Embodied replay, pinned to
 The local harness collects vector observations, samples replay sequences, and
 trains the upstream world model, imagination policy, and value function.
 
-- Defaults: one environment, 256 transitions, 8-step sequences, 64 recurrent units.
+- Defaults: one environment, 256 transitions, 8-step sequences, 64 recurrent units;
+  upstream depth (`layers = 3`) and RSSM `blocks = 8`. Smoke jobs and tests use 1 and 4.
+- Checkpoints saved before `layers`/`blocks` existed load as 1 layer, 4 blocks (how they trained).
 - `[training]` controls transition budget, learning rate, and checkpoint interval.
 - `[dreamer]` controls replay, network size, device, optimizer warmup, and action
   noise bounds. Initial upstream action standard deviation is approximately

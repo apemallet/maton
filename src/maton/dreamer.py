@@ -35,6 +35,8 @@ class DreamerConfig:
     stoch: int = 4
     classes: int = 4
     imag_length: int = 5
+    layers: int = 3  # MLP depth of encoder, decoder, policy, and value (upstream: 3)
+    blocks: int = 8  # RSSM block-diagonal groups (upstream: 8)
     platform: str = "cpu"
     policy_minstd: float = 0.1
     policy_maxstd: float = 1.0
@@ -44,7 +46,7 @@ class DreamerConfig:
     multi_device: bool = False  # data parallel learner; policy and MJX use the first device
 
     def __post_init__(self):
-        for name in ("batch_size", "batch_length", "train_every", "replay_size", "hidden", "deter", "stoch", "classes", "imag_length", "num_envs"):
+        for name in ("batch_size", "batch_length", "train_every", "replay_size", "hidden", "deter", "stoch", "classes", "imag_length", "layers", "blocks", "num_envs"):
             if type(getattr(self, name)) is not int or getattr(self, name) < 1:
                 raise ValueError(f"dreamer.{name} must be positive")
         if self.batch_length < 2 or self.replay_size < self.batch_length * self.batch_size:
@@ -55,8 +57,8 @@ class DreamerConfig:
             raise ValueError("Dreamer learning_rate must be finite and positive")
         if not (0 < self.policy_minstd <= self.policy_maxstd < float("inf")):
             raise ValueError("Dreamer policy standard deviations must be finite, positive, and ordered")
-        if self.deter % 4 or self.hidden % 4:
-            raise ValueError("Dreamer deter and hidden must be divisible by 4 RSSM blocks")
+        if self.deter % self.blocks or self.hidden % self.blocks:
+            raise ValueError("Dreamer deter and hidden must be divisible by blocks")
         if self.train_every % self.num_envs:
             raise ValueError("dreamer.train_every must be divisible by num_envs")
 
@@ -122,12 +124,12 @@ def agent_config(config: DreamerConfig, training: TrainingConfig, output: Path, 
         "agent.dyn.rssm.hidden": config.hidden,
         "agent.dyn.rssm.stoch": config.stoch,
         "agent.dyn.rssm.classes": config.classes,
-        "agent.dyn.rssm.blocks": 4,
+        "agent.dyn.rssm.blocks": config.blocks,
         "agent.*.units": config.hidden,
         "agent.enc.simple.units": config.hidden,
         "agent.dec.simple.units": config.hidden,
-        "agent.enc.simple.layers": 1, "agent.dec.simple.layers": 1,
-        "agent.policy.layers": 1, "agent.value.layers": 1,
+        "agent.enc.simple.layers": config.layers, "agent.dec.simple.layers": config.layers,
+        "agent.policy.layers": config.layers, "agent.value.layers": config.layers,
         "agent.policy.minstd": config.policy_minstd,
         "agent.policy.maxstd": config.policy_maxstd,
         "agent.imag_length": config.imag_length,
@@ -204,7 +206,8 @@ def load_agent(checkpoint: Path | str) -> DreamerPolicy:
         payload = pickle.load(file)
     if payload["upstream_commit"] != UPSTREAM_COMMIT:
         raise ValueError("Checkpoint belongs to another DreamerV3 revision")
-    config = DreamerConfig(**payload["config"])
+    # Checkpoints saved before `layers`/`blocks` existed were trained with 1 layer and 4 blocks.
+    config = DreamerConfig(**{"layers": 1, "blocks": 4} | payload["config"])
     # Evaluate wherever JAX runs (the workflow may choose the CPU), on one device.
     config = replace(config, platform=jax.default_backend(), multi_device=False)
     training = TrainingConfig(**payload["training"])
