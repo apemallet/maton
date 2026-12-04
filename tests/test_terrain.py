@@ -126,3 +126,12 @@ def test_no_mans_land_has_exactly_one_recoverable_central_hole():
 def test_invalid_central_holes(kwargs):
     with pytest.raises(ValueError):
         TerrainConfig(**kwargs)
+
+
+def test_block_levels_rarely_produce_flat_courses():
+    levels = CurriculumConfig.load(Path('configs/curricula/walker.toml')).levels
+    blocks = [level for level in levels if level.terrain.block_frequency and not level.terrain.gap_frequency]
+    for level in blocks:
+        flat = (1 - level.terrain.block_frequency) ** level.terrain.slots
+        assert flat < 0.05, level.name
+        assert level.terrain.block_height >= 0.1, level.name  # at least 5 cm after 50-100% scaling

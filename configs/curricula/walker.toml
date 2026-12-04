@@ -17,16 +17,17 @@ name = "flat-walking"
 
 [[levels]]
 name = "small-blocks"
+# Half the slots hold a 5-10 cm block; only ~1.6% of courses come out flat.
 [levels.terrain]
-block_frequency = 0.25
-block_height = 0.05
+block_frequency = 0.5
+block_height = 0.1
 block_width = [0.15, 0.4]
 
 [[levels]]
 name = "larger-blocks"
 [levels.terrain]
-block_frequency = 0.5
-block_height = 0.12
+block_frequency = 0.6
+block_height = 0.15
 block_width = [0.2, 0.6]
 
 [[levels]]

@@ -6,8 +6,8 @@ The separate [curriculum TOML](../configs/curricula/walker.toml) defines:
 | Level | Course |
 | --- | --- |
 | 1 | Flat floor: learn to walk to the end |
-| 2 | Sparse, small blocks |
-| 3 | More frequent, larger blocks |
+| 2 | Small blocks (5–10 cm) in half the slots |
+| 3 | Denser, larger blocks (7.5–15 cm) |
 | 4 | **Step-ups:** plateaus and lasting drops (±0.3 m), no obstacles |
 | 5 | Blocks, steps, and shallow trenches 0.4–1 m wide (adjacent ones merge) |
 | 6 | Deep (5–10 m) gaps, 0.35–0.5 m wide, on stepped floor |
