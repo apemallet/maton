@@ -1,0 +1,18 @@
+{
+  "seed": 1008,
+  "steps": 135,
+  "reward": 185.149120695889,
+  "level": 3,
+  "level_name": "step-ups",
+  "success": true,
+  "distance": 8.028249740600586,
+  "terminated": true,
+  "truncated": false,
+  "dt": 0.04,
+  "lidar_count": 9,
+  "lidar_range": 3.0,
+  "work_joules": 646.9387741982937,
+  "seconds": 5.4,
+  "cost_of_transport": 1.3922630212257823,
+  "upright_fraction": 1.0
+}
