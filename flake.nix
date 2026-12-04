@@ -19,7 +19,7 @@
             uv
             just
             git-lfs
-            repomix  # `just pack`: the repository as one LLM-ready file
+            repomix  # `just pack`: the repository as LLM-ready parts under 75 KB
             # Snakemake comes from uv's dev group; nixpkgs' copy leaks a
             # Python 3.14 PYTHONPATH into the 3.13 venv and breaks pytest.
           ];
