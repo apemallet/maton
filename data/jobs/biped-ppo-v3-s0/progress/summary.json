@@ -1,0 +1,34 @@
+{
+  "algorithm": "ppo",
+  "steps": 524288,
+  "complete": true,
+  "updates": 256,
+  "episodes": 2574,
+  "seconds": 672.2459979379998,
+  "last": {
+    "loss": 7.080949306488037,
+    "actor_loss": 0.0026430031284689903,
+    "value_loss": 14.156611442565918,
+    "entropy": -0.9867188930511475,
+    "approx_kl": 0.015879863873124123,
+    "grad_norm": 33.49951171875,
+    "update": 256,
+    "steps": 524288,
+    "reward_mean": 0.053123123943805695,
+    "curriculum_level": 2,
+    "curriculum_successes": 0,
+    "curriculum_complete": false,
+    "efficiency_weight": 0.0,
+    "episodes": 2574,
+    "episode_return_mean": 26.43907189008909
+  },
+  "curriculum": {
+    "level": 2,
+    "name": "larger-blocks",
+    "successes": 0,
+    "successes_required": 7,
+    "window": 10,
+    "complete": false,
+    "efficiency_weight": 0.0
+  }
+}
