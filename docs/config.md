@@ -1,7 +1,7 @@
 # Configuration reference
 
-Jobs live in `configs/jobs/`: `basic-{ppo,dreamer}-s0` preserves the original small
-job; `biped-{ppo,dreamer,tdmpc2,sac}-s0` trains walking; `smoke-*` checks integration.
+Jobs live in `configs/jobs/`: `biped-{ppo,dreamer,tdmpc2,sac}-v3-s0` train walking;
+`smoke-*` check integration on the small basic walker; `advanced/` fine-tunes on No Man's Land.
 See [workflow](workflow.md) for names, artifact paths, evaluations, and rebuild policy.
 
 ## Root
