@@ -1,4 +1,4 @@
-algorithm = "dreamer"
+algorithm = "ppo"
 # Walking training job. The original small torque jobs use basic-*.toml.
 seed = 0
 walker = "../walkers/biped.toml"
@@ -18,6 +18,11 @@ control_mode = "position"
 upright_reward = 0.1
 finish_reward = 25.0
 friction = 1.6
+# Per-episode physics randomization, each scale uniform in 1 +/- fraction.
+randomize_friction = 0.25
+randomize_mass = 0.15
+randomize_strength = 0.15
+randomize_gravity = 0.05
 
 [training]
 # Actual environment transitions, summed over parallel environments.
@@ -25,21 +30,15 @@ steps = 524_288
 learning_rate = 0.0003
 checkpoint_every = 8_192
 
-[dreamer]
-batch_size = 4
-batch_length = 16
-train_every = 4
-replay_size = 32768
-hidden = 64
-deter = 128
-stoch = 8
-classes = 8
-imag_length = 15
-policy_minstd = 0.03
-policy_maxstd = 0.3
-optimizer_warmup = 1000
-learning_rate = 1e-4  # overrides [training]; upstream default is 4e-5
-platform = "cpu"
+[ppo]
+num_envs = 16
+rollout_steps = 128
+epochs = 4
+minibatch_size = 256
+hidden_size = 64
+initial_std = 0.2
+gamma = 0.99
+entropy_coefficient = 0.0
 
 [evaluations.level-1]
 checkpoint = "final"
@@ -79,6 +78,13 @@ render = [0]
 [evaluations.level-6]
 checkpoint = "final"
 level = 6
+seed = 1000
+episodes = 10
+render = [0]
+
+[evaluations.level-7]
+checkpoint = "final"
+level = 7
 seed = 1000
 episodes = 10
 render = [0]

@@ -1,4 +1,4 @@
-"""Fixed-topology, randomly sampled block and trench courses."""
+"""Fixed-topology, randomly sampled courses: raised sections, blocks, and trenches."""
 from dataclasses import dataclass
 import math
 from typing import cast
@@ -8,6 +8,16 @@ import jax
 import jax.numpy as jnp
 from jaxtyping import Array
 
+Range = tuple[float, float]
+
+
+def _range(value) -> Range:
+    """A scalar is an exact value; a [min, max] pair is sampled uniformly."""
+    low, high = (value, value) if isinstance(value, (int, float)) else tuple(value)
+    if not (math.isfinite(low) and math.isfinite(high) and 0 <= low <= high):
+        raise ValueError("Ranges need finite 0 <= min <= max")
+    return float(low), float(high)
+
 
 @dataclass(frozen=True)
 class TerrainConfig:
@@ -15,16 +25,27 @@ class TerrainConfig:
     spacing: float = 1.5
     start_length: float = 2.0
     block_frequency: float = 0.2
-    block_height: float = 0.12
-    block_width: float = 0.35
+    block_height: float = 0.12  # maximum; sampled from 50-100%
+    block_width: Range = (0.2, 0.35)
     gap_frequency: float = 0.1
-    gap_height: float = 0.15
-    gap_width: float = 0.3
+    gap_height: float = 0.15  # maximum depth; sampled from 50-100%
+    gap_width: Range = (0.3, 0.6)  # up to `spacing`: neighbouring full-slot gaps merge into one trench
+    step_frequency: float = 0.0  # chance per slot that the floor steps up or down
+    step_height: Range = (0.05, 0.1)
+    elevation: Range = (0.0, 0.3)  # floor stays within [min, max]; negative min allows lasting drops
     central_gap_width: float = 0.0  # exact, guaranteed pit in the middle slot; zero disables
     central_gap_depth: float = 0.0
     run_out: float = 1.0  # clear floor between the last obstacle slot and the finish line
+    jitter: bool = True  # place each obstacle randomly within its slot, not centred
+    jitter_margin: float = 0.15  # jittered obstacles keep this much floor at each slot edge
 
     def __post_init__(self):
+        for name in ("block_width", "gap_width", "step_height"):
+            object.__setattr__(self, name, _range(getattr(self, name)))
+        low, high = self.elevation
+        if not (math.isfinite(low) and math.isfinite(high) and low <= 0 <= high):
+            raise ValueError("elevation range must contain the start floor height 0")
+        object.__setattr__(self, "elevation", (float(low), float(high)))
         if not (math.isfinite(self.central_gap_width) and math.isfinite(self.central_gap_depth)
                 and 0 <= self.central_gap_width < self.spacing and self.central_gap_depth >= 0):
             raise ValueError("Central gap needs a finite width inside slot spacing and nonnegative depth")
@@ -34,15 +55,20 @@ class TerrainConfig:
             raise ValueError("Central gap needs odd slots and equal start_length/run_out")
         if self.slots < 1 or self.spacing <= 0 or self.start_length < 1:
             raise ValueError("Course needs slots, positive spacing, and at least 1m clear start")
+        if not (math.isfinite(self.jitter_margin) and 0 <= self.jitter_margin < self.spacing / 2):
+            raise ValueError("jitter_margin must be nonnegative and below half the spacing")
         if not (math.isfinite(self.run_out) and self.run_out >= 0):
             raise ValueError("run_out must be finite and nonnegative")
         if not (0 <= self.block_frequency <= 1 and 0 <= self.gap_frequency <= 1
-                and self.block_frequency + self.gap_frequency <= 1):
+                and self.block_frequency + self.gap_frequency <= 1 and 0 <= self.step_frequency <= 1):
             raise ValueError("Block and gap frequencies must be probabilities with sum <= 1")
-        if not (0 < self.block_width < self.spacing and 0 < self.gap_width < self.spacing):
-            raise ValueError("Obstacle widths must lie strictly inside slot spacing")
+        if not (0 < self.block_width[0] and self.block_width[1] <= self.spacing
+                and 0 < self.gap_width[0] and self.gap_width[1] <= self.spacing):
+            raise ValueError("Obstacle widths must be positive and at most the slot spacing")
         if not all(math.isfinite(x) and x >= 0 for x in (self.block_height, self.gap_height)):
             raise ValueError("Heights and gap depths must be finite and nonnegative")
+        if self.step_frequency and not 0 < self.step_height[0] <= self.step_height[1] <= high - low:
+            raise ValueError("Steps need 0 < step_height <= the elevation range")
 
     @property
     def length(self) -> float:
@@ -50,18 +76,43 @@ class TerrainConfig:
         return self.start_length + self.slots * self.spacing + self.run_out
 
 
+def _elevation(key: Array, config: TerrainConfig) -> Array:
+    """Random walk of floor heights: each slot may step up or down, staying in the elevation range."""
+    change_key, sign_key, size_key = jax.random.split(key, 3)
+    change = jax.random.uniform(change_key, (config.slots,)) < config.step_frequency
+    up = jax.random.uniform(sign_key, (config.slots,)) < 0.5
+    size = jax.random.uniform(size_key, (config.slots,), minval=config.step_height[0], maxval=config.step_height[1])
+
+    def walk(level, x):
+        change, up, size = x
+        # Step the other way rather than leave the allowed band.
+        low, high = config.elevation
+        up = jnp.where(level + size > high, False, jnp.where(level - size < low, True, up))
+        level = jnp.where(change, jnp.clip(level + jnp.where(up, size, -size), low, high), level)
+        return level, level
+
+    return jax.lax.scan(walk, jnp.float32(0), (change, up, size))[1]
+
+
 def sample_terrain(key: Array, config: TerrainConfig) -> Array:
-    """Return [slot, (signed height, width)]; a negative height is a trench."""
-    kind_key, size_key = jax.random.split(key)
+    """Return [slot, (floor elevation, signed obstacle height, width, centre offset)];
+    a negative height is a trench."""
+    kind_key, height_key, block_key, gap_key, step_key, place_key = jax.random.split(key, 6)
     kind = jax.random.uniform(kind_key, (config.slots,))
-    scale = jax.random.uniform(size_key, (config.slots, 2), minval=0.5, maxval=1.0)
+    scale = jax.random.uniform(height_key, (config.slots,), minval=0.5, maxval=1.0)
     block = kind < config.block_frequency
     gap = (kind >= config.block_frequency) & (kind < config.block_frequency + config.gap_frequency)
-    height = jnp.where(block, config.block_height, jnp.where(gap, -config.gap_height, 0.0))
-    width = jnp.where(block, config.block_width, config.gap_width)
-    terrain = jnp.stack((height * scale[:, 0], width * scale[:, 1]), axis=-1)
+    height = jnp.where(block, config.block_height, jnp.where(gap, -config.gap_height, 0.0)) * scale
+    block_width = jax.random.uniform(block_key, (config.slots,), minval=config.block_width[0], maxval=config.block_width[1])
+    gap_width = jax.random.uniform(gap_key, (config.slots,), minval=config.gap_width[0], maxval=config.gap_width[1])
+    width = jnp.where(block, block_width, gap_width)
+    elevation = _elevation(step_key, config) if config.step_frequency else jnp.zeros(config.slots)
+    free = jnp.maximum((config.spacing - width) / 2 - config.jitter_margin, 0.0) * config.jitter
+    offset = jax.random.uniform(place_key, (config.slots,), minval=-1.0, maxval=1.0) * free
+    terrain = jnp.stack((elevation, height, width, offset), axis=-1)
     if config.central_gap_width:
-        terrain = terrain.at[config.slots // 2].set(jnp.array([-config.central_gap_depth, config.central_gap_width]))
+        middle = config.slots // 2
+        terrain = terrain.at[middle, 1:].set(jnp.array([-config.central_gap_depth, config.central_gap_width, 0.0]))
     return terrain
 
 
@@ -74,17 +125,24 @@ def rectangle_count(config: TerrainConfig) -> int:
 
 def rectangles(terrain: Array, config: TerrainConfig) -> Array:
     """Return [rectangle, (left, right, top)] for collision and lidar alike: the start strip,
-    three tiles per slot (floor, obstacle, floor), then run-out floor past the finish."""
-    center = config.start_length + (jnp.arange(config.slots) + 0.5) * config.spacing
-    left = center - terrain[:, 1] / 2
-    right = center + terrain[:, 1] / 2
-    start = center - config.spacing / 2
-    end = center + config.spacing / 2
-    zero = jnp.zeros(config.slots)
-    tiles = jnp.stack((jnp.stack((start, left, zero), -1),
-                       jnp.stack((left, right, terrain[:, 0]), -1),
-                       jnp.stack((right, end, zero), -1)), axis=1)
+    three tiles per slot (floor, obstacle, floor), then run-out floor at the last slot's elevation."""
+    middle = config.start_length + (jnp.arange(config.slots) + 0.5) * config.spacing
+    start = middle - config.spacing / 2
+    end = middle + config.spacing / 2
+    elevation, center = terrain[:, 0], middle + terrain[:, 3]
+    left = jnp.clip(center - terrain[:, 2] / 2, start, end)
+    right = jnp.clip(center + terrain[:, 2] / 2, start, end)
+    tiles = jnp.stack((jnp.stack((start, left, elevation), -1),
+                       jnp.stack((left, right, elevation + terrain[:, 1]), -1),
+                       jnp.stack((right, end, elevation), -1)), axis=1)
     flat = cast(Array, einx.id("slot part coord -> (slot part) coord", tiles))  # pyright: ignore[reportPrivateImportUsage]
     slots_end = config.start_length + config.slots * config.spacing
-    return jnp.concatenate((jnp.array([[-2.0, config.start_length, 0.0]]), flat,
-                            jnp.array([[slots_end, config.length + BEYOND_FINISH, 0.0]])))
+    finish = jnp.stack((jnp.float32(slots_end), jnp.float32(config.length + BEYOND_FINISH), elevation[-1]))
+    return jnp.concatenate((jnp.array([[-2.0, config.start_length, 0.0]]), flat, finish[None]))
+
+
+def floor_elevation(x: Array, terrain: Array, config: TerrainConfig) -> Array:
+    """Base floor height under x, ignoring blocks and gaps: 0 at the start, the last
+    slot's elevation through the run-out."""
+    slot = jnp.clip(jnp.floor((x - config.start_length) / config.spacing), -1, config.slots - 1).astype(jnp.int32)
+    return jnp.where(slot < 0, 0.0, terrain[jnp.maximum(slot, 0), 0])

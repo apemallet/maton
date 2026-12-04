@@ -8,7 +8,7 @@ from maton.config import Config, load_run, save_run
 
 def test_root_configs_and_resolved_snapshot(tmp_path):
     config = Config.load("configs/jobs/smoke-ppo.toml")
-    assert len(config.resolved()["curriculum"]["levels"]) == 6
+    assert len(config.resolved()["curriculum"]["levels"]) == 7
     assert config.resolved()["training"]["steps"] == 16
     output = tmp_path / "run"
     save_run(config, output)
@@ -19,7 +19,7 @@ def test_root_configs_and_resolved_snapshot(tmp_path):
     assert json.loads((output / "run.json").read_text())["env"]["lidar_count"] == 9
     with pytest.raises(FileExistsError):
         save_run(config, output)
-    Config.load("configs/jobs/biped-ppo-v2-s0.toml")
+    Config.load("configs/jobs/biped-ppo-v3-s0.toml")
 
 
 @pytest.mark.parametrize("contents", ["[unknown]\nx=1", "[env]\nlidar_counts=9",

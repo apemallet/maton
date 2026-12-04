@@ -24,9 +24,9 @@ def test_record_exact_course_and_render_without_policy(tmp_path):
     assert saved["qpos"].shape == (3, 7)
     assert saved["actions"].shape == (2, 4)
     assert np.isfinite(saved["qpos"]).all()
-    assert saved["terrain"][0, 0] < 0
+    assert saved["terrain"][0, 1] < 0
     model = mujoco.MjModel.from_xml_path(str(episode / "model.xml"))
-    assert np.isclose(model.geom_pos[2, 2] + model.geom_size[2, 2], saved["terrain"][0, 0])
+    assert np.isclose(model.geom_pos[2, 2] + model.geom_size[2, 2], saved["terrain"][0, 1])
     metadata = json.loads((episode / "episode.json").read_text())
     assert metadata['work_joules'] >= 0
     assert 'work_joules' in saved

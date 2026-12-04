@@ -7,7 +7,7 @@ start_length = 1.0
 run_out = 1.0
 block_frequency = 0.35
 block_height = 0.22
-block_width = 0.35
+block_width = [0.175, 0.35]  # previous 50-100% scaling of 0.35
 gap_frequency = 0.0  # exactly one hole, never additional random trenches
 central_gap_width = 0.85  # exact dimensions, centered at x=4.125 m
 central_gap_depth = 0.8   # shallower than the biped's ~1.16 m standing height

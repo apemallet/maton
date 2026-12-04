@@ -44,9 +44,9 @@ A child job can inherit another job in `configs/jobs/` and train on a harder cur
 
 ```toml
 # configs/jobs/biped-ppo-harder-s0.toml
-extends = "biped-ppo-v2-s0"
+extends = "biped-ppo-v3-s0"
 curriculum = "../curricula/harder.toml"  # create this curriculum first
-continue_from = { job = "biped-ppo-v2-s0", checkpoint = "final" }
+continue_from = { job = "biped-ppo-v3-s0", checkpoint = "final" }
 
 [training]
 steps = 524_288          # additional transitions for this child
@@ -75,14 +75,14 @@ learning_rate = 0.00003
 ```sh
 just smoke                       # default: smoke-ppo, including one video
 just job smoke-dreamer
-just job biped-ppo-v2-s0 -n          # review work without executing it
-just build data/jobs/biped-ppo-v2-s0/train
-just build data/jobs/biped-ppo-v2-s0/eval/level-1
-just build data/jobs/biped-ppo-v2-s0/render/level-1/episode-0000.mp4
+just job biped-ppo-v3-s0 -n          # review work without executing it
+just build data/jobs/biped-ppo-v3-s0/train
+just build data/jobs/biped-ppo-v3-s0/eval/level-1
+just build data/jobs/biped-ppo-v3-s0/render/level-1/episode-0000.mp4
 just view-walker biped neutral
 ```
 
-Equivalent: `uv run snakemake --config job=biped-ppo-v2-s0` builds all configured job
+Equivalent: `uv run snakemake --config job=biped-ppo-v3-s0` builds all configured job
 outputs. A concrete path builds only that artifact and its dependencies.
 
 # Sessions: pause, resume, share
@@ -90,10 +90,10 @@ outputs. A concrete path builds only that artifact and its dependencies.
 Training happens in `data/jobs/{job}/progress/`, resumable on any machine.
 
 ```sh
-just train biped-tdmpc2-v2-s0 2   # train for 2 hours (blank: to completion); Ctrl-C pauses
+just train biped-tdmpc2-v3-s0 2   # train for 2 hours (blank: to completion); Ctrl-C pauses
 just status                    # transitions, %, hours, sessions, level, return, machines
-just share biped-tdmpc2-v2-s0     # commit progress, plus built eval/, render/, plots/ (binaries via Git LFS)
-just job biped-tdmpc2-v2-s0       # resume to the full budget, then publish train/, evaluate, render
+just share biped-tdmpc2-v3-s0     # commit progress, plus built eval/, render/, plots/ (binaries via Git LFS)
+just job biped-tdmpc2-v3-s0       # resume to the full budget, then publish train/, evaluate, render
 ```
 
 - Trainers save exact state in `progress/resume/` at every checkpoint interval and on pause.
@@ -117,7 +117,7 @@ just job biped-tdmpc2-v2-s0       # resume to the full budget, then publish trai
   Formatting, evaluation edits, and video selection do not retrain models.
 - Source files are not workflow inputs. After relevant implementation changes,
   use `-f` on the artifact to rebuild, e.g.
-  `just build data/jobs/biped-tdmpc2-v2-s0/render/level-6/episode-0000.mp4 -f`.
+  `just build data/jobs/biped-tdmpc2-v3-s0/render/level-7/episode-0000.mp4 -f`.
   With current dependencies, this rerenders saved trajectories without evaluation.
   Missing or stale data dependencies still rebuild; inspect with `-n` first.
 - Lockfile changes remain normal dependencies. Training reruns fail on protected
@@ -161,7 +161,7 @@ just job advanced/biped-tdmpc2-NML-s0 --profile profiles/advanced
 just train advanced/biped-tdmpc2-NML-s0 2
 ```
 
-The DAG includes `biped-tdmpc2-v2-s0/train` → child `train` → 100 held-out evaluations on level 2,
+The DAG includes `biped-tdmpc2-v3-s0/train` → child `train` → 100 held-out evaluations on level 2,
 three videos, and training plots. Status discovers nested jobs; share uses their full names.
 
 # No Man’s Land v2

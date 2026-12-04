@@ -57,8 +57,10 @@ def record(env: Any, policy: Callable, output: Path, seed: int, level: int = 0) 
                                     if summary['success'] and summary['distance'] > 0 else None)
     poses = np.asarray(positions)
     heights = poses[:, 1] + env.walker.spawn_height
-    if env.config.terrain_relative_height:
-        from maton.terrain import rectangles
+    from maton.terrain import floor_elevation, rectangles
+    if not env.config.terrain_relative_height:  # base floor, matching WalkerEnv.height
+        heights -= np.asarray(floor_elevation(jax.numpy.asarray(poses[:, 0]), state.terrain, env.terrain_config))
+    else:
         rect = np.asarray(rectangles(state.terrain, env.terrain_config))
         inside = (poses[:, 0, None] >= rect[:, 0]) & (poses[:, 0, None] <= rect[:, 1])
         floor = np.max(np.where(inside, rect[:, 2], -np.inf), axis=1)

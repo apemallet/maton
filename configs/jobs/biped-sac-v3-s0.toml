@@ -1,5 +1,5 @@
 algorithm = "sac"
-# Walking job; environment and budget match biped-ppo-v2-s0 / biped-dreamer-v2-s0.
+# Walking job; environment and budget match biped-ppo-v3-s0 / biped-dreamer-v3-s0.
 # Model-free off-policy baseline for TD-MPC2: same replay, seeding, and update ratio.
 seed = 0
 walker = "../walkers/biped.toml"
@@ -19,6 +19,11 @@ control_mode = "position"
 upright_reward = 0.1
 finish_reward = 25.0
 friction = 1.6
+# Per-episode physics randomization, each scale uniform in 1 +/- fraction.
+randomize_friction = 0.25
+randomize_mass = 0.15
+randomize_strength = 0.15
+randomize_gravity = 0.05
 
 [training]
 # Actual environment transitions, summed over parallel environments.
@@ -68,6 +73,13 @@ render = [0]
 [evaluations.level-6]
 checkpoint = "final"
 level = 6
+seed = 1000
+episodes = 10
+render = [0]
+
+[evaluations.level-7]
+checkpoint = "final"
+level = 7
 seed = 1000
 episodes = 10
 render = [0]

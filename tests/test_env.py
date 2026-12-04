@@ -194,3 +194,33 @@ def test_work_integrates_actual_torque_and_velocity_and_shapes_only_reward(env, 
     assert float(second_work) == pytest.approx(expected)
     assert float(base.reward - penalized.reward) == pytest.approx(2 * expected / env.weight)
     np.testing.assert_array_equal(base.data.qpos, penalized.data.qpos)
+
+
+def test_physics_randomization_scales_the_episode_model():
+    config = EnvConfig(reset_noise=0, randomize_friction=0.3, randomize_mass=0.2,
+                       randomize_strength=0.2, randomize_gravity=0.1)
+    env = WalkerEnv(config, TerrainConfig(slots=1))
+    physics = np.stack([np.asarray(env.reset(jax.random.key(seed)).physics) for seed in range(16)])
+    spread = np.array(config.randomization)
+    assert np.all(np.abs(physics - 1) <= spread + 1e-6) and np.all(physics.std(0) > 0)
+    state = env.reset(jax.random.key(0))
+    model = env._model(state.terrain, state.physics)
+    friction, mass, strength, gravity = np.asarray(state.physics)
+    np.testing.assert_allclose(model.body_mass, env.model.body_mass * mass, rtol=1e-5)
+    np.testing.assert_allclose(model.actuator_gear[:, 0], env.model.actuator_gear[:, 0] * strength, rtol=1e-5)
+    np.testing.assert_allclose(model.geom_friction[:, 0], env.model.geom_friction[:, 0] * friction, rtol=1e-5)
+    np.testing.assert_allclose(model.opt.gravity, env.model.opt.gravity * gravity, rtol=1e-5)
+    nominal = WalkerEnv(EnvConfig(reset_noise=0), TerrainConfig(slots=1)).reset(jax.random.key(0))
+    np.testing.assert_array_equal(nominal.physics, 1)
+    with pytest.raises(ValueError):
+        EnvConfig(randomize_mass=1.0)
+
+
+def test_height_is_measured_from_the_stepped_base_floor():
+    terrain = TerrainConfig(slots=2, spacing=1.0, start_length=1.0, block_frequency=0, gap_frequency=0)
+    env = WalkerEnv(EnvConfig(reset_noise=0), terrain)
+    state = env.reset(jax.random.key(0))
+    lowered = state.terrain.at[:, 0].set(jnp.array([-0.35, 0.2]))
+    for x, floor in [(0.5, 0.0), (1.5, -0.35), (2.5, 0.2), (3.5, 0.2)]:
+        data = state.data.replace(qpos=state.data.qpos.at[0].set(x))
+        assert float(env.height(data, lowered)) == pytest.approx(env.walker.spawn_height - floor, abs=1e-5)
