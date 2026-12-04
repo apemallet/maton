@@ -174,8 +174,8 @@ def test_continuation_paths_and_identity(tmp_path):
 def test_advanced_job_resolves_root_references_and_has_its_own_evaluation():
     job = Job.load('configs/jobs/advanced/biped-tdmpc2-NML-s0.toml')
     assert job.name == 'advanced/biped-tdmpc2-NML-s0'
-    assert job.source is not None and job.source.name == 'biped-tdmpc2-v2-s0'
-    assert job.source_train() == Path('data/jobs/biped-tdmpc2-v2-s0/train')
+    assert job.source is not None and job.source.name == 'biped-tdmpc2-v3-s0'
+    assert job.source_train() == Path('data/jobs/biped-tdmpc2-v3-s0/train')
     assert set(job.evaluations) == {'no-mans-land', 'pass-04194304', 'pass-08388608',
                                     'pass-12582912', 'pass-final'}
     assert job.evaluations['no-mans-land'].level == 2
@@ -188,7 +188,7 @@ def test_nml_v2_jobs_share_curriculum_and_have_exact_evaluation_checkpoints(algo
     from maton.curriculum import CurriculumConfig
 
     job = Job.load(f'configs/jobs/advanced/biped-{algorithm}-NML-v2-s0.toml')
-    assert job.source is not None and job.source.name == f'biped-{algorithm}-v2-s0'
+    assert job.source is not None and job.source.name in {f'biped-{algorithm}-v3-s0', 'advanced/biped-tdmpc2-NML-s0'}
     levels = CurriculumConfig.load(job.reference('curriculum')).levels
     assert [level.terrain.central_gap_width for level in levels] == [0.25, 0.45, 0.65, 0.85, 0.85]
     assert levels[-1].terrain == levels[-2].terrain

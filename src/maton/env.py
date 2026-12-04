@@ -14,7 +14,7 @@ import numpy as np
 from jaxtyping import Array
 
 from maton.walker import WalkerConfig, default_walker
-from maton.terrain import TerrainConfig, rectangle_count, rectangles, sample_terrain
+from maton.terrain import TerrainConfig, floor_elevation, rectangle_count, rectangles, sample_terrain
 from maton.curriculum import CurriculumConfig, Level
 
 
@@ -37,8 +37,20 @@ class EnvConfig:
     fall_timeout: float = 1.0  # seconds continuously fallen before the episode fails
     terrain_relative_height: bool = False  # allow recovery while standing inside shallow pits
     sink_depth: float = 0.5  # torso this far below the original floor: trapped, episode fails
+    # Per-episode physics randomization: each scale is drawn uniformly from 1 +/- this fraction.
+    randomize_friction: float = 0.0
+    randomize_mass: float = 0.0
+    randomize_strength: float = 0.0  # motor torque
+    randomize_gravity: float = 0.0
+
+    @property
+    def randomization(self) -> tuple[float, float, float, float]:
+        """Fractions in PHYSICS order: friction, mass, strength, gravity."""
+        return (self.randomize_friction, self.randomize_mass, self.randomize_strength, self.randomize_gravity)
 
     def __post_init__(self):
+        if not all(math.isfinite(x) and 0 <= x < 1 for x in self.randomization):
+            raise ValueError("Physics randomization fractions must lie in [0, 1)")
         if type(self.terrain_relative_height) is not bool:
             raise ValueError("terrain_relative_height must be a boolean")
         if not (self.fall_timeout > 0 and self.sink_depth > 0):
@@ -74,6 +86,7 @@ class State(eqx.Module):
     level: Array
     success: Array
     fallen_steps: Array  # consecutive steps fallen
+    physics: Array  # [friction, mass, strength, gravity] scales for this episode
 
     @property
     def done(self):
@@ -107,7 +120,8 @@ class WalkerEnv:
         self.walker = walker or default_walker()
         self.curriculum = curriculum or CurriculumConfig((Level("course", 1, terrain),))
         self.terrain_config = terrain = self.curriculum.levels[0].terrain
-        self._floor_bottom = -max(1.0, max(max(x.terrain.gap_height, x.terrain.central_gap_depth) for x in self.curriculum.levels) + 0.5)
+        self._floor_bottom = -max(1.0, max(max(x.terrain.gap_height, x.terrain.central_gap_depth) - x.terrain.elevation[0]
+                                           for x in self.curriculum.levels) + 0.5)
         self.model = mujoco.MjModel.from_xml_string(_xml(config, terrain, self.walker))  # pyright: ignore[reportAttributeAccessIssue]
         self.weight = float(self.model.body_mass.sum()) * 9.81
         self.action_size = self.model.nu
@@ -135,22 +149,30 @@ class WalkerEnv:
             vars(self)))
         return env
 
-    def _model(self, terrain: Array):
+    def _model(self, terrain: Array, physics: Array):
+        model = self.mjx_model
+        friction, mass, strength, gravity = physics
+        model = model.replace(geom_friction=model.geom_friction.at[:, 0].multiply(friction),
+                              body_mass=model.body_mass * mass, body_inertia=model.body_inertia * mass,
+                              actuator_gear=model.actuator_gear.at[:, 0].multiply(strength),
+                              opt=model.opt.replace(gravity=model.opt.gravity * gravity))
         rect = rectangles(terrain, self.terrain_config)
         pos = jnp.stack(((rect[:, 0] + rect[:, 1]) / 2, jnp.zeros(len(rect)), (rect[:, 2] + self._floor_bottom) / 2), -1)
         size = jnp.stack(((rect[:, 1] - rect[:, 0]) / 2, jnp.full(len(rect), 0.6), (rect[:, 2] - self._floor_bottom) / 2), -1)
-        return self.mjx_model.replace(geom_pos=self.mjx_model.geom_pos.at[:self._ground_count].set(pos),
-                                      geom_size=self.mjx_model.geom_size.at[:self._ground_count].set(size),
-                                      geom_rbound=self.mjx_model.geom_rbound.at[:self._ground_count].set(jnp.linalg.norm(size, axis=-1)))
+        return model.replace(geom_pos=model.geom_pos.at[:self._ground_count].set(pos),
+                             geom_size=model.geom_size.at[:self._ground_count].set(size),
+                             geom_rbound=model.geom_rbound.at[:self._ground_count].set(jnp.linalg.norm(size, axis=-1)))
 
     def reset(self, key: Array, level=0) -> State:
-        terrain_key, pose_key = jax.random.split(key)
+        terrain_key, pose_key, physics_key = jax.random.split(key, 3)
+        spread = jnp.array(self.config.randomization)
+        physics = 1 + spread * jax.random.uniform(physics_key, (4,), minval=-1.0, maxval=1.0)
         terrain = jnp.stack([sample_terrain(terrain_key, x.terrain) for x in self.curriculum.levels])[level]
         pose = jax.random.uniform(pose_key, (self.model.nq,), minval=-self.config.reset_noise, maxval=self.config.reset_noise)
         data = self._data.replace(qpos=pose, qvel=jnp.zeros(self.model.nv), ctrl=jnp.zeros(self.action_size))
-        data = mjx.forward(self._model(terrain), data)
+        data = mjx.forward(self._model(terrain, physics), data)
         return State(data, terrain, jnp.array(0), jnp.float32(0), jnp.array(False), jnp.array(False),
-                     jnp.zeros(self.action_size), jnp.asarray(level), jnp.array(False), jnp.array(0))
+                     jnp.zeros(self.action_size), jnp.asarray(level), jnp.array(False), jnp.array(0), physics)
 
     def motor_control(self, data: mjx.Data, action: Array) -> Array:
         """Map normalized commands to normalized motor torque at each physics step."""
@@ -163,8 +185,9 @@ class WalkerEnv:
         return jnp.clip(torque / self._torque_limit, -1.0, 1.0)
 
     def height(self, data: mjx.Data, terrain: Array | None = None) -> Array:
-        """Torso height above the configured reference floor."""
-        floor = 0.0
+        """Torso height above the local base floor (steps included), or above whatever
+        surface lies beneath with terrain_relative_height (pits included)."""
+        floor = 0.0 if terrain is None else floor_elevation(data.qpos[0], terrain, self.terrain_config)
         if self.config.terrain_relative_height and terrain is not None:
             rect = rectangles(terrain, self.terrain_config)
             inside = (data.qpos[0] >= rect[:, 0]) & (data.qpos[0] <= rect[:, 1])
@@ -194,7 +217,7 @@ class WalkerEnv:
     def transition(self, state: State, action: Array, efficiency_weight: Array | float = 0.0) -> tuple[State, Array]:
         """Step physics and integrate absolute actuator work (J), including braking work."""
         action = jnp.clip(jnp.nan_to_num(action), -1.0, 1.0)
-        model = self._model(state.terrain)
+        model = self._model(state.terrain, state.physics)
         def physics_step(_, carry):
             data, work = carry
             ctrl = self.motor_control(data, action)
@@ -229,7 +252,7 @@ class WalkerEnv:
         steps = state.steps + 1
         return State(data, state.terrain, steps, reward, terminated,
                      (steps >= self.config.episode_length) & ~terminated, action,
-                     state.level, success, fallen_steps), work
+                     state.level, success, fallen_steps, state.physics), work
 
     def lidar(self, state: State) -> Array:
         """Exact planar ray intersections with the same boxes used by physics."""

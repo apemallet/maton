@@ -31,7 +31,8 @@ See [workflow](workflow.md) for names, artifact paths, evaluations, and rebuild 
 | `angle_harmonics` | `2` | Fourier harmonics `K` for angle and angular-rate observations; observation size is `4 * (1 + hinges) * K + 2 + contacts + lidar_count`. Positive integer. |
 | `friction` | `0.9` | MuJoCo sliding friction of every geom (contact uses the larger of the pair); positive, below 10. |
 | `fall_timeout` | `1.0` | Seconds continuously fallen (not upright, see below) before the episode terminates as a failure; positive. |
-| `sink_depth` | `0.5` | Torso this many metres below the original floor (e.g. in a deep gap) terminates as a failure; positive. |
+| `sink_depth` | `0.5` | Torso this many metres below the local base floor (e.g. in a deep gap) terminates as a failure; positive. |
+| `randomize_friction`, `randomize_mass`, `randomize_strength`, `randomize_gravity` | `0.0` | Per-episode physics scales drawn from `1 ± fraction`, in `[0, 1)`. Mass also scales inertia; strength scales motor torque. Observations do not reveal them. |
 | `upright_reward` | `0.0` | Optional posture reward per simulated second; nonnegative. |
 
 Position mode uses each joint's motor target range, neutral, gains, and torque cap
@@ -64,26 +65,32 @@ with a `name`, optional `successes_required` and `window`, and `[levels.terrain]
 A level promotes after `successes_required` (default 4) successes among its last `window` (default 10) episodes.
 
 All lengths are in metres. Each slot independently selects a block, gap, or flat
-floor. Frequencies are probabilities **per slot**, not obstacles per metre.
-Actual event height/depth and width are independently sampled from **50–100%** of
-their configured maxima. Terrain is resampled on each episode reset.
+floor, and may step the floor up or down. Frequencies are probabilities **per slot**.
+Heights/depths are sampled from **50–100%** of their maxima; ranges `[min, max]` are
+sampled uniformly (a scalar is exact). Terrain is resampled on each episode reset.
 
 | Option            | Default | Meaning / constraints                                                                                           |
 | ----------------- | ------- | --------------------------------------------------------------------------------------------------------------- |
 | `slots`           | `6`     | Number of potential obstacle locations; positive integer. More slots increase course length and collision cost. |
-| `spacing`         | `1.5`   | Length of each slot; positive. Obstacles are centred within slots.                                              |
+| `spacing`         | `1.5`   | Length of each slot; positive.                                                                                  |
 | `start_length`    | `2.0`   | Clear floor from the start to the first slot; at least `1.0`.                                                   |
 | `block_frequency` | `0.2`   | Probability of a raised block in a slot; `[0, 1]`.                                                              |
 | `block_height`    | `0.12`  | Maximum block elevation above the floor; nonnegative.                                                           |
-| `block_width`     | `0.35`  | Maximum block width; strictly between zero and `spacing`.                                                       |
+| `block_width`     | `[0.2, 0.35]` | Block width range; positive, at most `spacing`.                                                           |
 | `gap_frequency`   | `0.1`   | Probability of a floor recess in a slot; `[0, 1]`.                                                              |
 | `gap_height`      | `0.15`  | Maximum recess depth below the floor; finite and nonnegative; floor geometry extends below the deepest configured gap.                         |
-| `gap_width`       | `0.3`   | Maximum recess width; strictly between zero and `spacing`.                                                      |
+| `gap_width`       | `[0.3, 0.6]` | Recess width range; positive, at most `spacing`. Full-slot gaps in neighbouring slots merge into one trench. |
+| `step_frequency`  | `0.0`   | Probability that a slot steps the base floor up or down; it stays there until the next step.               |
+| `step_height`     | `[0.05, 0.1]` | Step size range; within the elevation span.                                                               |
+| `elevation`       | `[0.0, 0.3]` | Base floor bounds; must contain 0 (start). Negative minimum allows lasting drops.                        |
+| `jitter`          | `true`  | Place each obstacle randomly within its slot instead of centred.                                                |
+| `jitter_margin`   | `0.15`  | Floor a jittered obstacle leaves at each slot edge, so deep gaps never merge.                                   |
 | `run_out`         | `1.0`   | Clear floor after the last slot, before the finish line; nonnegative. Floor continues 2 m past the finish.     |
 
 `block_frequency + gap_frequency` must be at most one; the remaining probability
-produces flat floor. Gaps have physical bottoms and vertical sides; sinking
-`env.sink_depth` below the floor terminates. Levels share `slots`, `spacing`, `start_length`,
+produces flat floor. Blocks and gaps sit on their slot's base floor; the run-out
+continues the last slot's elevation. Gaps have physical bottoms and vertical sides; sinking
+`env.sink_depth` below the base floor terminates. Levels share `slots`, `spacing`, `start_length`,
 and `run_out` to retain fixed MJX shapes. The finish line is at
 `start_length + slots * spacing + run_out`.
 

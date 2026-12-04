@@ -1,5 +1,5 @@
-extends = "biped-dreamer-v2-s0"
-continue_from = { job = "biped-dreamer-v2-s0", checkpoint = "final" }
+extends = "biped-dreamer-v3-s0"
+continue_from = { job = "biped-dreamer-v3-s0", checkpoint = "final" }
 curriculum = "../../curricula/no-mans-land-v2.toml"
 inherit_evaluations = false
 

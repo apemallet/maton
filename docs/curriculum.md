@@ -8,13 +8,17 @@ The separate [curriculum TOML](../configs/curricula/walker.toml) defines:
 | 1 | Flat floor: learn to walk to the end |
 | 2 | Sparse, small blocks |
 | 3 | More frequent, larger blocks |
-| 4 | Blocks and shallow, recoverable recesses |
-| 5 | Deep (5–10 m), wider gaps |
-| 6 | Dense mixed terrain and treacherous 10–20 m gaps |
+| 4 | **Step-ups:** plateaus and lasting drops (±0.3 m), no obstacles |
+| 5 | Blocks, steps, and shallow trenches 0.4–1 m wide (adjacent ones merge) |
+| 6 | Deep (5–10 m) gaps, 0.35–0.5 m wide, on stepped floor |
+| 7 | Dense mixed terrain, ±0.45 m steps, treacherous 10–20 m gaps |
+
+Every gap is wider than the biped foot (~0.31 m), so holes cannot be bridged
+by a single footfall. Obstacles are placed randomly within their slots.
 
 Courses are 8 m: 1 m clear start, six 1 m obstacle slots, then 1 m clear
 **run-out** before the finish line, so a lunge over the last obstacle cannot win.
-Floor continues 2 m past the finish. Promotion needs **4 successes among the last
+Floor continues 2 m past the finish. Promotion needs **7 successes among the last
 10 episodes** at a level (`successes_required`, `window`; global or per level), so
 a few lucky finishes no longer promote. Success means crossing the finish line
 upright. Finishing the last level marks the curriculum complete; training
@@ -29,20 +33,20 @@ SAC restart all environments and clear replay when the efficiency penalty change
 Episodes end (terminate) when the walker:
 - crosses the finish line: a success only if upright;
 - stays fallen for `env.fall_timeout` (1 s), or sinks `env.sink_depth` (0.5 m) below
-  the floor, e.g. into a deep gap: failures. Brief stumbles and shallow recesses recover;
+  the local base floor (steps included), e.g. into a deep gap: failures. Brief stumbles and shallow recesses recover;
 - leaves the course backwards, or the simulation becomes invalid.
 
 Otherwise the time limit truncates. Hopeless states no longer idle until timeout.
 
 Shared `[terrain]` defaults are overlaid by `[levels.terrain]`. Keep `slots`,
 `spacing`, `start_length`, and `run_out` identical across levels (fixed MJX shapes).
-Obstacle height/depth and width still vary from 50–100% of configured maxima;
-gap/block frequencies are probabilities, so not every sampled course has a gap.
+Obstacle height/depth vary from 50–100% of configured maxima; widths and step
+sizes are sampled from `[min, max]` ranges; gap/block/step frequencies are probabilities, so not every sampled course has a gap.
 
 Run snapshots embed the entire resolved curriculum. Checkpoints and summaries
 include the current level and success count; metrics record progression.
 Saved level indices are zero-based; the CLI uses level numbers starting at one.
-`maton rollout RUN --output EVAL --level 6` explicitly tests the final level.
+`maton rollout RUN --output EVAL --level 7` explicitly tests the final level.
 Omit `--level` to evaluate the checkpoint's current level. Episode metadata
 records the level and successful completion.
 
@@ -73,7 +77,7 @@ maximum gap (0.65 m), but shallower than the biped (~1.16 m tall). Jumping acros
 or climbing out are intended strategies; feasibility still needs training evidence.
 
 The [advanced TD-MPC2 job](../configs/jobs/advanced/biped-tdmpc2-NML-s0.toml)
-loads the v2 policy, then trains for **16,777,216 additional transitions (32×)**.
+loads the v3 policy, then trains for **16,777,216 additional transitions (32×)**.
 Episodes allow 40.96 s; falls allow 3 s to recover. Height checks use local terrain
 (`env.terrain_relative_height`) so standing on the pit floor does not count as fallen.
 Observations and policy shapes stay compatible with the parent checkpoint.

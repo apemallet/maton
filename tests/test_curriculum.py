@@ -92,17 +92,17 @@ def test_sinking_into_a_deep_gap_ends_the_episode_with_valid_collision_and_lidar
     state = jax.jit(env.reset)(jax.random.key(0), 1)
     # Place the whole walker below the original surface, inside the physical pit.
     qpos = state.data.qpos.at[0].set(2.75).at[1].set(-2.0)
-    data = mjx.forward(env._model(state.terrain), state.data.replace(qpos=qpos))
+    data = mjx.forward(env._model(state.terrain, state.physics), state.data.replace(qpos=qpos))
     state = eqx.tree_at(lambda s: s.data, state, data)
     model = env.cpu_model(state)
     assert np.all(model.geom_size[:5] > 0)
-    assert model.geom_pos[2, 2] + model.geom_size[2, 2] == pytest.approx(float(state.terrain[0, 0]))
-    assert env._floor_bottom < float(state.terrain[0, 0])
+    assert model.geom_pos[2, 2] + model.geom_size[2, 2] == pytest.approx(float(state.terrain[0, 1]))
+    assert env._floor_bottom < float(state.terrain[0, 1])
     assert np.isfinite(env.lidar(state)).all()
     # Straight-down ray still sees the pit bottom when range is long enough.
     env_long = WalkerEnv(EnvConfig(lidar_range=30), curriculum=curriculum)
     distance = float(env_long.lidar(state)[0]) * 30
-    assert distance == pytest.approx(-1 - float(state.terrain[0, 0]), abs=1e-4)
+    assert distance == pytest.approx(-1 - float(state.terrain[0, 1]), abs=1e-4)
     # A torso this far below the floor cannot climb out: the episode fails at once.
     state = jax.jit(env.step)(state, jnp.zeros(4))
     assert bool(state.terminated) and not bool(state.success) and not bool(state.truncated)
