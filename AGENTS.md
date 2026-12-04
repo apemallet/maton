@@ -6,3 +6,4 @@
 - Refactor in favor of deprecating features or adding backwards compatibility. We haven't yet hit v1.0 so make it clean.
 - Manage all generated artifacts through Snakemake and store them in data/.
 - Define experiments in configs/jobs/; derive artifact paths from job names. Use profiles and resources for expensive or remote work.
+- In talk/slides.html, speaker notes marked `data-human` are the presenters' own words: never rewrite, reword or remove them.
