@@ -166,3 +166,29 @@ def test_standing_in_no_mans_land_hole_is_recoverable():
 def test_global_efficiency_penalty_is_rejected():
     with pytest.raises(ValueError, match='Unknown curriculum settings'):
         CurriculumConfig.from_dict(dict(efficiency_penalty=2, levels=[dict(name='hard')]))
+
+
+def test_replay_revisits_earlier_levels_only_in_training_resets():
+    flat = TerrainConfig(slots=1, block_frequency=0, gap_frequency=0)
+    levels = tuple(Level(name, 1, flat) for name in ("one", "two", "three", "four"))
+    env = WalkerEnv(EnvConfig(reset_noise=0), curriculum=CurriculumConfig(levels, replay=0.5))
+    reset = jax.jit(jax.vmap(env.reset, in_axes=(0, None)))
+    played = np.asarray(reset(jax.random.split(jax.random.key(0), 400), 3).level)
+    assert 0.35 < np.mean(played < 3) < 0.65 and set(played) == {0, 1, 2, 3}
+    np.testing.assert_array_equal(np.asarray(reset(jax.random.split(jax.random.key(1), 64), 0).level), 0)
+    evaluation = jax.vmap(lambda key: env.reset(key, 3, replay=False))(jax.random.split(jax.random.key(2), 64))
+    np.testing.assert_array_equal(np.asarray(evaluation.level), 3)
+    # Replayed episodes never count toward promotion at the current level.
+    progress = CurriculumProgress(CurriculumConfig(levels, replay=0.5), level=3)
+    assert not progress.record(True, 1) and progress.recent == []
+    with pytest.raises(ValueError):
+        CurriculumConfig(levels, replay=1.0)
+
+
+def test_walker_curriculum_promotes_on_a_sustained_rate_and_steps_precede_larger_blocks():
+    curriculum = CurriculumConfig.load(Path("configs/curricula/walker.toml"))
+    names = [level.name for level in curriculum.levels]
+    assert names.index("step-ups") < names.index("larger-blocks")
+    assert all(level.successes_required / level.window >= 0.75 and level.window >= 20 for level in curriculum.levels)
+    assert 0 < curriculum.replay < 0.5
+    assert CurriculumConfig.from_dict(curriculum.to_dict()) == curriculum  # run snapshots round-trip

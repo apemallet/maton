@@ -174,12 +174,12 @@ def test_continuation_paths_and_identity(tmp_path):
 def test_advanced_job_resolves_root_references_and_has_its_own_evaluation():
     job = Job.load('configs/jobs/advanced/biped-tdmpc2-NML-s0.toml')
     assert job.name == 'advanced/biped-tdmpc2-NML-s0'
-    assert job.source is not None and job.source.name == 'biped-tdmpc2-v3-s0'
-    assert job.source_train() == Path('data/jobs/biped-tdmpc2-v3-s0/train')
+    assert job.source is not None and job.source.name == 'biped-tdmpc2-v4-s0'
+    assert job.source_train() == Path('data/jobs/biped-tdmpc2-v4-s0/train')
     assert set(job.evaluations) == {'no-mans-land', 'pass-04194304', 'pass-08388608',
                                     'pass-12582912', 'pass-final'}
     assert job.evaluations['no-mans-land'].level == 2
-    assert job.config().resolved()['training']['steps'] == 32 * job.source.config().resolved()['training']['steps']
+    assert job.config().resolved()['training']['steps'] == 16 * job.source.config().resolved()['training']['steps']
     assert job.config().environment().observation_size == job.source.config().environment().observation_size
 
 
@@ -188,7 +188,7 @@ def test_nml_v2_jobs_share_curriculum_and_have_exact_evaluation_checkpoints(algo
     from maton.curriculum import CurriculumConfig
 
     job = Job.load(f'configs/jobs/advanced/biped-{algorithm}-NML-v2-s0.toml')
-    assert job.source is not None and job.source.name in {f'biped-{algorithm}-v3-s0', 'advanced/biped-tdmpc2-NML-s0'}
+    assert job.source is not None and job.source.name in {f'biped-{algorithm}-v4-s0', 'advanced/biped-tdmpc2-NML-s0'}
     levels = CurriculumConfig.load(job.reference('curriculum')).levels
     assert [level.terrain.central_gap_width for level in levels] == [0.25, 0.45, 0.65, 0.85, 0.85]
     assert levels[-1].terrain == levels[-2].terrain
@@ -220,3 +220,23 @@ def test_nested_source_artifacts_do_not_collide_with_root_job(tmp_path):
     assert job.source_train() == Path('data/jobs/advanced/test-job/train')
     assert progress_directory(job) == Path('data/jobs/advanced/child/progress')
     assert progress_directory(Job.load(base)) == Path('data/jobs/test-job/progress')
+
+
+def test_curve_settings_and_snapshot_selection(tmp_path):
+    import json
+    from maton.jobs import Curve
+    from maton.workflow import curve_checkpoints
+    job = Job.load('configs/jobs/biped-sac-v4-s0.toml')
+    assert job.curve == Curve(every=262_144, episodes=10)
+    assert 'curve' not in job.training_spec()  # adding a curve never retrains
+    assert Job.load('configs/jobs/advanced/biped-tdmpc2-NML-s0.toml').curve is None
+    train = tmp_path / 'train'
+    (train / 'checkpoints').mkdir(parents=True)
+    (train / 'run.json').write_text(json.dumps({'training': {'steps': 1_048_576}}))
+    for step in (8_192, 262_144, 524_288 + 8_192, 1_048_576):
+        (train / 'checkpoints' / f'step-{step:08d}.eqx').write_text('')
+    chosen = curve_checkpoints(job, train)
+    assert list(chosen) == [262_144, 532_480, 1_048_576]  # nothing between 786k and the final weights
+    assert chosen[1_048_576] == train / 'sac.eqx'
+    with pytest.raises(ValueError):
+        Curve(every=0)

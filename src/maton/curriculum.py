@@ -32,10 +32,13 @@ class Level:
 @dataclass(frozen=True)
 class CurriculumConfig:
     levels: tuple[Level, ...]
+    replay: float = 0.0  # chance a training episode replays a uniformly chosen earlier level
 
     def __post_init__(self):
         if not self.levels:
             raise ValueError("Curriculum needs at least one level")
+        if not (math.isfinite(self.replay) and 0 <= self.replay < 1):
+            raise ValueError("replay must be a probability below 1")
         topology = {(x.terrain.slots, x.terrain.spacing, x.terrain.start_length, x.terrain.run_out)
                     for x in self.levels}
         if len(topology) != 1:
@@ -50,7 +53,7 @@ class CurriculumConfig:
 
     @classmethod
     def from_dict(cls, values: dict[str, Any]) -> "CurriculumConfig":
-        if values.keys() - {"levels", "terrain", "successes_required", "window"}:
+        if values.keys() - {"levels", "terrain", "successes_required", "window", "replay"}:
             raise ValueError("Unknown curriculum settings")
         shared = values.get("terrain", {})
         required, window = values.get("successes_required", 4), values.get("window", 10)
@@ -61,7 +64,7 @@ class CurriculumConfig:
             levels.append(Level(entry["name"], entry.get("successes_required", required),
                                 TerrainConfig(**(shared | entry.get("terrain", {}))),
                                 entry.get("window", window), entry.get("efficiency_penalty", 0.0)))
-        return cls(tuple(levels))
+        return cls(tuple(levels), values.get("replay", 0.0))
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

@@ -46,3 +46,10 @@ def test_plot_writes_png_and_rejects_empty_metrics(tmp_path):
     write_jsonl(tmp_path / "metrics.jsonl", [{"steps": 2048, "episode_return": None, "curriculum": LEVEL}])
     with pytest.raises(ValueError, match="no completed episodes"):
         plot_training(tmp_path, tmp_path / "empty.png")
+
+
+def test_curve_heatmap(tmp_path):
+    from maton.plots import plot_curve
+    curve = dict(job='x', levels=['flat', 'blocks'], settings=dict(every=1, episodes=10, seed=0),
+                 checkpoints=[dict(steps=1000, success_rate=[0.5, 0.0]), dict(steps=2000, success_rate=[1.0, 0.3])])
+    assert plot_curve(curve, tmp_path / 'curve.png').stat().st_size > 0

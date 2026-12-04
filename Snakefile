@@ -49,6 +49,8 @@ def targets(name):
     return [f"data/jobs/{name}/train", f"data/jobs/{name}/plots/training.png"] + [
         f"data/jobs/{name}/eval"
     ] * bool(experiment.evaluations) + [
+        f"data/jobs/{name}/curve"
+    ] * (experiment.curve is not None) + [
         f"data/jobs/{name}/render/{evaluation}-seed{protocol.seed + index}.mp4"
         for evaluation, protocol in experiment.evaluations.items() for index in protocol.render
     ]
@@ -96,6 +98,24 @@ rule evaluate:
         runtime=240
     shell:
         "uv run python -m maton.workflow evaluate --config {input.config:q} "
+        "--train {input.train:q} --output {output:q}"
+
+
+rule curve:
+    input:
+        train="data/jobs/{job}/train",
+        config=lambda w: ancient(job_config(w))
+    output:
+        # Every-level success rates at periodic snapshots (transfer and forgetting).
+        directory("data/jobs/{job}/curve")
+    params:
+        protocol=lambda w: job(w).curve.spec()
+    threads: 1
+    resources:
+        mem_mb=2048,
+        runtime=240
+    shell:
+        "uv run python -m maton.workflow curve --config {input.config:q} "
         "--train {input.train:q} --output {output:q}"
 
 

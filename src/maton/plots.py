@@ -89,6 +89,36 @@ def plot_training(folder: Path, output: Path, title: str | None = None) -> Path:
     return output
 
 
+def plot_curve(curve: dict, output: Path) -> Path:
+    """Heatmap of success rate per level (rows) at each checkpoint (columns)."""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.colors import LinearSegmentedColormap
+    from matplotlib.figure import Figure
+
+    rates = np.array([row["success_rate"] for row in curve["checkpoints"]]).T  # [level, checkpoint]
+    steps = [row["steps"] for row in curve["checkpoints"]]
+    figure = Figure(figsize=(1.6 + 0.9 * len(steps), 1.4 + 0.45 * len(curve["levels"])), dpi=150, facecolor=SURFACE)
+    FigureCanvasAgg(figure)
+    axes = figure.subplots()
+    blues = LinearSegmentedColormap.from_list("success", [SURFACE, SERIES])
+    axes.imshow(rates, cmap=blues, vmin=0, vmax=1, aspect="auto")
+    for (level, column), rate in np.ndenumerate(rates):
+        axes.text(column, level, f"{rate:.0%}", ha="center", va="center", fontsize=8,
+                  color=SURFACE if rate > 0.6 else INK)
+    axes.set_xticks(range(len(steps)), [f"{step / 1000:g}k" for step in steps])
+    axes.set_yticks(range(len(curve["levels"])), [f"{i + 1} {name}" for i, name in enumerate(curve["levels"])])
+    axes.tick_params(colors=MUTED, labelsize=8, length=0)
+    for side in axes.spines.values():
+        side.set_visible(False)
+    axes.set_xlabel("Checkpoint (environment transitions)", color=MUTED, fontsize=9)
+    episodes = curve["settings"]["episodes"]
+    axes.set_title(f"{curve['job']}: success rate per level ({episodes} episodes each)",
+                   loc="left", color=INK, fontsize=11, fontweight="bold")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(output, facecolor=SURFACE, bbox_inches="tight")
+    return output
+
+
 def main() -> None:
     import argparse
     import tempfile

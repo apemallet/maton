@@ -7,6 +7,7 @@ Names identify experiments; settings are read from TOML, never inferred from nam
 ```text
 job + walker + curriculum → train/
 train/ + evaluation settings → eval/{evaluation}/ (all built by one process per job)
+train/ snapshots → curve/curve.{json,png}   ([curve]: every-level success at each `every` transitions)
 train/ metrics → plots/training.png   (return and curriculum level vs transitions)
 saved episode → render/{evaluation}-seed{seed}.mp4   (episode i uses seed evaluation.seed + i)
 saved episode → trace/{evaluation}-seed{seed}.json   (2D geometry for the talk's replay canvas)
@@ -35,9 +36,15 @@ level = 1            # optional; defaults to checkpoint's curriculum level
 seed = 1000          # subsequent episodes increment this seed
 episodes = 10
 render = [0, 1, 2]   # zero-based indices; defaults to no videos
+
+[curve]              # optional learning curve over every level
+every = 262_144      # first snapshot at/after each multiple, plus the final weights
+episodes = 10        # per level per snapshot; seed defaults to 2000
 ```
 
 Evaluation defaults: final checkpoint, checkpoint level, seed 1000, one episode.
+`curve/` shows transfer and forgetting directly. Children with `inherit_evaluations = false`
+drop the parent's curve too. Adding or changing a curve never retrains.
 Named evaluations share training. Changing `render` only selects videos; it does
 not invalidate trajectories. An explicitly requested video can use any valid
 episode index, including those outside the default `render` selection.
@@ -48,9 +55,9 @@ A child job can inherit another job in `configs/jobs/` and train on a harder cur
 
 ```toml
 # configs/jobs/biped-ppo-harder-s0.toml
-extends = "biped-ppo-v3-s0"
+extends = "biped-ppo-v4-s0"
 curriculum = "../curricula/harder.toml"  # create this curriculum first
-continue_from = { job = "biped-ppo-v3-s0", checkpoint = "final" }
+continue_from = { job = "biped-ppo-v4-s0", checkpoint = "final" }
 
 [training]
 steps = 524_288          # additional transitions for this child
@@ -79,14 +86,14 @@ learning_rate = 0.00003
 ```sh
 just smoke                       # default: smoke-ppo, including one video
 just job smoke-dreamer
-just job biped-ppo-v3-s0 -n          # review work without executing it
-just build data/jobs/biped-ppo-v3-s0/train
-just build data/jobs/biped-ppo-v3-s0/eval   # all named evaluations, one process
-just build data/jobs/biped-ppo-v3-s0/render/level-1-seed1000.mp4
+just job biped-ppo-v4-s0 -n          # review work without executing it
+just build data/jobs/biped-ppo-v4-s0/train
+just build data/jobs/biped-ppo-v4-s0/eval   # all named evaluations, one process
+just build data/jobs/biped-ppo-v4-s0/render/level-1-seed1000.mp4
 just view-walker biped neutral
 ```
 
-Equivalent: `uv run snakemake --config job=biped-ppo-v3-s0` builds all configured job
+Equivalent: `uv run snakemake --config job=biped-ppo-v4-s0` builds all configured job
 outputs. A concrete path builds only that artifact and its dependencies.
 
 # Sessions: pause, resume, share
@@ -94,10 +101,10 @@ outputs. A concrete path builds only that artifact and its dependencies.
 Training happens in `data/jobs/{job}/progress/`, resumable on any machine.
 
 ```sh
-just train biped-tdmpc2-v3-s0 2   # train for 2 hours (blank: to completion); Ctrl-C pauses
+just train biped-tdmpc2-v4-s0 2   # train for 2 hours (blank: to completion); Ctrl-C pauses
 just status                    # transitions, %, hours, sessions, level, return, machines
-just share biped-tdmpc2-v3-s0     # commit progress, plus built eval/, render/, plots/ (binaries via Git LFS)
-just job biped-tdmpc2-v3-s0       # resume to the full budget, then publish train/, evaluate, render
+just share biped-tdmpc2-v4-s0     # commit progress, plus built eval/, render/, plots/ (binaries via Git LFS)
+just job biped-tdmpc2-v4-s0       # resume to the full budget, then publish train/, evaluate, render
 ```
 
 - Trainers save exact state in `progress/resume/` at every checkpoint interval and on pause.
@@ -121,7 +128,7 @@ just job biped-tdmpc2-v3-s0       # resume to the full budget, then publish trai
   Formatting, evaluation edits, and video selection do not retrain models.
 - Source files are not workflow inputs. After relevant implementation changes,
   use `-f` on the artifact to rebuild, e.g.
-  `just build data/jobs/biped-tdmpc2-v3-s0/render/level-7-seed1000.mp4 -f`.
+  `just build data/jobs/biped-tdmpc2-v4-s0/render/level-7-seed1000.mp4 -f`.
   With current dependencies, this rerenders saved trajectories without evaluation.
   Missing or stale data dependencies still rebuild; inspect with `-n` first.
 - Lockfile changes remain normal dependencies. Training reruns fail on protected
@@ -165,7 +172,7 @@ just job advanced/biped-tdmpc2-NML-s0 --profile profiles/advanced
 just train advanced/biped-tdmpc2-NML-s0 2
 ```
 
-The DAG includes `biped-tdmpc2-v3-s0/train` → child `train` → 100 held-out evaluations on level 2,
+The DAG includes `biped-tdmpc2-v4-s0/train` → child `train` → 100 held-out evaluations on level 2,
 three videos, and training plots. Status discovers nested jobs; share uses their full names.
 
 # No Man’s Land v2

@@ -1,6 +1,6 @@
 # Configuration reference
 
-Jobs live in `configs/jobs/`: `biped-{ppo,dreamer,tdmpc2,sac}-v3-s0` train walking;
+Jobs live in `configs/jobs/`: `biped-{ppo,dreamer,tdmpc2,sac}-v4-s0` train walking;
 `smoke-*` check integration on the small basic walker; `advanced/` fine-tunes on No Man's Land.
 See [workflow](workflow.md) for names, artifact paths, evaluations, and rebuild policy.
 
@@ -63,6 +63,8 @@ Jobs reference a separate curriculum instead of declaring `[terrain]`. See
 The curriculum has shared `[terrain]` defaults and ordered `[[levels]]` entries
 with a `name`, optional `successes_required` and `window`, and `[levels.terrain]` overrides.
 A level promotes after `successes_required` (default 4) successes among its last `window` (default 10) episodes.
+Top-level `replay` (default 0, below 1) is the chance a training episode plays a uniformly chosen
+earlier level instead; replayed episodes never count toward promotion.
 
 All lengths are in metres. Each slot independently selects a block, gap, or flat
 floor, and may step the floor up or down. Frequencies are probabilities **per slot**.

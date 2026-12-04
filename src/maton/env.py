@@ -163,7 +163,14 @@ class WalkerEnv:
                              geom_size=model.geom_size.at[:self._ground_count].set(size),
                              geom_rbound=model.geom_rbound.at[:self._ground_count].set(jnp.linalg.norm(size, axis=-1)))
 
-    def reset(self, key: Array, level=0) -> State:
+    def reset(self, key: Array, level=0, replay: bool = True) -> State:
+        """Start an episode at `level`. Training resets may instead replay an earlier level
+        (`curriculum.replay`); the state records the level actually played, so replayed
+        episodes never count toward promotion. Evaluation passes replay=False."""
+        if replay and self.curriculum.replay:
+            replay_key, earlier_key = jax.random.split(jax.random.fold_in(key, 1))
+            earlier = jax.random.randint(earlier_key, (), 0, jnp.maximum(level, 1))
+            level = jnp.where(jax.random.uniform(replay_key) < self.curriculum.replay, earlier, level)
         terrain_key, pose_key, physics_key = jax.random.split(key, 3)
         spread = jnp.array(self.config.randomization)
         physics = 1 + spread * jax.random.uniform(physics_key, (4,), minval=-1.0, maxval=1.0)

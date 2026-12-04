@@ -4,6 +4,7 @@
 !/data/**/
 !/data/jobs/**/progress/**
 !/data/jobs/**/eval/**
+!/data/jobs/**/curve/**
 !/data/jobs/**/render/**
 !/data/jobs/**/plots/**
 /data/jobs/**/progress/checkpoints/

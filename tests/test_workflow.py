@@ -159,7 +159,7 @@ def test_advanced_job_and_profile_include_parent_training(workflow):
     _, run = workflow
     planned = run('--config', 'job=advanced/biped-tdmpc2-NML-s0',
                   '--profile', 'profiles/advanced', '-n')
-    assert 'wildcards: job=biped-tdmpc2-v3-s0' in planned
+    assert 'wildcards: job=biped-tdmpc2-v4-s0' in planned
     assert 'wildcards: job=advanced/biped-tdmpc2-NML-s0' in planned
     assert 'mem_mb=16384' in planned and 'runtime=4320' in planned
     assert 'evaluation=level-7' not in planned

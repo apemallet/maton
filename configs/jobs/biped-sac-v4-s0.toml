@@ -1,5 +1,6 @@
-algorithm = "dreamer"
-# Walking training job. The original small torque jobs use basic-*.toml.
+algorithm = "sac"
+# Walking job; environment and budget match biped-ppo-v4-s0 / biped-dreamer-v4-s0.
+# Model-free off-policy baseline for TD-MPC2: same replay, seeding, and update ratio.
 seed = 0
 walker = "../walkers/biped.toml"
 curriculum = "../curricula/walker.toml"
@@ -26,73 +27,64 @@ randomize_gravity = 0.05
 
 [training]
 # Actual environment transitions, summed over parallel environments.
-steps = 524_288
+steps = 1_048_576
 learning_rate = 0.0003
 checkpoint_every = 8_192
 
-[dreamer]
-# Upstream size12m world model (~12M params), the nearest preset to TD-MPC2's 5M.
+[sac]
 num_envs = 8
-batch_size = 16
-batch_length = 64
-train_every = 16  # replay ratio 64: 1024 replayed steps per 16 new transitions
-replay_size = 524_288
-hidden = 256
-deter = 2048
-stoch = 32
-classes = 16
-imag_length = 15
-policy_minstd = 0.03
-policy_maxstd = 0.3
-optimizer_warmup = 1000
-learning_rate = 1e-4  # overrides [training]; upstream default is 4e-5
-platform = "cuda"
+update_ratio = 1.0
 
 [evaluations.level-1]
 checkpoint = "final"
 level = 1
 seed = 1000
-episodes = 10
+episodes = 30
 render = [0]
 
 [evaluations.level-2]
 checkpoint = "final"
 level = 2
 seed = 1000
-episodes = 10
+episodes = 30
 render = [0]
 
 [evaluations.level-3]
 checkpoint = "final"
 level = 3
 seed = 1000
-episodes = 10
+episodes = 30
 render = [0]
 
 [evaluations.level-4]
 checkpoint = "final"
 level = 4
 seed = 1000
-episodes = 10
+episodes = 30
 render = [0]
 
 [evaluations.level-5]
 checkpoint = "final"
 level = 5
 seed = 1000
-episodes = 10
+episodes = 30
 render = [0]
 
 [evaluations.level-6]
 checkpoint = "final"
 level = 6
 seed = 1000
-episodes = 10
+episodes = 30
 render = [0]
 
 [evaluations.level-7]
 checkpoint = "final"
 level = 7
 seed = 1000
-episodes = 10
+episodes = 30
 render = [0]
+
+# Every-level success rates at 256k, 512k, 768k and the final weights.
+[curve]
+every = 262_144
+episodes = 10
