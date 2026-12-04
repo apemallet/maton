@@ -3,82 +3,85 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Maton</title>
+<title>Learning to Walk</title>
+<script>try { if (localStorage.getItem('deck-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (e) {}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300..800&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Merriweather:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
 <style>
-/* ---------- tokens ---------- */
+/* ---------- tokens: limestone paper (default) and charcoal (press D) ---------- */
 :root {
-  --bg: #05080e;
-  --bg-2: #0a1019;
-  --panel: rgba(120, 170, 230, 0.045);
-  --panel-line: rgba(130, 190, 255, 0.14);
-  --text: #e8eef7;
-  --muted: #93a3b8;
-  --dim: #5d6c80;
-  --cyan: #3ee6ff;   /* terrain, brand */
-  --gold: #ffc857;   /* lidar */
-  --blue: #5b7cff;   /* walker */
-  --good: #4ade80;
-  --bad: #ff6b6b;
-  /* learners: fixed categorical order, used everywhere; validated for the dark surface (dataviz validate_palette.js) */
-  --tdmpc2: #03afc4;
-  --dreamer: #987ce9;
-  --sac: #cf9105;
-  --ppo: #d0538a;
-  --sans: "Inter", -apple-system, "Segoe UI", system-ui, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --bg: #efebe3; --bg-2: #e4dfd4; --panel: #f6f3ed;
+  --line: #24211d; --rule: #c9c2b5;
+  --text: #24211d; --muted: #5c564d; --dim: #8b8478;
+  --rock: #cfc7b8; --strata: #a89e8d; --terrain: #24211d;   /* terrain fill, layers, edge */
+  --lidar: #c27c0e; --walker: #2d4fa3; --walker-near: #1f3a80; --walker-far: #93a3cf;
+  --accent: #b04a2a; --good: #2f7a3b; --bad: #b3332b; --heat: #2d4fa3;
+  /* learners, in deck order (DreamerV3, TD-MPC2, SAC, PPO) */
+  --dreamer: #6a44c2; --tdmpc2: #0d7d73; --sac: #a8710a; --ppo: #b6345f;
+  /* DreamerV3 diagram, as in our earlier DreamerV3 talk */
+  --wm-act: #d6343f; --wm-h: #1f9e86; --wm-enc: #2f6fde; --wm-dec: #8636e0; --wm-rew: #e2801d; --wm-cont: #d4a514;
+  /* reward terms */
+  --t-progress: #1c6f8c; --t-posture: var(--walker); --t-effort: var(--muted); --t-finish: var(--accent); --t-work: var(--bad);
+  --head: "Montserrat", "Helvetica Neue", Arial, sans-serif;
+  --serif: "Merriweather", Georgia, serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
   --ease: cubic-bezier(.2, .75, .2, 1);
 }
-html, body, .reveal-viewport {
-  background:
-    radial-gradient(1200px 600px at 85% -10%, rgba(62, 230, 255, 0.07), transparent 60%),
-    radial-gradient(900px 600px at -10% 110%, rgba(91, 124, 255, 0.08), transparent 60%),
-    var(--bg);
+:root[data-theme="dark"] {
+  --bg: #1c1b19; --bg-2: #262421; --panel: #22201d;
+  --line: #d9d3c7; --rule: #47433c;
+  --text: #ece7dd; --muted: #aca597; --dim: #7c766b;
+  --rock: #34312c; --strata: #4b4740; --terrain: #d9d3c7;
+  --lidar: #e3ac46; --walker: #8fa6f2; --walker-near: #b5c5fa; --walker-far: #56659a;
+  --accent: #e5875f; --good: #74c483; --bad: #ee7a6c; --heat: #8fa6f2;
+  --dreamer: #a88ef2; --tdmpc2: #3fbdb0; --sac: #e0a83a; --ppo: #e6739c;
+  --wm-act: #f06873; --wm-h: #45c9ad; --wm-enc: #6c9bf0; --wm-dec: #b285f2; --wm-rew: #f0a050; --wm-cont: #e8c547;
+  --t-progress: #5eb6d6;
 }
-/* faint blueprint grid, fading toward the centre */
+html, body, .reveal-viewport { background: var(--bg); transition: background 0.3s; }
+/* paper grain */
 body::before {
-  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
-  background-image:
-    linear-gradient(rgba(130, 190, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(130, 190, 255, 0.045) 1px, transparent 1px);
-  background-size: 56px 56px;
-  mask-image: radial-gradient(ellipse at center, transparent 35%, black 100%);
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.35; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .4 0 0 0 .18 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-.reveal { font-family: var(--sans); font-size: 28px; color: var(--text); font-feature-settings: "ss01", "cv11"; }
+:root[data-theme="dark"] body::before { mix-blend-mode: screen; opacity: 0.12; }
+.reveal { font-family: var(--serif); font-size: 26px; color: var(--text); }
 .reveal .slides { text-align: left; }
 .reveal .slides > section { height: 720px; padding: 64px 76px 70px !important; box-sizing: border-box; }
 .reveal .slides > section.bleed { padding: 0 !important; }
 
 /* ---------- type ---------- */
-.reveal h1, .reveal h2, .reveal h3 { font-family: var(--sans); color: var(--text); text-transform: none; margin: 0; text-shadow: none; }
-.reveal h1 { font-size: 112px; font-weight: 800; letter-spacing: -0.045em; line-height: 0.95; }
-.reveal h2 { font-size: 46px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.08; margin-bottom: 30px; max-width: 1050px; }
-.reveal h3 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
-.reveal p { margin: 0; line-height: 1.45; }
-.reveal strong { color: var(--text); font-weight: 650; }
-.reveal em { font-style: normal; color: var(--cyan); }
-.reveal code { font-family: var(--mono); font-size: 0.82em; color: var(--cyan); }
-.reveal a { color: var(--cyan); }
+.reveal h1, .reveal h2, .reveal h3 { font-family: var(--head); color: var(--text); text-transform: none; margin: 0; text-shadow: none; }
+.reveal h1 { font-size: 92px; font-weight: 800; letter-spacing: -0.03em; line-height: 0.98; }
+.reveal h2 { font-size: 42px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.12; margin-bottom: 28px; max-width: 1050px; }
+.reveal h3 { font-size: 23px; font-weight: 700; letter-spacing: -0.01em; }
+.reveal p { margin: 0; line-height: 1.5; }
+.reveal strong { color: var(--text); font-weight: 700; }
+.reveal em { font-style: italic; color: var(--accent); }
+.reveal code { font-family: var(--mono); font-size: 0.82em; color: var(--accent); }
+.reveal a { color: var(--accent); }
+/* kicker: a three-step staircase, the course in miniature */
 .kicker {
-  font-family: var(--mono); font-size: 15px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase;
-  color: var(--cyan); margin-bottom: 14px !important; display: flex; align-items: center; gap: 12px;
+  font-family: var(--mono); font-size: 14px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--accent); margin-bottom: 14px !important; display: flex; align-items: flex-end; gap: 12px;
 }
-.kicker::before { content: ""; width: 26px; height: 2px; background: currentColor; box-shadow: 0 0 10px currentColor; }
-.lede { font-size: 26px; color: var(--muted); max-width: 900px; line-height: 1.45; }
+.kicker::before {
+  content: ""; width: 24px; height: 13px; background: currentColor; flex: none; margin-bottom: 3px;
+  clip-path: polygon(0 100%, 0 66%, 33% 66%, 33% 33%, 66% 33%, 66% 0, 100% 0, 100% 100%);
+}
+.lede { font-size: 25px; color: var(--muted); max-width: 900px; line-height: 1.5; }
 .muted { color: var(--muted); }
 .dim { color: var(--dim); }
 .mono { font-family: var(--mono); }
 .small { font-size: 17px; color: var(--muted); }
 .tiny { font-size: 14px; color: var(--dim); font-family: var(--mono); letter-spacing: 0.02em; }
-.grad {
-  background: linear-gradient(100deg, #fff 0%, #bdf6ff 40%, var(--cyan) 70%, var(--blue) 100%);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-}
-.reveal .c-tdmpc2 { color: var(--tdmpc2); } .reveal .c-dreamer { color: var(--dreamer); } .reveal .c-sac { color: var(--sac); } .reveal .c-ppo { color: var(--ppo); }
-.reveal .c-cyan { color: var(--cyan); } .reveal .c-gold { color: var(--gold); } .reveal .c-blue { color: var(--blue); } .reveal .c-good { color: var(--good); } .reveal .c-bad { color: var(--bad); }
+.reveal .c-dreamer { color: var(--dreamer); } .reveal .c-tdmpc2 { color: var(--tdmpc2); } .reveal .c-sac { color: var(--sac); } .reveal .c-ppo { color: var(--ppo); }
+.reveal .c-accent { color: var(--accent); } .reveal .c-lidar { color: var(--lidar); } .reveal .c-walker { color: var(--walker); } .reveal .c-good { color: var(--good); } .reveal .c-bad { color: var(--bad); }
+/* KaTeX: \htmlClass{t-progress}{…} colours a term from the theme */
+.t-progress { color: var(--t-progress); } .t-posture { color: var(--t-posture); } .t-effort { color: var(--t-effort); }
+.t-finish { color: var(--t-finish); } .t-work { color: var(--t-work); }
 
 /* ---------- layout ---------- */
 .row { display: flex; gap: 28px; align-items: stretch; }
@@ -91,64 +94,62 @@ body::before {
 .vc { height: 100%; display: flex; flex-direction: column; justify-content: center; }
 .steps > div { transition: opacity 0.35s, transform 0.35s var(--ease); opacity: 0.35; }
 .steps > div.active { opacity: 1; transform: translateX(8px); }
-.steps > div.active span:last-child { color: var(--text); font-weight: 600; }
+.steps > div.active span:last-child { color: var(--text); font-weight: 700; }
 .bottom { position: absolute; left: 76px; right: 76px; bottom: 64px; }
 
-.panel {
-  position: relative; background: var(--panel); border: 1px solid var(--panel-line); border-radius: 18px;
-  padding: 22px 24px; backdrop-filter: blur(6px);
-}
-.panel.glow { box-shadow: 0 0 0 1px rgba(62, 230, 255, 0.05), 0 20px 60px -30px rgba(62, 230, 255, 0.35); }
+/* slabs: square, ink-edged, a hard step of shadow */
+.panel { position: relative; background: var(--panel); border: 1.5px solid var(--line); padding: 22px 24px; box-shadow: 5px 5px 0 var(--rule); }
+.panel.key { border-width: 2.5px; }
+.panel.planned { border-style: dashed; background: transparent; box-shadow: none; }
+.panel.planned > * { opacity: 0.5; }
 .panel h3 { margin-bottom: 8px; }
-.panel p { color: var(--muted); font-size: 19px; }
+.panel p { color: var(--muted); font-size: 18px; }
+.panel p.tag { font-size: 13px; color: var(--dim); }
 .chip {
-  display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px; border-radius: 999px;
-  font-family: var(--mono); font-size: 14px; letter-spacing: 0.03em; color: var(--text);
-  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--panel-line); white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px;
+  font-family: var(--mono); font-size: 14px; letter-spacing: 0.02em; color: var(--text);
+  background: var(--panel); border: 1.5px solid var(--line); white-space: nowrap;
 }
-.chip i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; display: inline-block; }
-.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; background: currentColor; box-shadow: 0 0 10px currentColor; }
-.tag { font-family: var(--mono); font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
-.big { font-family: var(--sans); font-weight: 800; font-size: 76px; letter-spacing: -0.04em; line-height: 1; }
-hr.rule { border: 0; height: 1px; background: linear-gradient(90deg, var(--panel-line), transparent); margin: 22px 0; }
+.chip i { width: 9px; height: 9px; background: currentColor; display: inline-block; }
+.dot { display: inline-block; width: 11px; height: 11px; margin-right: 9px; vertical-align: 1px; background: currentColor; }
+.tag { font-family: var(--mono); font-size: 13px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
+.big { font-family: var(--head); font-weight: 800; font-size: 72px; letter-spacing: -0.03em; line-height: 1; }
+hr.rule { border: 0; height: 0; border-top: 1.5px solid var(--rule); margin: 22px 0; }
 
 /* ---------- media ---------- */
 .reveal img, .reveal video { display: block; max-width: 100%; margin: 0; }
-.frame {
-  position: relative; border-radius: 14px; overflow: hidden; background: #000;
-  border: 1px solid rgba(62, 230, 255, 0.22);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 30px 80px -30px rgba(62, 230, 255, 0.35);
-}
+.frame { position: relative; overflow: hidden; background: var(--bg-2); border: 1.5px solid var(--line); box-shadow: 5px 5px 0 var(--rule); }
 .frame video, .frame img { width: 100%; height: auto; }
+.frame canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
 .frame .label {
-  position: absolute; left: 12px; top: 12px; z-index: 2; display: flex; gap: 8px; align-items: center;
-  font-family: var(--mono); font-size: 14px; font-weight: 700; letter-spacing: 0.06em;
-  padding: 6px 11px; border-radius: 8px; background: rgba(5, 8, 14, 0.78); border: 1px solid var(--panel-line); backdrop-filter: blur(6px);
+  position: absolute; left: 10px; top: 10px; z-index: 2; display: flex; gap: 8px; align-items: center;
+  font-family: var(--mono); font-size: 14px; font-weight: 600; letter-spacing: 0.04em;
+  padding: 5px 10px; background: var(--panel); border: 1.5px solid var(--line);
 }
 .frame .verdict {
-  position: absolute; right: 12px; top: 12px; z-index: 2; font-family: var(--mono); font-size: 13px; font-weight: 700;
-  padding: 5px 10px; border-radius: 8px; background: rgba(5, 8, 14, 0.78); border: 1px solid currentColor;
+  position: absolute; right: 10px; top: 10px; z-index: 2; font-family: var(--mono); font-size: 13px; font-weight: 600;
+  padding: 4px 9px; background: var(--panel); border: 1.5px solid currentColor;
 }
-/* light matplotlib figures, shown as dark: invert lightness, keep hue */
-.figure { border-radius: 14px; overflow: hidden; border: 1px solid var(--panel-line); background: #05080e; }
-.figure img { width: 100%; filter: invert(0.92) hue-rotate(180deg) saturate(1.4) contrast(1.05); }
+/* light matplotlib figures: printed onto the paper; inverted in dark mode */
+.figure { overflow: hidden; }
+.figure img { width: 100%; mix-blend-mode: multiply; }
+:root[data-theme="dark"] .figure img { mix-blend-mode: screen; filter: invert(1) hue-rotate(180deg); }
 .placeholder {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center;
-  border: 1.5px dashed rgba(130, 190, 255, 0.25); border-radius: 14px; color: var(--muted);
-  font-family: var(--mono); font-size: 15px; min-height: 160px; padding: 20px;
-  background: repeating-linear-gradient(135deg, rgba(130, 190, 255, 0.03) 0 12px, transparent 12px 24px);
+  border: 1.5px dashed var(--dim); color: var(--muted); font-family: var(--mono); font-size: 15px; min-height: 160px; padding: 20px;
 }
 
 /* ---------- diagrams ---------- */
-svg.diagram { width: 100%; height: auto; overflow: visible; font-family: var(--sans); }
-svg.diagram text { fill: var(--text); font-size: 17px; }
-svg.diagram .lbl { fill: var(--muted); font-size: 14px; font-family: var(--mono); letter-spacing: 0.02em; }
-svg.diagram .node { fill: rgba(120, 170, 230, 0.06); stroke: var(--panel-line); stroke-width: 1.5; }
-svg.diagram .edge { fill: none; stroke: rgba(150, 200, 255, 0.4); stroke-width: 2; }
-svg.diagram .flow { fill: none; stroke-width: 2.4; stroke-dasharray: 5 9; stroke-linecap: round; animation: flow 1.1s linear infinite; }
-@keyframes flow { to { stroke-dashoffset: -28; } }
-.pulse { animation: pulse 2.4s ease-in-out infinite; }
-@keyframes pulse { 50% { opacity: 0.45; } }
+svg.diagram { width: 100%; height: auto; overflow: visible; font-family: var(--head); }
+svg.diagram text { fill: var(--text); font-size: 17px; font-weight: 600; }
+svg.diagram .lbl { fill: var(--muted); font-size: 14px; font-family: var(--mono); font-weight: 400; letter-spacing: 0.02em; }
+svg.diagram .math { font-family: var(--serif); font-style: italic; font-weight: 700; }
+svg.diagram .node { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+svg.diagram .edge { fill: none; stroke: var(--muted); stroke-width: 1.8; }
+svg.diagram .flow { fill: none; stroke-width: 2.2; }
+svg.diagram .rock { fill: var(--rock); stroke: var(--terrain); stroke-width: 2; }
+svg.diagram .ground { fill: none; stroke: var(--terrain); stroke-width: 2.2; }
+svg.diagram .strata { fill: none; stroke: var(--strata); stroke-width: 1.2; }
 
 /* ---------- entrance motion (runs whenever a slide becomes current) ---------- */
 .reveal .slides section .in { opacity: 0; }
@@ -172,25 +173,24 @@ html.print-pdf .in, html.reveal-print .in { opacity: 1 !important; animation: no
 .eq { font-size: 31px; }
 .eq .katex { font-size: 1em; }
 .eq-terms { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 18px; }
-.eq-terms div { border-top: 2px solid currentColor; padding-top: 10px; font-size: 16px; }
+.eq-terms div { border-top: 3px solid currentColor; padding-top: 10px; font-size: 16px; }
 .eq-terms b { display: block; font-family: var(--mono); font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 4px; }
 .eq-terms span { color: var(--muted); }
 
 /* ---------- heatmap ---------- */
-.heatmap { display: grid; gap: 6px; align-items: center; }
+.heatmap { display: grid; gap: 5px; align-items: center; }
 .heatmap .h { font-family: var(--mono); font-size: 14px; color: var(--muted); text-align: center; line-height: 1.2; }
 .heatmap .h b { display: block; color: var(--text); font-size: 18px; }
-.heatmap .name { font-weight: 650; font-size: 21px; display: flex; align-items: center; }
-.heatmap .note { font-family: var(--mono); font-size: 13px; color: var(--dim); text-align: right; white-space: nowrap; }
+.heatmap .name { font-family: var(--head); font-weight: 700; font-size: 21px; display: flex; align-items: center; }
+.heatmap .note { font-family: var(--mono); font-size: 13px; color: var(--muted); text-align: right; white-space: nowrap; }
 .heatmap .cell {
-  height: 62px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
-  font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--text); position: relative;
-  background: rgba(62, 230, 255, calc(0.04 + var(--v) * 0.62)); border: 1px solid rgba(62, 230, 255, calc(0.08 + var(--v) * 0.5));
-  box-shadow: 0 0 calc(var(--v) * 26px) rgba(62, 230, 255, calc(var(--v) * 0.35));
+  height: 62px; display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 22px; font-weight: 600; color: var(--text); position: relative;
+  background: color-mix(in srgb, var(--heat) calc(var(--v) * 88%), var(--bg-2)); border: 1.5px solid var(--line);
 }
 .heatmap .cell.low { color: var(--muted); }
-.heatmap .cell.zero { color: var(--dim); background: rgba(255, 255, 255, 0.02); border-color: rgba(255, 255, 255, 0.05); }
-.heatmap .cell.hi { color: #00131a; }
+.heatmap .cell.zero { color: var(--dim); background: transparent; border-style: dashed; border-color: var(--dim); }
+.heatmap .cell.hi { color: var(--bg); }
 .reveal .slides section.present .heatmap .cell { animation: pop 0.6s var(--ease) both; animation-delay: calc(300ms + var(--i, 0) * 28ms); }
 @keyframes pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
 
@@ -202,23 +202,16 @@ svg.course { width: 100%; height: auto; display: block; overflow: visible; }
 .deck-chrome {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; pointer-events: none;
   display: flex; align-items: center; justify-content: space-between;
-  padding: 0 max(18px, 2.2vw) max(12px, 1.3vw); font-family: var(--mono); font-size: max(11px, 0.78vw); letter-spacing: 0.12em;
+  padding: 0 max(18px, 2.2vw) max(12px, 1.3vw); font-family: var(--mono); font-size: max(11px, 0.78vw); letter-spacing: 0.1em;
   text-transform: uppercase; color: var(--muted);
 }
 .deck-chrome .brand { display: flex; gap: 0.9em; align-items: center; }
-.deck-chrome .brand b { color: var(--text); letter-spacing: 0.24em; }
-.deck-chrome .brand .sep { width: 1.6em; height: 1px; background: var(--dim); }
-.deck-chrome .nav { display: flex; align-items: center; gap: 0.6em; pointer-events: auto; }
-.deck-chrome .count { min-width: 5.5em; text-align: center; font-variant-numeric: tabular-nums; }
+.deck-chrome .brand b { color: var(--text); font-weight: 600; }
+.deck-chrome .brand .sep { width: 1.6em; height: 1.5px; background: var(--dim); }
+.deck-chrome .nav { display: flex; align-items: center; }
+.deck-chrome .count { text-align: right; font-variant-numeric: tabular-nums; }
 .deck-chrome .count b { color: var(--text); }
-.deck-chrome button {
-  all: unset; cursor: pointer; width: 2.3em; height: 2.3em; border-radius: 50%; display: grid; place-items: center;
-  color: var(--text); background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.16); transition: all 0.2s;
-}
-.deck-chrome button:hover { color: var(--bg); background: var(--cyan); border-color: var(--cyan); box-shadow: 0 0 18px rgba(62, 230, 255, 0.6); }
-.deck-chrome button:disabled { opacity: 0.25; cursor: default; background: transparent; color: var(--muted); box-shadow: none; border-color: rgba(255, 255, 255, 0.1); }
-.deck-chrome svg { width: 1.1em; height: 1.1em; }
-.deck-bar { position: fixed; left: 0; bottom: 0; height: 2px; z-index: 31; background: linear-gradient(90deg, var(--blue), var(--cyan)); box-shadow: 0 0 12px var(--cyan); transition: width 0.5s var(--ease); }
+.deck-bar { position: fixed; left: 0; bottom: 0; height: 4px; z-index: 31; background: var(--text); transition: width 0.5s var(--ease); }
 .reveal-print .deck-chrome, .reveal-print .deck-bar, html.print-pdf .deck-chrome, html.print-pdf .deck-bar { display: none; }
 </style>
 </head>
@@ -228,11 +221,9 @@ svg.course { width: 100%; height: auto; display: block; overflow: visible; }
 </div></div>
 
 <div class="deck-chrome" aria-hidden="false">
-  <div class="brand"><b>Maton</b><span class="sep"></span><span id="deck-section"></span></div>
+  <div class="brand"><b>Learning to Walk</b><span class="sep"></span><span id="deck-section"></span></div>
   <div class="nav">
-    <button id="deck-prev" aria-label="Previous slide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
     <span class="count" id="deck-count"></span>
-    <button id="deck-next" aria-label="Next slide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>
 </div>
 <div class="deck-bar" id="deck-bar"></div>
@@ -241,7 +232,7 @@ svg.course { width: 100%; height: auto; display: block; overflow: visible; }
 <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/math/math.js"></script>
 <script>
-/* ---------- chrome ---------- */
+/* ---------- chrome: section label and counter; arrow keys / space navigate ---------- */
 function chrome() {
   const total = Reveal.getTotalSlides();
   const index = Reveal.getSlidePastCount();
@@ -250,12 +241,31 @@ function chrome() {
   document.getElementById('deck-bar').style.width = `${(100 * (index + 1)) / total}%`;
   const slide = Reveal.getCurrentSlide();
   document.getElementById('deck-section').textContent = slide?.dataset.section || '';
-  document.getElementById('deck-prev').disabled = Reveal.isFirstSlide() && !Reveal.availableFragments().prev;
-  document.getElementById('deck-next').disabled = Reveal.isLastSlide() && !Reveal.availableFragments().next;
-  document.querySelector('.deck-chrome').style.opacity = slide?.dataset.chrome === 'off' ? 0 : 1;
+  const shown = slide?.dataset.chrome === 'off' ? 0 : 1;
+  document.querySelector('.deck-chrome').style.opacity = shown;
+  document.getElementById('deck-bar').style.opacity = shown;
 }
-document.getElementById('deck-prev').onclick = () => Reveal.prev();
-document.getElementById('deck-next').onclick = () => Reveal.next();
+
+/* ---------- theme: D toggles paper / charcoal, remembered across reloads ---------- */
+let themeVersion = 0;
+function toggleTheme() {
+  const dark = document.documentElement.dataset.theme !== 'dark';
+  if (dark) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
+  try { localStorage.setItem('deck-theme', dark ? 'dark' : 'light'); } catch (e) {}
+  themeVersion++;
+}
+const palette = (() => {
+  let cached = null, version = -1;
+  return () => {
+    if (version !== themeVersion) {
+      const css = getComputedStyle(document.documentElement);
+      cached = Object.fromEntries(['bg', 'bg-2', 'line', 'muted', 'rock', 'strata', 'terrain', 'lidar', 'walker', 'walker-near', 'walker-far', 'mono']
+        .map(name => [name, css.getPropertyValue(`--${name}`).trim()]));
+      version = themeVersion;
+    }
+    return cached;
+  };
+})();
 
 /* ---------- stagger: .in children get --i in document order ---------- */
 function stagger() {
@@ -303,44 +313,39 @@ function courses() {
     const length = start + slots * spacing + runout, extra = 0.6;
     const W = 300, ppm = W / (length + extra), H = 110, floor = 62;
     const ex = 3.2, X = x => x * ppm, Y = y => floor - y * ppm * ex;
-    let solid = [[0, 0, start]], blocks = [];
-    let x = start;
+    // columns [x0, x1, top]; top = -depth for gaps and pits (clipped at the frame)
+    const columns = [];
+    let x = 0;
+    const push = (x0, x1, top) => { if (x1 > x0) columns.push([x0, x1, top]); };
+    push(0, start, 0); x = start;
     for (let i = 0; i < slots; i++, x += spacing) {
       const p = r();
       if (t.pit && i === Math.floor(slots / 2)) {
         const w = t.pit[0], c = x + spacing / 2;
-        solid.push([0, x, c - w / 2]); solid.push([0, c + w / 2, x + spacing]); solid.push(['pit', c - w / 2, c + w / 2, t.pit[1]]);
-        continue;
-      }
-      if (p < (t.block || 0)) {
-        const w = (t.bw || 0.3) * (0.5 + 0.5 * r()), h = (t.bh || 0.1) * (0.5 + 0.5 * r());
-        const o = x + (spacing - w) * r();
-        solid.push([0, x, x + spacing]); blocks.push([o, o + w, h]);
+        push(x, c - w / 2, 0); push(c - w / 2, c + w / 2, -t.pit[1]); push(c + w / 2, x + spacing, 0);
+      } else if (p < (t.block || 0)) {
+        const w = (t.bw || 0.3) * (0.5 + 0.5 * r()), h = (t.bh || 0.1) * (0.5 + 0.5 * r()), o = x + (spacing - w) * r();
+        push(x, o, 0); push(o, o + w, h); push(o + w, x + spacing, 0);
       } else if (p < (t.block || 0) + (t.gap || 0)) {
         const w = (t.gw || 0.3) * (0.5 + 0.5 * r()), o = x + (spacing - w) * r();
-        solid.push([0, x, o]); solid.push([0, o + w, x + spacing]); solid.push(['gap', o, o + w, t.gh || 1]);
-      } else solid.push([0, x, x + spacing]);
+        push(x, o, 0); push(o, o + w, -(t.gh || 1)); push(o + w, x + spacing, 0);
+      } else push(x, x + spacing, 0);
     }
-    solid.push([0, x, length + extra]);
-    const cyan = 'var(--cyan)';
-    let g = '';
-    for (const s of solid) {
-      if (s[0] === 'gap' || s[0] === 'pit') {
-        const deep = Math.min(s[3] * ppm * ex, H - floor), shallow = s[3] * ppm * ex < H - floor;
-        const id = 'f' + Math.floor(r() * 1e9);
-        g += `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ee6ff" stop-opacity="0.9"/><stop offset="1" stop-color="#3ee6ff" stop-opacity="0"/></linearGradient></defs>`;
-        g += `<path d="M${X(s[1])} ${floor} V${floor + deep} M${X(s[2])} ${floor} V${floor + deep}" stroke="url(#${id})" stroke-width="1.5" fill="none"/>`;
-        if (s[0] === 'pit' || shallow) g += `<rect x="${X(s[1])}" y="${floor}" width="${X(s[2]) - X(s[1])}" height="${deep}" fill="rgba(62,230,255,0.03)"/><path d="M${X(s[1])} ${floor} V${floor + deep} H${X(s[2])} V${floor}" stroke="${cyan}" stroke-width="1.5" fill="none"/>`;
-      } else {
-        g += `<rect x="${X(s[1])}" y="${floor}" width="${X(s[2]) - X(s[1])}" height="${H - floor}" fill="rgba(62,230,255,0.06)"/>`;
-        g += `<path d="M${X(s[1])} ${floor} H${X(s[2])}" stroke="${cyan}" stroke-width="1.5"/>`;
+    push(x, length + extra, 0);
+    const bottom = H;
+    let g = '', edge = '';
+    for (const [x0, x1, top] of columns) {
+      const y = Math.min(Y(top), bottom);
+      if (y < bottom) {
+        g += `<rect x="${X(x0)}" y="${y}" width="${X(x1) - X(x0)}" height="${bottom - y}" fill="var(--rock)"/>`;
+        for (const d of [10, 22, 36]) if (y + d < bottom) g += `<path d="M${X(x0)} ${y + d + (r() - 0.5) * 3} H${X(x1)}" stroke="var(--strata)" stroke-width="1"/>`;
       }
+      edge += `${edge ? 'L' : 'M'}${X(x0)} ${y} L${X(x1)} ${y} `;
     }
-    for (const b of blocks) g += `<rect x="${X(b[0])}" y="${Y(b[2])}" width="${X(b[1]) - X(b[0])}" height="${floor - Y(b[2])}" fill="rgba(62,230,255,0.14)" stroke="${cyan}" stroke-width="1.5"/>`;
-    // start and finish markers
-    g += `<path d="M${X(length)} ${floor - 44} V${floor}" stroke="var(--gold)" stroke-width="2" stroke-dasharray="3 3"/>`;
-    g += `<path d="M${X(length)} ${floor - 44} l12 5 -12 5z" fill="var(--gold)"/>`;
-    g += `<path d="M${X(0.45)} ${floor - 40} v12" stroke="var(--blue)" stroke-width="8" stroke-linecap="round"/><path d="M${X(0.45)} ${floor - 26} l-6 22 M${X(0.45)} ${floor - 26} l6 22" stroke="#6f8dff" stroke-width="3.5" stroke-linecap="round"/>`;
+    g += `<path d="${edge}" fill="none" stroke="var(--terrain)" stroke-width="1.8" stroke-linejoin="miter"/>`;
+    // finish flag and a small walker at the start
+    g += `<path d="M${X(length)} ${floor - 44} V${floor}" stroke="var(--accent)" stroke-width="2"/><path d="M${X(length)} ${floor - 44} h12 v9 h-12z" fill="var(--accent)"/>`;
+    g += `<path d="M${X(0.45)} ${floor - 40} v13" stroke="var(--walker)" stroke-width="8"/><path d="M${X(0.45)} ${floor - 27} l-6 25 M${X(0.45)} ${floor - 27} l6 25" stroke="var(--walker)" stroke-width="3.5"/>`;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.innerHTML = g;
   });
@@ -351,149 +356,176 @@ function heatmaps() {
   document.querySelectorAll('.heatmap').forEach(el => {
     const spec = JSON.parse(el.querySelector('script').textContent);
     const max = spec.max ?? 10;
-    el.style.gridTemplateColumns = `220px repeat(${spec.columns.length}, 1fr) ${spec.rows.some(r => r.note) ? '150px' : ''}`;
+    const notes = spec.rows.some(r => r.note);
+    el.style.gridTemplateColumns = `200px repeat(${spec.columns.length}, 1fr) ${notes ? '190px' : ''}`;
     let html = '<div></div>' + spec.columns.map(c => `<div class="h"><b>${c[0]}</b>${c[1] || ''}</div>`).join('');
-    if (spec.rows.some(r => r.note)) html += '<div class="h" style="text-align:right">' + (spec.noteHeader || '') + '</div>';
+    if (notes) html += '<div class="h" style="text-align:right">' + (spec.noteHeader || '') + '</div>';
     let i = 0;
     for (const row of spec.rows) {
       html += `<div class="name" style="color:var(--${row.key})"><span class="dot"></span><span style="color:var(--text)">${row.name}</span></div>`;
       for (const [j, v] of row.values.entries()) {
         const f = v == null ? 0 : v / max;
-        const cls = v == null ? 'zero' : v === 0 ? 'zero' : f >= 0.65 ? 'hi' : f < 0.35 ? 'low' : '';
+        const cls = v == null ? 'zero' : v === 0 ? 'zero' : f >= 0.55 ? 'hi' : f < 0.35 ? 'low' : '';
         html += `<div class="cell ${cls}" style="--v:${f};--i:${i++}" title="${row.name} · ${spec.columns[j][0]}: ${v ?? '–'} / ${max}">${v ?? '–'}</div>`;
       }
-      if (spec.rows.some(r => r.note)) html += `<div class="note">${row.note || ''}</div>`;
+      if (notes) html += `<div class="note">${row.note || ''}</div>`;
     }
     el.insertAdjacentHTML('beforeend', html);
   });
 }
 
-/* ---------- procedural walker: <canvas class="walker-scene"> ---------- */
-function walkerScene(canvas) {
-  const r = rng(+canvas.dataset.seed || 11);
+/* ---------- recorded walker replay ----------
+   <canvas class="walker-replay" data-anchor="0.3" data-speed="1" data-caption="right|left|none" data-bleed>
+     <source data-src="data/jobs/<job>/trace/<eval>/episode-0000.json" data-label="TD-MPC2"> …
+   </canvas>
+   Plays each trace (rendering.trace_episode) in turn, fading between them; the camera follows the torso. */
+function mediaJSON(path) {
+  const element = [...document.querySelectorAll('script[data-media]')].find(s => s.dataset.media === path);
+  return element ? JSON.parse(element.textContent) : null;
+}
+
+function walkerReplay(canvas) {
+  const runs = [...canvas.querySelectorAll('source')]
+    .map(source => ({ label: source.dataset.label || '', trace: mediaJSON(source.getAttribute('data-src')) }))
+    .filter(run => run.trace && run.trace.frames.length);
+  if (!runs.length) { console.warn('walker-replay: no embedded traces', canvas); return; }
   const ctx = canvas.getContext('2d');
-  const thigh = 0.35, shin = 0.35, footR = 0.075, torso = 0.3;
-  const S = 0.46, T = 0.5, v = S / T;
-  // terrain: solid pieces [x0, x1, top]
-  const pieces = [[-10, 2.5, 0]];
-  let edge = 2.5;
-  function extend(to) {
-    while (edge < to) {
-      const p = r(), w = 0.8 + 0.5 * r();
-      if (p < 0.34) {
-        const bw = 0.3 + 0.25 * r(), bh = 0.06 + 0.1 * r(), o = edge + 0.15 + (w - bw - 0.3) * r();
-        pieces.push([edge, edge + w, 0], [o, o + bw, bh]);
-      } else if (p < 0.5) {
-        const gw = 0.16 + 0.12 * r(), o = edge + 0.2 + (w - gw - 0.4) * r();
-        pieces.push([edge, o, 0], [o + gw, edge + w, 0]);
-      } else pieces.push([edge, edge + w, 0]);
-      edge += w;
+  const speed = +canvas.dataset.speed || 1, anchor = +(canvas.dataset.anchor ?? 0.3);
+  const hold = 0.9, fade = 0.45;
+  // data-bleed: extend past the slide to the screen edges (letterboxing), keeping the slide's layout
+  const bleed = canvas.hasAttribute('data-bleed'), base = parseFloat(canvas.style.height) || 400;
+  let index = 0, t0 = null, last = null, cam = null, w = 0, h = 0, ex = 0, ey = 0;
+
+  function sample(frames, f) {
+    const i = Math.max(0, Math.min(Math.floor(f), frames.length - 2)), u = Math.max(0, Math.min(1, f - i));
+    const a = frames[i], b = frames[Math.min(i + 1, frames.length - 1)];
+    return a.map((v, k) => v + (b[k] - v) * u);
+  }
+  // Same slab test as rendering.eye_rays: distance to the nearest terrain box, capped at reach.
+  function cast(terrain, origin, angle, reach) {
+    let dx = Math.cos(angle), dz = Math.sin(angle);
+    if (Math.abs(dx) < 1e-6) dx = 1e-6;
+    if (Math.abs(dz) < 1e-6) dz = 1e-6;
+    let best = reach;
+    for (const [x0, x1, z0, z1] of terrain) {
+      const tx1 = (x0 - origin[0]) / dx, tx2 = (x1 - origin[0]) / dx, tz1 = (z0 - origin[1]) / dz, tz2 = (z1 - origin[1]) / dz;
+      const near = Math.max(Math.min(tx1, tx2), Math.min(tz1, tz2), 0), far = Math.min(Math.max(tx1, tx2), Math.max(tz1, tz2));
+      if (far >= near) best = Math.min(best, near);
     }
+    return best;
   }
-  const ground = x => { let g = -Infinity; for (const p of pieces) if (x >= p[0] && x <= p[1]) g = Math.max(g, p[2]); return g; };
-  const safe = x => { const g = ground(x); return isFinite(g) && ground(x - 0.1) === g && ground(x + 0.1) === g; };
-  const plants = new Map();
-  function plant(k) {
-    if (plants.has(k)) return plants.get(k);
-    let x = k * S;
-    if (k > -3) x = Math.max(x, plant(k - 1)[0] + 0.12);
-    extend(x + 6);
-    while (!safe(x)) x += 0.02;
-    const p = [x, ground(x) + footR];
-    plants.set(k, p);
-    return p;
-  }
-  function foot(q, t) {
-    let k = Math.floor(t / T + 0.55); if (((k % 2) + 2) % 2 !== q) k -= 1;
-    const a = plant(k), stanceEnd = (k + 0.55) * T;
-    if (t < stanceEnd) return a;
-    const b = plant(k + 2), s = Math.min(1, (t - stanceEnd) / (0.9 * T)), e = s * s * (3 - 2 * s);
-    let top = Math.max(a[1], b[1]);
-    for (let x = a[0]; x <= b[0]; x += 0.04) top = Math.max(top, ground(x) + footR);
-    return [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e + (top - Math.max(a[1], b[1]) + 0.1) * Math.sin(Math.PI * s)];
-  }
-  function ik(h, f) {
-    const dx = f[0] - h[0], dy = f[1] - h[1];
-    const d = Math.min(Math.hypot(dx, dy), thigh + shin - 1e-4);
-    const a = Math.atan2(dy, dx), b = Math.acos((thigh * thigh + d * d - shin * shin) / (2 * thigh * d));
-    return [h[0] + thigh * Math.cos(a + b), h[1] + thigh * Math.sin(a + b)];
-  }
-  function ray(o, ang) {
-    const dx = Math.cos(ang), dy = Math.sin(ang);
-    for (let s = 0.05; s <= 3; s += 0.015) {
-      const x = o[0] + dx * s, y = o[1] + dy * s;
-      if (y <= ground(x)) return [x, y, s];
-    }
-    return [o[0] + dx * 3, o[1] + dy * 3, null];
-  }
-  let hipY = 0.73, t0 = null, w = 0, h = 0;
   function resize() {
-    const dpr = 2;
+    if (bleed) {
+      const scale = Reveal.getScale() || 1, viewport = Reveal.getViewportElement?.() || document.documentElement;
+      ex = Math.max(0, Math.ceil((viewport.clientWidth / scale - 1280) / 2));
+      ey = Math.max(0, Math.ceil((viewport.clientHeight / scale - 720) / 2));
+      Object.assign(canvas.style, { left: `${-ex}px`, right: 'auto', width: `${1280 + 2 * ex}px`, bottom: `${-ey}px`, height: `${base + ey}px` });
+    }
+    const dpr = Math.min(4, Math.max(2, devicePixelRatio * (Reveal.getScale?.() || 1)));
     w = canvas.offsetWidth; h = canvas.offsetHeight;
     canvas.width = w * dpr; canvas.height = h * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
+
   function frame(now) {
     requestAnimationFrame(frame);
     if (!canvas.closest('section')?.classList.contains('present')) { t0 = null; return; }
     if (!w) resize();
-    if (t0 === null) t0 = now - (canvas._t || 0) * 1000;
-    const t = (now - t0) / 1000; canvas._t = t;
-    const bx = v * t;
-    const fl = foot(0, t), fr = foot(1, t);
-    const target = Math.max((fl[1] + fr[1]) / 2, Math.max(fl[1], fr[1]) - 0.08) - footR + 0.71 + 0.018 * Math.cos(4 * Math.PI * t / (2 * T));
-    hipY += (target - hipY) * 0.12;
-    const hip = [bx, hipY];
-    const lean = 0.1;
-    const top = [hip[0] + torso * Math.sin(lean), hip[1] + torso * Math.cos(lean)];
-    const eye = [(hip[0] + top[0]) / 2, (hip[1] + top[1]) / 2];
-    const ppm = h / 2.35, cam = bx - (w / ppm) * (+canvas.dataset.anchor || 0.3);
-    const X = x => (x - cam) * ppm, Y = y => h * 0.74 - y * ppm;
-    extend(cam + w / ppm + 2);
+    if (!w || !h) return;
+    let { trace, label } = runs[index];
+    const duration = (trace.frames.length - 1) * trace.dt;
+    if (t0 === null) { t0 = now; cam = null; }
+    let tau = (now - t0) / 1000 * speed;
+    if (tau >= duration + hold) { index = (index + 1) % runs.length; t0 = now; cam = null; tau = 0; ({ trace, label } = runs[index]); }
+    const elapsed = last === null ? 0 : Math.min(0.1, (now - last) / 1000); last = now;
+    const state = sample(trace.frames, Math.min(tau, (trace.frames.length - 1) * trace.dt) / trace.dt);
+    const [tx, tz, pitch] = state;
+    const c = palette();
+    const h0 = h - ey, w0 = w - 2 * ex;   // the part of the canvas inside the slide
+    const ppm = h0 / 2.35, view = w / ppm;
+    const left = Math.min(...trace.terrain.map(r => r[0])), right = Math.max(...trace.terrain.map(r => r[1]));
+    const target = right - left > view ? Math.max(left, Math.min(right - view, tx - (ex + w0 * anchor) / ppm)) : (left + right - view) / 2;
+    cam = cam === null ? target : cam + (target - cam) * Math.min(1, elapsed * 4);
+    const X = x => (x - cam) * ppm, Y = z => h0 * 0.74 - z * ppm;
+
     ctx.clearRect(0, 0, w, h);
-    // terrain
-    const visible = pieces.filter(p => p[1] > cam - 1 && p[0] < cam + w / ppm + 1);
-    const grad = ctx.createLinearGradient(0, Y(0), 0, h);
-    grad.addColorStop(0, 'rgba(62,230,255,0.16)'); grad.addColorStop(1, 'rgba(62,230,255,0)');
-    ctx.fillStyle = grad;
-    for (const p of visible) if (p[2] === 0) ctx.fillRect(X(p[0]), Y(0), X(p[1]) - X(p[0]), h - Y(0)); else ctx.fillRect(X(p[0]), Y(p[2]), X(p[1]) - X(p[0]), Y(0) - Y(p[2]));
     ctx.save();
-    ctx.strokeStyle = '#3ee6ff'; ctx.lineWidth = 1.6; ctx.shadowColor = '#3ee6ff'; ctx.shadowBlur = 12;
-    const xs = [...new Set(visible.flatMap(p => [p[0], p[1]]))].sort((a, b) => a - b);
+    ctx.globalAlpha = Math.max(0, Math.min(1, tau / fade, ((trace.frames.length - 1) * trace.dt + hold - tau) / fade));
+
+    // terrain: stone columns with layered strata and joints, ink skyline
+    const visible = trace.terrain.filter(r => r[1] > cam - 1 && r[0] < cam + view + 1);
+    for (const [x0, x1, , z1] of visible) {
+      const y = Y(z1);
+      if (y >= h) continue;
+      ctx.fillStyle = c.rock; ctx.fillRect(X(x0), y, X(x1) - X(x0), h - y);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(X(x0), y, X(x1) - X(x0), h - y); ctx.clip();
+      ctx.strokeStyle = c.strata; ctx.lineWidth = 1.2;
+      const r = rng(Math.round(x0 * 1000) + 7);
+      for (let d = 0.08 + 0.05 * r(); y + d * ppm < h; d += 0.1 + 0.12 * r()) {
+        const tilt = (r() - 0.5) * 0.06 * ppm;
+        ctx.beginPath(); ctx.moveTo(X(x0), y + d * ppm - tilt); ctx.lineTo(X(x1), y + d * ppm + tilt); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(X(x0), y); ctx.lineTo(X(x0), h); ctx.stroke();
+      ctx.restore();
+    }
+    const top = x => { let g = -Infinity; for (const r of visible) if (x >= r[0] && x <= r[1]) g = Math.max(g, r[3]); return g; };
+    const edges = [...new Set(visible.flatMap(r => [r[0], r[1]]))].sort((a, b) => a - b);
+    ctx.strokeStyle = c.terrain; ctx.lineWidth = 2.2; ctx.lineJoin = 'miter';
     ctx.beginPath();
-    let prev = null;
-    for (let i = 0; i + 1 < xs.length; i++) {
-      const top = ground((xs[i] + xs[i + 1]) / 2);
-      if (!isFinite(top)) { if (prev !== null) ctx.lineTo(X(xs[i]), h); prev = null; continue; }
-      if (prev === null) ctx.moveTo(X(xs[i]), h);
-      ctx.lineTo(X(xs[i]), Y(top)); ctx.lineTo(X(xs[i + 1]), Y(top));
-      prev = top;
+    for (let i = 0, open = false; i + 1 < edges.length; i++) {
+      const z = top((edges[i] + edges[i + 1]) / 2);
+      if (!isFinite(z)) { if (open) ctx.lineTo(X(edges[i]), h + 2); open = false; continue; }
+      const y = Math.min(Y(z), h + 2);
+      if (!open) ctx.moveTo(X(edges[i]), h + 2);
+      ctx.lineTo(X(edges[i]), y); ctx.lineTo(X(edges[i + 1]), y);
+      open = true;
+      if (i + 2 === edges.length) ctx.lineTo(X(edges[i + 1]), h + 2);
     }
-    if (prev !== null) ctx.lineTo(X(xs[xs.length - 1]), h);
     ctx.stroke();
-    ctx.restore();
-    // lidar: 9 rays, straight down to 15° above forward, rotating with the torso
-    for (let i = 0; i < 9; i++) {
-      const ang = -Math.PI / 2 + (i / 8) * (Math.PI / 2 + Math.PI / 12) - lean;
-      const [x, y, s] = ray(eye, ang);
-      const g = ctx.createLinearGradient(X(eye[0]), Y(eye[1]), X(x), Y(y));
-      g.addColorStop(0, 'rgba(255,200,87,0.5)'); g.addColorStop(1, s ? `rgba(255,200,87,${0.25 + 0.5 * (1 - s / 3)})` : 'rgba(255,200,87,0)');
-      ctx.strokeStyle = g; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(X(eye[0]), Y(eye[1])); ctx.lineTo(X(x), Y(y)); ctx.stroke();
-      if (s) { ctx.save(); ctx.fillStyle = '#ffd77a'; ctx.shadowColor = '#ffc857'; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(X(x), Y(y), 3.2, 0, 7); ctx.fill(); ctx.restore(); }
+
+    // lidar, as the policy sees it: thin rays, square hit marks
+    const { count, range } = trace.lidar;
+    ctx.strokeStyle = c.lidar; ctx.fillStyle = c.lidar; ctx.lineWidth = 1.1;
+    for (let i = 0; i < count; i++) {
+      const angle = -Math.PI / 2 + (i / Math.max(1, count - 1)) * (Math.PI / 2 + Math.PI / 12) - pitch;
+      const s = cast(trace.terrain, [tx, tz], angle, range), hit = s < range;
+      const x = tx + Math.cos(angle) * s, z = tz + Math.sin(angle) * s;
+      ctx.save(); ctx.globalAlpha *= hit ? 0.75 : 0.3;
+      ctx.beginPath(); ctx.moveTo(X(tx), Y(tz)); ctx.lineTo(X(x), Y(z)); ctx.stroke();
+      ctx.restore();
+      if (hit) ctx.fillRect(X(x) - 3, Y(z) - 3, 6, 6);
     }
-    // walker: far leg darker, glow
-    const limb = (a, b, rad, color) => { ctx.strokeStyle = color; ctx.lineWidth = 2 * rad * ppm; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(X(a[0]), Y(a[1])); ctx.lineTo(X(b[0]), Y(b[1])); ctx.stroke(); };
-    ctx.save(); ctx.shadowColor = '#5b7cff'; ctx.shadowBlur = 22;
-    for (const [f, color] of [[fr, '#3a50b8'], [fl, '#6f8dff']]) {
-      const knee = ik(hip, [f[0] - 0.0, f[1]]);
-      limb(hip, knee, 0.045, color); limb(knee, f, 0.035, color);
-      limb([f[0] - 0.06, f[1]], [f[0] + 0.06, f[1]], footR * 0.9, color);
-      if (color === '#3a50b8') limb([hip[0], hip[1]], top, 0.09, '#5b7cff');
+
+    // walker: geoms far to near, each inked then filled flat
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    let k = 3;
+    for (const geom of trace.geoms) {
+      const p = []; for (let j = 0; j < geom.points; j++, k += 2) p.push([X(state[k]), Y(state[k + 1])]);
+      const color = geom.depth > 0.01 ? c['walker-far'] : geom.depth < -0.01 ? c['walker-near'] : c.walker;
+      for (const [stroke, extra] of [[c.line, 3], [color, 0]]) {
+        ctx.strokeStyle = ctx.fillStyle = stroke; ctx.beginPath();
+        if (p.length === 1) { ctx.arc(p[0][0], p[0][1], geom.radius * ppm + extra / 2, 0, 7); ctx.fill(); continue; }
+        p.forEach(([x, y], j) => j ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+        if (p.length === 2) { ctx.lineWidth = 2 * geom.radius * ppm + extra; ctx.stroke(); }
+        else { ctx.closePath(); ctx.fill(); if (extra) { ctx.lineWidth = extra; ctx.stroke(); } }
+      }
+    }
+    ctx.fillStyle = c.lidar; ctx.fillRect(X(tx) - 3, Y(tz) - 3, 6, 6);
+
+    // caption: what is actually running
+    const side = canvas.dataset.caption || 'right';
+    if (side !== 'none') {
+      const e = trace.episode;
+      const caption = [label, e.level && `level ${e.level}`, 'unseen course', e.seed !== undefined && `seed ${e.seed}`, speed !== 1 && `${speed}× speed`]
+        .filter(Boolean).join('  ·  ');
+      ctx.font = `500 13px ${c.mono}`; ctx.textBaseline = 'bottom'; ctx.fillStyle = c.muted;
+      ctx.textAlign = side; ctx.fillText(caption.toUpperCase(), side === 'right' ? ex + w0 - 76 : ex + 76, h0 - 22);
     }
     ctx.restore();
-    ctx.fillStyle = '#ffd77a'; ctx.beginPath(); ctx.arc(X(eye[0]), Y(eye[1]), 3, 0, 7); ctx.fill();
   }
   new ResizeObserver(() => { w = 0; }).observe(canvas);
+  Reveal.on('resize', () => { w = 0; });
   requestAnimationFrame(frame);
 }
 
@@ -502,13 +534,14 @@ Reveal.initialize({
   center: false, hash: true, controls: false, progress: false, slideNumber: false,
   transition: 'fade', transitionSpeed: 'default', backgroundTransition: 'fade',
   viewDistance: 3, preloadIframes: false,
-  katex: { local: false, version: 'latest', delimiters: [{ left: '$$', right: '$$', display: true }, { left: '\\(', right: '\\)', display: false }] },
+  katex: { local: false, version: 'latest', trust: true, strict: "ignore", delimiters: [{ left: '$$', right: '$$', display: true }, { left: '\\(', right: '\\)', display: false }] },
   plugins: [RevealNotes, RevealMath.KaTeX],
 }).then(() => {
   splitMarkers(); stagger(); courses(); heatmaps(); steps();
-  document.querySelectorAll('canvas.walker-scene').forEach(walkerScene);
+  document.querySelectorAll('canvas.walker-replay').forEach(walkerReplay);
   chrome();
 });
+Reveal.addKeyBinding({ keyCode: 68, key: 'D', description: 'Toggle dark mode' }, toggleTheme);
 for (const event of ['slidechanged', 'fragmentshown', 'fragmenthidden']) Reveal.on(event, () => { chrome(); steps(); });
 </script>
 </body>
