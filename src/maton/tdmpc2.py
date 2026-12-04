@@ -171,14 +171,18 @@ class TDMPC2:
         return -jnp.sum(self.two_hot(target) * jax.nn.log_softmax(logits, -1), -1)
 
     def pi(self, policy: MLP, z: Array, key: Array) -> tuple[Array, Array]:
-        """Reparameterized tanh-Gaussian action and TD-MPC2's scaled entropy, which is
-        `-action_size * log N(eps)` (the official ratio form reduces to this)."""
+        """Reparameterized tanh-Gaussian action and scaled entropy `-action_size * log pi(a)`.
+        `log pi` includes the tanh Jacobian, so saturating the mean costs entropy; the
+        official ratio form cancels that term and leaves the mean free to go bang-bang."""
         c = self.config
         mean, raw = jnp.split(policy(z), 2, -1)
         log_std = c.log_std_min + 0.5 * (c.log_std_max - c.log_std_min) * (jnp.tanh(raw) + 1)
         noise = jax.random.normal(key, mean.shape)
-        log_prob = jnp.sum(-0.5 * noise ** 2 - log_std, -1) - 0.5 * jnp.log(2 * jnp.pi) * self.action_size
-        return jnp.tanh(mean + noise * jnp.exp(log_std)), -self.action_size * log_prob
+        pre = mean + noise * jnp.exp(log_std)
+        gaussian = jnp.sum(-0.5 * noise ** 2 - log_std, -1) - 0.5 * jnp.log(2 * jnp.pi) * self.action_size
+        # Stable log(1 - tanh(pre)^2), as in sac.py.
+        squash = jnp.sum(2 * (jnp.log(2.0) - pre - jax.nn.softplus(-2 * pre)), -1)
+        return jnp.tanh(pre), -self.action_size * (gaussian - squash)
 
     def q(self, qs: MLP, z: Array, action: Array, key: Array, reduce: str, dropout: Array | None = None) -> Array:
         """Min or mean of two random heads; evaluates only those two members."""
