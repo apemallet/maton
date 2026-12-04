@@ -1,0 +1,36 @@
+{
+  "job": "basic-ppo-v3-s0",
+  "algorithm": "ppo",
+  "training_fingerprint": "2a87b81277dcc376e9b795de0b5d379f5ada8ed40f92f6149cde2f1d22530d29",
+  "total": 8192,
+  "steps": 8192,
+  "complete": true,
+  "hours": 0.0266,
+  "sessions": [
+    {
+      "started": "2026-12-04T18:19:19+00:00",
+      "hours": 0.0266,
+      "steps": [
+        0,
+        8192
+      ],
+      "machine": "wslOnix",
+      "device": "gpu",
+      "revision": "214cf514e01fda1e5b65a7b2aa11ef04d4fe0792",
+      "dirty": true
+    }
+  ],
+  "curriculum": {
+    "level": 0,
+    "name": "flat-walking",
+    "successes": 0,
+    "successes_required": 7,
+    "window": 10,
+    "complete": false,
+    "efficiency_weight": 0.0
+  },
+  "latest": {
+    "steps": 8192,
+    "episode_return_mean": 0.23093299538264506
+  }
+}
