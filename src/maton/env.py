@@ -191,29 +191,36 @@ class WalkerEnv:
         torque = self._kp * (target - data.qpos[self._motor_qpos]) - self._kd * data.qvel[self._motor_qvel]
         return jnp.clip(torque / self._torque_limit, -1.0, 1.0)
 
-    def height(self, data: mjx.Data, terrain: Array | None = None) -> Array:
+    def height(self, data: mjx.Data, terrain: Array | None = None, relative: bool | None = None) -> Array:
         """Torso height above the local base floor (steps included), or above whatever
-        surface lies beneath with terrain_relative_height (pits included)."""
+        surface lies beneath when `relative` (default: terrain_relative_height; pits included)."""
+        relative = self.config.terrain_relative_height if relative is None else relative
         floor = 0.0 if terrain is None else floor_elevation(data.qpos[0], terrain, self.terrain_config)
-        if self.config.terrain_relative_height and terrain is not None:
+        if relative and terrain is not None:
             rect = rectangles(terrain, self.terrain_config)
             inside = (data.qpos[0] >= rect[:, 0]) & (data.qpos[0] <= rect[:, 1])
             floor = jnp.max(jnp.where(inside, rect[:, 2], -jnp.inf))
             floor = jnp.where(jnp.isfinite(floor), floor, 0.0)
         return self.walker.spawn_height + data.qpos[1] - floor
 
-    def posture_score(self, data: mjx.Data, terrain: Array | None = None) -> Array:
-        height = jnp.clip((self.height(data, terrain) - 0.4 * self.walker.spawn_height)
+    def posture_score(self, data: mjx.Data, terrain: Array | None = None, relative: bool | None = None) -> Array:
+        height = jnp.clip((self.height(data, terrain, relative) - 0.4 * self.walker.spawn_height)
                           / (0.4 * self.walker.spawn_height), 0.0, 1.0)
         upright = jnp.clip(jnp.cos(data.qpos[2]), 0.0, 1.0)
         return height * upright
 
     def potential(self, data: mjx.Data, terrain: Array | None = None) -> Array:
-        """Progress field, optionally weighted by recoverable upright posture."""
+        """Progress field, optionally weighted by recoverable upright posture. Posture uses
+        the base floor even with terrain_relative_height: surface heights jump at pit and
+        block edges, which would turn into reward cliffs and spikes."""
         value = self.config.progress_scale * jnp.minimum(data.qpos[0], self.terrain_config.length)
         if self.config.progress_mode == "upright":
-            value *= self.posture_score(data, terrain)
+            value *= self.posture_score(data, terrain, relative=False)
         return value
+
+    def episode_weight(self, physics: Array) -> Array:
+        """Body weight (N) under this episode's mass and gravity scales."""
+        return self.weight * physics[1] * physics[3]
 
     def step(self, state: State, action: Array) -> State:
         return self.transition(state, action)[0]
@@ -241,7 +248,7 @@ class WalkerEnv:
         reward -= self.config.control_cost * jnp.mean(data.ctrl ** 2)
         if self.config.upright_reward:
             reward += self.config.upright_reward * self.config.timestep * self.config.frame_skip * self.posture_score(data, state.terrain)
-        reward -= efficiency_weight * work / self.weight
+        reward -= efficiency_weight * work / self.episode_weight(state.physics)
         reward = jnp.where(finite, reward, -1.0)
         # Preserve a finite terminal observation so a failed simulation cannot poison replay.
         data = jax.lax.cond(finite, lambda: data, lambda: state.data)
@@ -295,6 +302,14 @@ class WalkerEnv:
         return observation.astype(jnp.float32)
 
     def cpu_model(self, state: State) -> mujoco.MjModel:  # pyright: ignore[reportAttributeAccessIssue]
-        """Build the corresponding CPU model for saved-episode inspection."""
+        """Build the corresponding CPU model, terrain and randomized physics included, for
+        saved-episode inspection."""
         rect = np.asarray(rectangles(state.terrain, self.terrain_config))
-        return mujoco.MjModel.from_xml_string(_xml(self.config, self.terrain_config, self.walker, rect, self._floor_bottom))  # pyright: ignore[reportAttributeAccessIssue]
+        model = mujoco.MjModel.from_xml_string(_xml(self.config, self.terrain_config, self.walker, rect, self._floor_bottom))  # pyright: ignore[reportAttributeAccessIssue]
+        friction, mass, strength, gravity = np.asarray(state.physics, float)
+        model.geom_friction[:, 0] *= friction
+        model.body_mass[:] *= mass
+        model.body_inertia[:] *= mass
+        model.actuator_gear[:, 0] *= strength
+        model.opt.gravity[:] *= gravity
+        return model

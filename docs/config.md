@@ -31,6 +31,7 @@ See [workflow](workflow.md) for names, artifact paths, evaluations, and rebuild 
 | `angle_harmonics` | `2` | Fourier harmonics `K` for angle and angular-rate observations; observation size is `4 * (1 + hinges) * K + 2 + contacts + lidar_count`. Positive integer. |
 | `friction` | `0.9` | MuJoCo sliding friction of every geom (contact uses the larger of the pair); positive, below 10. |
 | `fall_timeout` | `1.0` | Seconds continuously fallen (not upright, see below) before the episode terminates as a failure; positive. |
+| `terrain_relative_height` | `false` | Fall and sink checks measure height above the surface beneath (pit floors, block tops) instead of the base floor. The progress potential always uses the base floor. |
 | `sink_depth` | `0.5` | Torso this many metres below the local base floor (e.g. in a deep gap) terminates as a failure; positive. |
 | `randomize_friction`, `randomize_mass`, `randomize_strength`, `randomize_gravity` | `0.0` | Per-episode physics scales drawn from `1 ± fraction`, in `[0, 1)`. Mass also scales inertia; strength scales motor torque. Observations do not reveal them. |
 | `upright_reward` | `0.0` | Optional posture reward per simulated second; nonnegative. |

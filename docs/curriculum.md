@@ -83,6 +83,7 @@ The [advanced TD-MPC2 job](../configs/jobs/advanced/biped-tdmpc2-NML-s0.toml)
 loads the v4 policy, then trains for **16,777,216 additional transitions (16×)**.
 Episodes allow 40.96 s; falls allow 3 s to recover. Height checks use local terrain
 (`env.terrain_relative_height`) so standing on the pit floor does not count as fallen.
+The progress potential keeps the base floor, so pit and block edges cause no reward jumps.
 Observations and policy shapes stay compatible with the parent checkpoint.
 
 # Efficiency as a second level
@@ -107,13 +108,14 @@ efficiency_penalty = 2.0
   its own level's penalty; pause/resume preserves the current level. Curricula may
   start directly on hard terrain for fine-tuning.
 - Work is `Σ |joint torque × joint velocity| × physics dt`, integrated at every
-  physics substep, including braking. Reward subtracts `efficiency_penalty × work / (mass × gravity)`.
+  physics substep, including braking. Reward subtracts `efficiency_penalty × work / (mass × gravity)`,
+  using the episode's randomized mass and gravity.
   No Man’s Land uses weight **2**; its earlier action-cost and survival bonuses are zero.
 - Dreamer/TD-MPC2/SAC clear and refill replay with the learned policy when the penalty starts,
   restarting all environments on the new level, so old unpenalized episodes cannot
   refill the new buffer.
 - Evaluations report success, work (J), and **cost of transport**: total work divided
-  by `mass × gravity × distance`. Successful crossings alone enter mean transport cost
+  by the episode's `mass × gravity × distance`. Successful crossings alone enter mean transport cost
   and crossing time; failed episodes never appear as efficient successes.
   Evaluation returns use the selected level’s reward; the advanced job evaluates level 2.
 

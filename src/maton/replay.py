@@ -55,23 +55,27 @@ def record(env: Any, policy: Callable, output: Path, seed: int, level: int = 0) 
             break
     if not np.isfinite(positions).all():
         raise FloatingPointError("Non-finite simulation state during evaluation")
+    physics = np.asarray(state.physics, float)  # friction, mass, strength, gravity scales
     model = env.cpu_model(state)
     mujoco.mj_saveLastXML(str(output / "model.xml"), model)  # pyright: ignore[reportAttributeAccessIssue]
     np.savez_compressed(output / "trajectory.npz", qpos=np.asarray(positions),
                         qvel=np.asarray(velocities), actions=np.asarray(actions),
                         rewards=np.asarray(rewards), observations=np.asarray(observations),
-                        terrain=np.asarray(state.terrain), work_joules=np.asarray(work))
+                        terrain=np.asarray(state.terrain), work_joules=np.asarray(work),
+                        physics=physics)
     summary: dict[str, Any] = dict(seed=seed, steps=len(rewards), reward=sum(rewards),
                    level=level, level_name=env.curriculum.levels[level].name,
                    success=bool(state.success),
                    distance=float(positions[-1][0] - positions[0][0]),
                    terminated=bool(state.terminated), truncated=bool(state.truncated),
                    dt=env.config.timestep * env.config.frame_skip,
-                   lidar_count=env.config.lidar_count, lidar_range=env.config.lidar_range)
+                   lidar_count=env.config.lidar_count, lidar_range=env.config.lidar_range,
+                   physics=dict(zip(("friction", "mass", "strength", "gravity"), physics.tolist())))
     summary['work_joules'] = sum(work)
     summary['seconds'] = len(rewards) * summary['dt']
     # Report efficiency only for completed crossings; failure cannot look efficient by stopping.
-    summary['cost_of_transport'] = (sum(work) / (env.weight * summary['distance'])
+    weight = float(env.episode_weight(physics))  # this episode's mass and gravity
+    summary['cost_of_transport'] = (sum(work) / (weight * summary['distance'])
                                     if summary['success'] and summary['distance'] > 0 else None)
     poses = np.asarray(positions)
     heights = poses[:, 1] + env.walker.spawn_height
