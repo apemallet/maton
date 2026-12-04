@@ -156,9 +156,8 @@ def make_update(config: PPOConfig, learning_rate: float):
     def update(policy: Policy, optimizer_state, batch):
         (loss, metrics), grads = eqx.filter_value_and_grad(_loss, has_aux=True)(policy, batch, config)
         actor_state, critic_state = optimizer_state
-        actor_updates, actor_state = actor_optimizer.update(
-            (grads.actor, grads.log_std), actor_state, (policy.actor, policy.log_std))
-        critic_updates, critic_state = critic_optimizer.update(grads.critic, critic_state, policy.critic)
+        actor_updates, actor_state = actor_optimizer.update((grads.actor, grads.log_std), actor_state)
+        critic_updates, critic_state = critic_optimizer.update(grads.critic, critic_state)
         actor, log_std = eqx.apply_updates((policy.actor, policy.log_std), actor_updates)
         critic = eqx.apply_updates(policy.critic, critic_updates)
         policy = eqx.tree_at(lambda p: (p.actor, p.log_std, p.critic), policy, (actor, log_std, critic))
