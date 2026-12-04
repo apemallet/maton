@@ -77,12 +77,12 @@ def test_dag_and_stage_invalidation(workflow):
     assert 'rule evaluate:' in planned and 'rule train:' not in planned
     run()
     # Requesting an additional video uses existing trajectories only.
-    planned = run('data/jobs/smoke-ppo/render/level-1/episode-0001.mp4', '-n')
+    planned = run('data/jobs/smoke-ppo/render/level-1-seed1001.mp4', '-n')
     assert 'rule render:' in planned and 'rule evaluate:' not in planned and 'rule train:' not in planned
-    run('data/jobs/smoke-ppo/render/level-1/episode-0002.mp4', '-n', success=False)
-    planned = run('data/jobs/smoke-ppo/trace/level-1/episode-0001.json', '-n')
+    run('data/jobs/smoke-ppo/render/level-1-seed1002.mp4', '-n', success=False)
+    planned = run('data/jobs/smoke-ppo/trace/level-1-seed1001.json', '-n')
     assert 'rule trace:' in planned and 'rule evaluate:' not in planned and 'rule train:' not in planned
-    run('data/jobs/smoke-ppo/trace/level-1/episode-0002.json', '-n', success=False)
+    run('data/jobs/smoke-ppo/trace/level-1-seed1002.json', '-n', success=False)
     # Configuration identity survives loss of local Snakemake metadata.
     shutil.rmtree(root / '.snakemake')
     path.write_text(path.read_text().replace('steps = 16', 'steps = 32'))
@@ -112,7 +112,7 @@ def test_source_changes_need_explicit_rebuilds(workflow):
     assert 'Nothing to be done' in run('-n')
     assert 'Nothing to be done' in run(preview, '-n')
 
-    video = 'data/jobs/smoke-ppo/render/level-1/episode-0000.mp4'
+    video = 'data/jobs/smoke-ppo/render/level-1-seed1000.mp4'
     episode = root / 'data/jobs/smoke-ppo/eval/level-1/summary.json'
     original = episode.read_bytes(), episode.stat().st_mtime_ns
     rebuilt = run(video, '-f')

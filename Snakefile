@@ -9,7 +9,7 @@ wildcard_constraints:
     evaluation=NAME,
     walker=NAME,
     pose="zero|neutral",
-    episode=r"[0-9][0-9][0-9][0-9]+"
+    seed=r"0|[1-9][0-9]*"
 
 
 def job_config(wildcards):
@@ -30,12 +30,17 @@ def evaluation_signature(wildcards):
     return {name: evaluation.spec() for name, evaluation in job(wildcards).evaluations.items()}
 
 
+def saved_episode(wildcards):
+    """Episode i of an evaluation uses seed `evaluation.seed + i`; videos are named by seed."""
+    protocol = job(wildcards).evaluations[wildcards.evaluation]
+    index = int(wildcards.seed) - protocol.seed
+    if not 0 <= index < protocol.episodes:
+        raise ValueError(f"Seed {wildcards.seed} is not one of {wildcards.evaluation}'s episodes")
+    return f"data/jobs/{wildcards.job}/eval/{wildcards.evaluation}/episode-{index:04d}"
+
+
 def render_input(wildcards):
-    experiment = job(wildcards)
-    protocol = experiment.evaluations[wildcards.evaluation]
-    index = int(wildcards.episode)
-    if wildcards.episode != f"{index:04d}" or not 0 <= index < protocol.episodes:
-        raise ValueError("Episode must be a canonical, existing evaluation index")
+    saved_episode(wildcards)  # validate before depending on the job's evaluations
     return f"data/jobs/{wildcards.job}/eval"
 
 
@@ -44,7 +49,7 @@ def targets(name):
     return [f"data/jobs/{name}/train", f"data/jobs/{name}/plots/training.png"] + [
         f"data/jobs/{name}/eval"
     ] * bool(experiment.evaluations) + [
-        f"data/jobs/{name}/render/{evaluation}/episode-{index:04d}.mp4"
+        f"data/jobs/{name}/render/{evaluation}-seed{protocol.seed + index}.mp4"
         for evaluation, protocol in experiment.evaluations.items() for index in protocol.render
     ]
 
@@ -58,10 +63,10 @@ rule train:
     input:
         # The semantic signature below tracks training settings only.
         config=lambda w: ancient(job_config(w)),
-        inherited=lambda w: [ancient(str(p)) for p in job(w).config_paths[:-1]],
+        inherited=lambda w: [ancient(p.as_posix()) for p in job(w).config_paths[:-1]],
         source=lambda w: [job(w).source_train().as_posix()] if job(w).source is not None else [],
-        walker=lambda w: ancient(str(job(w).reference("walker"))),
-        curriculum=lambda w: ancient(str(job(w).reference("curriculum"))),
+        walker=lambda w: ancient(job(w).reference("walker").as_posix()),
+        curriculum=lambda w: ancient(job(w).reference("curriculum").as_posix()),
         lock="uv.lock"
     output:
         protected(directory("data/jobs/{job}/train"))
@@ -98,9 +103,9 @@ rule render:
     input:
         episode=render_input
     output:
-        ensure("data/jobs/{job}/render/{evaluation}/episode-{episode}.mp4", non_empty=True)
+        ensure("data/jobs/{job}/render/{evaluation}-seed{seed}.mp4", non_empty=True)
     params:
-        episode=lambda w: f"data/jobs/{w.job}/eval/{w.evaluation}/episode-{w.episode}"
+        episode=saved_episode
     threads: 1
     resources:
         mem_mb=1024,
@@ -113,9 +118,9 @@ rule trace:
     input:
         episode=render_input
     output:
-        ensure("data/jobs/{job}/trace/{evaluation}/episode-{episode}.json", non_empty=True)
+        ensure("data/jobs/{job}/trace/{evaluation}-seed{seed}.json", non_empty=True)
     params:
-        episode=lambda w: f"data/jobs/{w.job}/eval/{w.evaluation}/episode-{w.episode}"
+        episode=saved_episode
     threads: 1
     resources:
         mem_mb=512,

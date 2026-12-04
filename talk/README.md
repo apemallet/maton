@@ -28,7 +28,7 @@ just talk        # builds data/talk/ via Snakemake, then opens index.html
 | `.in` | entrance animation, staggered in document order |
 | `.panel` (`.key`, `.planned`), `.chip`, `.tag`, `.kicker` | slabs (emphasised, not yet run), pills, labels |
 | `.frame` + `.label` / `.verdict` | replay, image or video with overlaid name and outcome |
-| `canvas.walker-replay` | recorded evaluation episodes, replayed with lidar; `<source data-src="data/jobs/<job>/trace/<eval>/episode-NNNN.json" data-label="TD-MPC2">` per run, played in turn; `data-anchor` (camera), `data-speed`, `data-caption="left\|right\|none"`; `data-bleed` covers the whole slide and runs to the screen edges, so lidar rays are never clipped |
+| `canvas.walker-replay` | recorded evaluation episodes, replayed with lidar; `<source data-src="data/jobs/<job>/trace/<eval>-seed<seed>.json" data-label="TD-MPC2">` per run, played in turn; `data-anchor` (camera), `data-speed`, `data-caption="left\|right\|none"`; `data-bleed` covers the whole slide and runs to the screen edges, so lidar rays are never clipped |
 | `.figure` | light Matplotlib PNG printed on the paper; inverted in dark mode |
 | `.placeholder` | visual still to come |
 | `.heatmap` | grid from an inline JSON spec: `columns`, `rows` (`key`, `name`, `values`, `note`), `max` |

@@ -8,8 +8,8 @@ Names identify experiments; settings are read from TOML, never inferred from nam
 job + walker + curriculum → train/
 train/ + evaluation settings → eval/{evaluation}/ (all built by one process per job)
 train/ metrics → plots/training.png   (return and curriculum level vs transitions)
-saved episode → render/{evaluation}/episode-0000.mp4
-saved episode → trace/{evaluation}/episode-0000.json   (2D geometry for the talk's replay canvas)
+saved episode → render/{evaluation}-seed{seed}.mp4   (episode i uses seed evaluation.seed + i)
+saved episode → trace/{evaluation}-seed{seed}.json   (2D geometry for the talk's replay canvas)
 walker → data/walkers/{walker}/{zero,neutral}.png
 talk/slides.html + referenced data/ media → data/talk/index.html
 ```
@@ -78,7 +78,7 @@ just job smoke-dreamer
 just job biped-ppo-v3-s0 -n          # review work without executing it
 just build data/jobs/biped-ppo-v3-s0/train
 just build data/jobs/biped-ppo-v3-s0/eval   # all named evaluations, one process
-just build data/jobs/biped-ppo-v3-s0/render/level-1/episode-0000.mp4
+just build data/jobs/biped-ppo-v3-s0/render/level-1-seed1000.mp4
 just view-walker biped neutral
 ```
 
@@ -117,7 +117,7 @@ just job biped-tdmpc2-v3-s0       # resume to the full budget, then publish trai
   Formatting, evaluation edits, and video selection do not retrain models.
 - Source files are not workflow inputs. After relevant implementation changes,
   use `-f` on the artifact to rebuild, e.g.
-  `just build data/jobs/biped-tdmpc2-v3-s0/render/level-7/episode-0000.mp4 -f`.
+  `just build data/jobs/biped-tdmpc2-v3-s0/render/level-7-seed1000.mp4 -f`.
   With current dependencies, this rerenders saved trajectories without evaluation.
   Missing or stale data dependencies still rebuild; inspect with `-n` first.
 - Lockfile changes remain normal dependencies. Training reruns fail on protected
