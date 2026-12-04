@@ -199,7 +199,8 @@ def train(env: Any, name: str, make: MakeLearner, config: OffPolicyConfig, train
     carry = learner.init_carry(envs)
     first = jnp.ones(envs, bool)
 
-    host: dict[str, Any] = dict(transitions=0, updates=0, episodes=0, debt=0.0, pretrained=False,
+    # A continued model skips the seed-data burst: it would overfit the first few episodes.
+    host: dict[str, Any] = dict(transitions=0, updates=0, episodes=0, debt=0.0, pretrained=continuing,
                                 refill_until=0, stored=0, episode_return=[0.0] * envs, seconds=0.0)
     restored = sessions.load(output, (state, carry, states, observation, first, sessions.keys(key)))
     if restored is not None:
