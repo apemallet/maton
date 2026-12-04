@@ -392,9 +392,10 @@ function walkerReplay(canvas) {
   const ctx = canvas.getContext('2d');
   const speed = +canvas.dataset.speed || 1, anchor = +(canvas.dataset.anchor ?? 0.3);
   const hold = 0.9, fade = 0.45;
-  // data-bleed: extend past the slide to the screen edges (letterboxing), keeping the slide's layout
+  // data-bleed: cover the whole slide and run to the screen edges (letterboxing), so nothing is clipped;
+  // the scene keeps the layout of its own box, the bottom `height` px of the slide
   const bleed = canvas.hasAttribute('data-bleed'), base = parseFloat(canvas.style.height) || 400;
-  let index = 0, t0 = null, last = null, cam = null, w = 0, h = 0, ex = 0, ey = 0;
+  let index = 0, t0 = null, last = null, cam = null, w = 0, h = 0, ex = 0, ey = 0, oy = 0;
 
   function sample(frames, f) {
     const i = Math.max(0, Math.min(Math.floor(f), frames.length - 2)), u = Math.max(0, Math.min(1, f - i));
@@ -419,7 +420,8 @@ function walkerReplay(canvas) {
       const scale = Reveal.getScale() || 1, viewport = Reveal.getViewportElement?.() || document.documentElement;
       ex = Math.max(0, Math.ceil((viewport.clientWidth / scale - 1280) / 2));
       ey = Math.max(0, Math.ceil((viewport.clientHeight / scale - 720) / 2));
-      Object.assign(canvas.style, { left: `${-ex}px`, right: 'auto', width: `${1280 + 2 * ex}px`, bottom: `${-ey}px`, height: `${base + ey}px` });
+      oy = ey + 720 - base;
+      Object.assign(canvas.style, { left: `${-ex}px`, right: 'auto', width: `${1280 + 2 * ex}px`, top: `${-ey}px`, bottom: 'auto', height: `${720 + 2 * ey}px` });
     }
     const dpr = Math.min(4, Math.max(2, devicePixelRatio * (Reveal.getScale?.() || 1)));
     w = canvas.offsetWidth; h = canvas.offsetHeight;
@@ -441,12 +443,12 @@ function walkerReplay(canvas) {
     const state = sample(trace.frames, Math.min(tau, (trace.frames.length - 1) * trace.dt) / trace.dt);
     const [tx, tz, pitch] = state;
     const c = palette();
-    const h0 = h - ey, w0 = w - 2 * ex;   // the part of the canvas inside the slide
+    const h0 = bleed ? base : h, w0 = w - 2 * ex;   // the scene's box inside the canvas: offset (ex, oy)
     const ppm = h0 / 2.35, view = w / ppm;
     const left = Math.min(...trace.terrain.map(r => r[0])), right = Math.max(...trace.terrain.map(r => r[1]));
     const target = right - left > view ? Math.max(left, Math.min(right - view, tx - (ex + w0 * anchor) / ppm)) : (left + right - view) / 2;
     cam = cam === null ? target : cam + (target - cam) * Math.min(1, elapsed * 4);
-    const X = x => (x - cam) * ppm, Y = z => h0 * 0.74 - z * ppm;
+    const X = x => (x - cam) * ppm, Y = z => oy + h0 * 0.74 - z * ppm;
 
     ctx.clearRect(0, 0, w, h);
     ctx.save();
@@ -520,7 +522,7 @@ function walkerReplay(canvas) {
       const caption = [label, e.level && `level ${e.level}`, 'unseen course', e.seed !== undefined && `seed ${e.seed}`, speed !== 1 && `${speed}× speed`]
         .filter(Boolean).join('  ·  ');
       ctx.font = `500 13px ${c.mono}`; ctx.textBaseline = 'bottom'; ctx.fillStyle = c.muted;
-      ctx.textAlign = side; ctx.fillText(caption.toUpperCase(), side === 'right' ? ex + w0 - 76 : ex + 76, h0 - 22);
+      ctx.textAlign = side; ctx.fillText(caption.toUpperCase(), side === 'right' ? ex + w0 - 76 : ex + 76, oy + h0 - 22);
     }
     ctx.restore();
   }
