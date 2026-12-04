@@ -38,7 +38,7 @@ minibatch_size = 256
 hidden_size = 256  # two hidden layers per network, matching SAC
 initial_std = 0.2
 gamma = 0.99
-entropy_coefficient = 0.0
+entropy_coefficient = 0.001  # keeps exploration from collapsing on levels 1-2
 
 [evaluations.level-1]
 checkpoint = "final"

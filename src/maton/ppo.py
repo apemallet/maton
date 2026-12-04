@@ -137,6 +137,36 @@ def _loss(policy, batch, config):
     return loss, (actor, critic, entropy, jnp.mean(old_logprob - logprob))
 
 
+def make_update(config: PPOConfig, learning_rate: float):
+    """Separate actor (actor + log_std) and critic optimizers, each with its own gradient
+    clip: large critic gradients cannot shrink the actor's step through a shared global norm.
+    Returns `init(policy) -> optimizer_state` and a jitted
+    `update(policy, optimizer_state, batch) -> (policy, optimizer_state, metrics)`."""
+    def optimizer():
+        return optax.chain(optax.clip_by_global_norm(config.max_grad_norm),
+                           optax.adam(learning_rate, eps=1e-5))
+
+    actor_optimizer, critic_optimizer = optimizer(), optimizer()
+
+    def init(policy: Policy):
+        return (actor_optimizer.init(eqx.filter((policy.actor, policy.log_std), eqx.is_inexact_array)),
+                critic_optimizer.init(eqx.filter(policy.critic, eqx.is_inexact_array)))
+
+    @eqx.filter_jit
+    def update(policy: Policy, optimizer_state, batch):
+        (loss, metrics), grads = eqx.filter_value_and_grad(_loss, has_aux=True)(policy, batch, config)
+        actor_state, critic_state = optimizer_state
+        actor_updates, actor_state = actor_optimizer.update(
+            (grads.actor, grads.log_std), actor_state, (policy.actor, policy.log_std))
+        critic_updates, critic_state = critic_optimizer.update(grads.critic, critic_state, policy.critic)
+        actor, log_std = eqx.apply_updates((policy.actor, policy.log_std), actor_updates)
+        critic = eqx.apply_updates(policy.critic, critic_updates)
+        policy = eqx.tree_at(lambda p: (p.actor, p.log_std, p.critic), policy, (actor, log_std, critic))
+        return policy, (actor_state, critic_state), jnp.array((loss, *metrics, optax.tree.norm(grads)))
+
+    return init, update
+
+
 def _save(policy: Policy, path: Path, step: int, config: PPOConfig, training: TrainingConfig,
           curriculum: CurriculumProgress):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -199,34 +229,26 @@ def train(env: Any, config: PPOConfig, training: TrainingConfig, output: str | P
                     initial_std=config.initial_std)
     if checkpoint is not None and not sessions.resuming(output):
         policy = eqx.tree_deserialise_leaves(checkpoint, policy)
-    optimizer = optax.chain(optax.clip_by_global_norm(config.max_grad_norm),
-                           optax.adam(training.learning_rate, eps=1e-5))
-    optimizer_state = optimizer.init(eqx.filter(policy, eqx.is_inexact_array))
+    init_optimizer, update = make_update(config, training.learning_rate)
+    optimizer_state = init_optimizer(policy)
     host: dict[str, Any] = dict(transitions=0, iteration=0, episode_returns=[0.0] * config.num_envs,
-                                completed_returns=[], last=None, seconds=0.0)
+                                episodes=0, last=None, seconds=0.0)
     restored = sessions.load(output, (policy, optimizer_state, states, observations, key))
     if restored is not None:
         (policy, optimizer_state, states, observations, key), host = restored
         curriculum.restore(host["curriculum"])
         print(f"PPO: resuming at {host['transitions']}/{training.steps} transitions", flush=True)
 
-    @eqx.filter_jit
-    def update(policy, optimizer_state, batch):
-        (loss, metrics), grads = eqx.filter_value_and_grad(_loss, has_aux=True)(policy, batch, config)
-        updates, optimizer_state = optimizer.update(grads, optimizer_state, policy)
-        policy = eqx.apply_updates(policy, updates)
-        return policy, optimizer_state, jnp.array((loss, *metrics, optax.tree.norm(grads)))
-
     # Python drives the rollout: MJX compiles one batched step, not a large unrolled graph.
     transitions = host["transitions"]
     episode_returns = np.asarray(host["episode_returns"], float)
-    completed_returns: list[float] = host["completed_returns"]
+    episodes: int = host["episodes"]
     record: dict[str, Any] | None = host["last"]
     prior_seconds, started = host["seconds"], time.perf_counter()
 
     def save_checkpoint(iteration: int) -> None:
         host.update(transitions=transitions, iteration=iteration, episode_returns=episode_returns.tolist(),
-                    completed_returns=completed_returns, last=record,
+                    episodes=episodes, last=record,
                     seconds=prior_seconds + time.perf_counter() - started,
                     curriculum=curriculum.state())
         sessions.save(output, (policy, optimizer_state, states, observations, key), host)
@@ -241,6 +263,7 @@ def train(env: Any, config: PPOConfig, training: TrainingConfig, output: str | P
         total_updates = (training.steps + config.num_envs * config.rollout_steps - 1) // (config.num_envs * config.rollout_steps)
         for iteration in range(host["iteration"] + 1, total_updates + 1):
             rollout = []
+            window_returns: list[float] = []  # episodes completed during this rollout only
             rollout_steps = min(config.rollout_steps, (training.steps - transitions) // config.num_envs)
             for _ in range(rollout_steps):
                 key, sample_key = jax.random.split(key)
@@ -256,7 +279,8 @@ def train(env: Any, config: PPOConfig, training: TrainingConfig, output: str | P
                 # Reset only completed slots, retaining terminal observations above for bootstrap.
                 if done.any():
                     for index in np.flatnonzero(done):
-                        completed_returns.append(float(episode_returns[index]))
+                        window_returns.append(float(episode_returns[index]))
+                        episodes += 1
                         curriculum.record(bool(next_states.success[index]), int(next_states.level[index]))
                         episode_returns[index] = 0
                         key, reset_key = jax.random.split(key)
@@ -291,8 +315,8 @@ def train(env: Any, config: PPOConfig, training: TrainingConfig, output: str | P
             record.update(update=iteration, steps=transitions, reward_mean=float(jnp.mean(rewards)),
                           curriculum_level=curriculum.level, curriculum_successes=curriculum.successes,
                           curriculum_complete=curriculum.complete, efficiency_weight=curriculum.efficiency_weight,
-                          episodes=len(completed_returns),
-                          episode_return_mean=float(np.mean(completed_returns)) if completed_returns else 0.0)
+                          episodes=len(window_returns),
+                          episode_return_mean=float(np.mean(window_returns)) if window_returns else 0.0)
             writer.writerow(record)
             stream.flush()
             print(f"PPO {iteration}/{total_updates}: steps={transitions} loss={record['loss']:.4f}", flush=True)
@@ -305,7 +329,7 @@ def train(env: Any, config: PPOConfig, training: TrainingConfig, output: str | P
                 break
     summary = {"algorithm": "ppo", "steps": transitions, "complete": transitions >= training.steps,
                "updates": host["iteration"] if transitions < training.steps else total_updates,
-               "episodes": len(completed_returns), "seconds": prior_seconds + time.perf_counter() - started,
+               "episodes": episodes, "seconds": prior_seconds + time.perf_counter() - started,
                "last": record, "curriculum": curriculum.snapshot()}
     (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     return summary
