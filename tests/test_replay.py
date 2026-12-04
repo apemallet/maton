@@ -12,7 +12,7 @@ import pytest
 
 from maton.env import EnvConfig, WalkerEnv
 from maton.replay import record, summarize_episodes
-from maton.rendering import draw_eye_rays, eye_rays, limb_colors, render_episode
+from maton.rendering import draw_eye_rays, eye_rays, limb_colors, render_episode, trace_episode
 from maton.terrain import TerrainConfig
 
 
@@ -152,3 +152,42 @@ def test_evaluation_uses_selected_level_efficiency_reward(tmp_path, monkeypatch)
     assert first['reward'] - second['reward'] == pytest.approx(20 / env.weight, abs=1e-5)
     assert second['level'] == 1 and second['success']
     assert first['cost_of_transport'] == second['cost_of_transport']
+
+
+def test_trace_matches_simulated_geometry(tmp_path):
+    env = WalkerEnv(EnvConfig(episode_length=3, frame_skip=1, lidar_count=5, lidar_range=4),
+                    TerrainConfig(slots=2, block_frequency=0.5, gap_frequency=0.5))
+    episode = record(env, lambda _: np.full(4, 0.5), tmp_path / "episode", 3, level=0)
+    trace = trace_episode(episode)
+    json.dumps(trace)  # serialisable as-is
+    model = mujoco.MjModel.from_xml_path(str(episode / "model.xml"))
+    data = mujoco.MjData(model)
+    qpos = np.load(episode / "trajectory.npz")["qpos"]
+    assert len(trace["frames"]) == len(qpos)
+    assert trace["lidar"] == {"count": 5, "range": 4}
+    assert trace["episode"]["level"] == 1 and trace["episode"]["seed"] == 3
+    # Terrain: one rectangle per world box, tops at the simulated heights.
+    terrain = np.array(trace["terrain"])
+    boxes = np.flatnonzero(model.geom_bodyid == 0)
+    assert len(terrain) == len(boxes)
+    np.testing.assert_allclose(terrain[:, 3], model.geom_pos[boxes, 2] + model.geom_size[boxes, 2], atol=1e-4)
+    # Drawn far to near; every walker geom present.
+    depths = [geom["depth"] for geom in trace["geoms"]]
+    assert depths == sorted(depths, reverse=True) and len(depths) == np.sum(model.geom_bodyid != 0)
+    width = 3 + 2 * sum(geom["points"] for geom in trace["geoms"])
+    assert all(len(frame) == width for frame in trace["frames"])
+    # Last frame: torso and capsule endpoints agree with MuJoCo kinematics.
+    data.qpos[:] = qpos[-1]
+    mujoco.mj_kinematics(model, data)
+    frame = np.array(trace["frames"][-1])
+    np.testing.assert_allclose(frame[:3], [*data.xpos[1][[0, 2]], qpos[-1][2]], atol=1e-4)
+    walker = sorted((g for g in range(model.ngeom) if model.geom_bodyid[g] != 0), key=lambda g: -data.geom_xpos[g][1])
+    offset = 3
+    for geom, spec in zip(walker, trace["geoms"], strict=True):
+        points = frame[offset:offset + 2 * spec["points"]].reshape(-1, 2)
+        offset += 2 * spec["points"]
+        np.testing.assert_allclose(points.mean(axis=0), data.geom_xpos[geom][[0, 2]], atol=1e-3)
+        assert spec["radius"] == pytest.approx(model.geom_size[geom][0], abs=1e-4)
+        if spec["points"] == 2:  # capsule: the axis keeps its full length
+            assert np.linalg.norm(points[1] - points[0]) == pytest.approx(2 * model.geom_size[geom][1], abs=1e-3)
+    assert {spec["points"] for spec in trace["geoms"]} == {1, 2}  # spheres and capsules

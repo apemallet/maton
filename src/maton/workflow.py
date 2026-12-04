@@ -177,6 +177,15 @@ def build_render(episode: Path, output: Path) -> None:
         stage.replace(output)
 
 
+def build_trace(episode: Path, output: Path) -> None:
+    from maton.rendering import trace_episode
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='.trace-', dir=output.parent) as temporary:
+        stage = Path(temporary) / 'episode.json'
+        stage.write_text(json.dumps(trace_episode(episode), separators=(',', ':')))
+        stage.replace(output)
+
+
 def build_preview(walker: Path, pose: str, output: Path) -> None:
     from maton.preview import preview_walker
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -196,9 +205,10 @@ def main() -> None:
         if name == 'evaluate':
             command.add_argument('--evaluation', required=True)
             command.add_argument('--train', type=Path, required=True)
-    render = commands.add_parser('render')
-    render.add_argument('--episode', type=Path, required=True)
-    render.add_argument('--output', type=Path, required=True)
+    for name in ('render', 'trace'):
+        command = commands.add_parser(name)
+        command.add_argument('--episode', type=Path, required=True)
+        command.add_argument('--output', type=Path, required=True)
     session = commands.add_parser('session', help='Train a job from its progress; pause on --hours/--steps/Ctrl-C')
     session.add_argument('--config', type=Path, required=True)
     session.add_argument('--hours', type=float)
@@ -228,6 +238,8 @@ def main() -> None:
         share(Job.load(Path(f'configs/jobs/{args.job}.toml')))
     elif args.stage == 'render':
         build_render(args.episode, args.output)
+    elif args.stage == 'trace':
+        build_trace(args.episode, args.output)
     else:
         build_preview(args.walker, args.pose, args.output)
 

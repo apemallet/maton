@@ -109,6 +109,21 @@ rule render:
         "uv run python -m maton.workflow render --episode {params.episode:q} --output {output:q}"
 
 
+rule trace:
+    input:
+        episode=render_input
+    output:
+        ensure("data/jobs/{job}/trace/{evaluation}/episode-{episode}.json", non_empty=True)
+    params:
+        episode=lambda w: f"data/jobs/{w.job}/eval/{w.evaluation}/episode-{w.episode}"
+    threads: 1
+    resources:
+        mem_mb=512,
+        runtime=5
+    shell:
+        "uv run python -m maton.workflow trace --episode {params.episode:q} --output {output:q}"
+
+
 rule plot:
     input:
         train="data/jobs/{job}/train"
