@@ -156,7 +156,10 @@ def summary_line(row: dict) -> str:
 def build_evaluations(job: Job, train: Path, output: Path) -> None:
     """Every named evaluation in one process: the environment compiles once, and each
     checkpoint loads once however many evaluations share it."""
+    import jax
     from maton.algorithms import algorithm
+    if (platform := algorithm(job.algorithm).evaluation_platform) is not None:
+        jax.config.update('jax_platforms', platform)  # before any backend initializes
     from maton.config import load_run
     from maton.replay import evaluate
     checkpoints = {name: job.checkpoint(train, evaluation) for name, evaluation in job.evaluations.items()}

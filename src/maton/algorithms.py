@@ -32,6 +32,9 @@ class Algorithm:
     name: str
     final: str  # final checkpoint, relative to the training directory
     snapshot: str  # periodic checkpoint; `{step}` is the zero-padded transition count
+    # Evaluation steps one walker at a time: per-step GPU launches dominate small policies,
+    # so they evaluate on the CPU. None keeps JAX's default (e.g. TD-MPC2's planner on GPU).
+    evaluation_platform: str | None = 'cpu'
 
     def load(self) -> ModuleType:
         return importlib.import_module(f'maton.{self.name}')
@@ -43,7 +46,7 @@ class Algorithm:
 ALGORITHMS = {algorithm.name: algorithm for algorithm in (
     Algorithm('ppo', 'policy.eqx', 'checkpoints/step-{step}.eqx'),
     Algorithm('dreamer', 'dreamer.pkl', 'dreamer-{step}.pkl'),
-    Algorithm('tdmpc2', 'tdmpc2.eqx', 'checkpoints/step-{step}.eqx'),
+    Algorithm('tdmpc2', 'tdmpc2.eqx', 'checkpoints/step-{step}.eqx', evaluation_platform=None),
     Algorithm('sac', 'sac.eqx', 'checkpoints/step-{step}.eqx'),
 )}
 
