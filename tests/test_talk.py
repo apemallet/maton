@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -41,3 +42,19 @@ def test_build_rejects_missing_media_and_bad_template(tmp_path):
 def test_repository_deck_is_buildable_shape():
     assert Path('talk/template.html').read_text().count(PLACEHOLDER) == 1
     assert all(path.startswith('data/') for path in media(Path('talk/slides.html')))
+
+
+def test_build_embeds_json_media_in_head(tmp_path):
+    slides, template = deck(tmp_path, '<canvas><source data-src="data/jobs/x/trace/e.json"></canvas>')
+    template.write_text(f'<html><head></head><body>{PLACEHOLDER}</body></html>')
+    (tmp_path / 'data/jobs/x/trace').mkdir(parents=True)
+    (tmp_path / 'data/jobs/x/trace/e.json').write_text('{"label": "</script>", "frames": [[1, 2]]}')
+    build(slides, template, tmp_path / 'out', root=tmp_path)
+    page = (tmp_path / 'out/index.html').read_text()
+    head, body = page.split('</head>')
+    assert '<script type="application/json" data-media="media/jobs/x/trace/e.json">' in head
+    assert '</script>"' not in page and '<\\/script>' in head
+    assert json.loads(head.split('data-media="media/jobs/x/trace/e.json">')[1].split('</script>')[0]) == {
+        'label': '</script>', 'frames': [[1, 2]]}
+    assert '<source data-src="media/jobs/x/trace/e.json">' in body
+    assert not (tmp_path / 'out/media/jobs/x/trace/e.json').exists()

@@ -9,6 +9,7 @@ job + walker + curriculum → train/
 train/ + evaluation settings → eval/{evaluation}/
 train/ metrics → plots/training.png   (return and curriculum level vs transitions)
 saved episode → render/{evaluation}/episode-0000.mp4
+saved episode → trace/{evaluation}/episode-0000.json   (2D geometry for the talk's replay canvas)
 walker → data/walkers/{walker}/{zero,neutral}.png
 talk/slides.html + referenced data/ media → data/talk/index.html
 ```
