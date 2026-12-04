@@ -6,7 +6,8 @@ Each trainer module `maton.<name>` exposes:
 - `train(env, config, training, output, seed, pause=..., checkpoint=None) -> dict`:
   writes checkpoints under `output`; initializes model weights from `checkpoint` only
   when no exact resume state exists.
-- `load_agent(checkpoint) -> Agent`: a seeded evaluation controller.
+- `load_agent(checkpoint, **options) -> Agent`: a seeded evaluation controller; options are
+  evaluation overrides the trainer supports (TD-MPC2: `mpc`).
 """
 
 from dataclasses import dataclass
@@ -49,6 +50,13 @@ ALGORITHMS = {algorithm.name: algorithm for algorithm in (
     Algorithm('tdmpc2', 'tdmpc2.eqx', 'checkpoints/step-{step}.eqx', evaluation_platform=None),
     Algorithm('sac', 'sac.eqx', 'checkpoints/step-{step}.eqx'),
 )}
+
+
+def use_evaluation_platform(name: str) -> None:
+    """Evaluate `name`'s agents on its evaluation platform; call before any JAX backend starts."""
+    if (platform := algorithm(name).evaluation_platform) is not None:
+        import jax
+        jax.config.update('jax_platforms', platform)
 
 
 def algorithm(name: str) -> Algorithm:

@@ -14,7 +14,11 @@ import time
 from collections.abc import Iterator
 from typing import Any
 
-from maton.jobs import Job, fingerprint
+from dataclasses import replace
+
+from maton.algorithms import use_evaluation_platform
+from maton.config import Config
+from maton.jobs import Evaluation, Job, fingerprint
 
 
 @contextmanager
@@ -153,14 +157,6 @@ def summary_line(row: dict) -> str:
             f"{row['hours']:.2f} h over {row['sessions']} session{'s' if row['sessions'] != 1 else ''}")
 
 
-def use_evaluation_platform(job: Job) -> None:
-    """Small policies evaluate fastest on the CPU; call before any JAX backend starts."""
-    import jax
-    from maton.algorithms import algorithm
-    if (platform := algorithm(job.algorithm).evaluation_platform) is not None:
-        jax.config.update('jax_platforms', platform)
-
-
 def curve_checkpoints(job: Job, train: Path) -> dict[int, Path]:
     """The first snapshot at or after each multiple of `curve.every`, plus the final weights."""
     from maton.algorithms import algorithm
@@ -181,7 +177,7 @@ def curve_checkpoints(job: Job, train: Path) -> dict[int, Path]:
 
 def build_curve(job: Job, train: Path, output: Path) -> None:
     """Success rate on every level at each curve checkpoint: shows transfer and forgetting."""
-    use_evaluation_platform(job)
+    use_evaluation_platform(job.algorithm)
     from maton.algorithms import algorithm
     from maton.config import load_run
     from maton.plots import plot_curve
@@ -207,10 +203,33 @@ def build_curve(job: Job, train: Path, output: Path) -> None:
         plot_curve(curve, stage / 'curve.png')
 
 
+def evaluation_environments(config: Config, evaluations: dict[str, Evaluation]) -> dict[str, Any]:
+    """Each evaluation's environment: the training one, or a copy with the evaluation's
+    held-out curriculum and env overrides. Equal overrides share one (compiled) environment."""
+    from maton.curriculum import CurriculumConfig
+    base = config.environment()
+    built: dict[str, Any] = {}
+    result = {}
+    for name, evaluation in evaluations.items():
+        if evaluation.curriculum is None and not evaluation.env:
+            result[name] = base
+            continue
+        curriculum = (config.curriculum if evaluation.curriculum is None
+                      else CurriculumConfig.load(Path(evaluation.curriculum)).to_dict())
+        overrides = replace(config, env=config.env | evaluation.env, curriculum=curriculum)
+        key = json.dumps([overrides.env, overrides.curriculum], sort_keys=True)
+        if key not in built:
+            built[key] = overrides.environment()
+        env = result[name] = built[key]
+        if (env.observation_size, env.action_size) != (base.observation_size, base.action_size):
+            raise ValueError(f'{name}: evaluation overrides change the observation or action size')
+    return result
+
+
 def build_evaluations(job: Job, train: Path, output: Path) -> None:
-    """Every named evaluation in one process: the environment compiles once, and each
+    """Every named evaluation in one process: each environment compiles once, and each
     checkpoint loads once however many evaluations share it."""
-    use_evaluation_platform(job)
+    use_evaluation_platform(job.algorithm)
     from maton.algorithms import algorithm
     from maton.config import load_run
     from maton.replay import evaluate
@@ -218,13 +237,15 @@ def build_evaluations(job: Job, train: Path, output: Path) -> None:
     if missing := sorted({str(path) for path in checkpoints.values() if not path.is_file()}):
         raise ValueError(f'Checkpoints do not exist: {missing}; use actual saved transition counts')
     config = load_run(train)
-    env, trainer = config.environment(), algorithm(config.algorithm).load()
-    agents: dict[Path, Any] = {}
+    envs, trainer = evaluation_environments(config, job.evaluations), algorithm(config.algorithm).load()
+    agents: dict[str, Any] = {}
     with staged_directory(output) as stage:
         for name, evaluation in job.evaluations.items():
-            if checkpoints[name] not in agents:
-                agents[checkpoints[name]] = trainer.load_agent(checkpoints[name])
-            agent = agents[checkpoints[name]]
+            env, options = envs[name], evaluation.agent_options()
+            key = json.dumps([str(checkpoints[name]), options], sort_keys=True)
+            if key not in agents:
+                agents[key] = trainer.load_agent(checkpoints[name], **options)
+            agent = agents[key]
             level = evaluation.level - 1 if evaluation.level is not None else agent.curriculum_level
             if not 0 <= level < len(env.curriculum.levels):
                 raise ValueError(f'{name}: level {level + 1} is outside this curriculum')

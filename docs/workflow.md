@@ -17,7 +17,7 @@ talk/slides.html + referenced data/ media → data/talk/index.html
 
 Evaluations step one walker at a time, so PPO, SAC and Dreamer evaluate on the CPU
 (~85 s for seven evaluations vs ~8 min of per-step GPU launches); TD-MPC2's planner
-keeps the GPU. Results agree per platform only: CPU and GPU physics diverge chaotically.
+keeps the GPU. `maton rollout` uses the same platform choice. Results agree per platform only: CPU and GPU physics diverge chaotically.
 
 Each job selects exactly one algorithm and contains only its trainer table.
 Walker and curriculum paths are relative to the job file (`../walkers/biped.toml`).
@@ -37,12 +37,21 @@ seed = 1000          # subsequent episodes increment this seed
 episodes = 10
 render = [0, 1, 2]   # zero-based indices; defaults to no videos
 
+[evaluations.ood-nml-wide]   # zero-shot: held-out terrain and physics
+level = 3                                    # required with curriculum
+curriculum = "../curricula/no-mans-land-v2.toml"  # relative to the declaring TOML
+env = { terrain_relative_height = true, gravity_scale = 0.8, randomize_gravity = 0.0 }
+mpc = false          # TD-MPC2 only: the policy prior without MPPI planning
+
 [curve]              # optional learning curve over every level
 every = 262_144      # first snapshot at/after each multiple, plus the final weights
 episodes = 10        # per level per snapshot; seed defaults to 2000
 ```
 
 Evaluation defaults: final checkpoint, checkpoint level, seed 1000, one episode.
+`curriculum`, `env` (any `[env]` setting) and `mpc` change only that evaluation; they
+never retrain. Overrides must keep the observation and action sizes. The evaluation
+signature includes the curriculum's contents.
 `curve/` shows transfer and forgetting directly. Children with `inherit_evaluations = false`
 drop the parent's curve too. Adding or changing a curve never retrains.
 Named evaluations share training. Changing `render` only selects videos; it does

@@ -270,3 +270,11 @@ def test_potential_is_continuous_across_pit_edges_with_terrain_relative_height()
     # Height checks still use the surface underneath: standing on the pit floor is upright.
     inside = state.data.replace(qpos=state.data.qpos.at[0].set(pit[:2].mean()).at[1].set(-0.8))
     assert float(env.height(inside, state.terrain)) == pytest.approx(env.walker.spawn_height)
+
+
+def test_fixed_physics_scales_multiply_the_randomized_ones():
+    env = WalkerEnv(EnvConfig(reset_noise=0, mass_scale=1.25, strength_scale=0.75, gravity_scale=0.8),
+                    TerrainConfig(slots=1))
+    np.testing.assert_allclose(env.reset(jax.random.key(0)).physics, [1.0, 1.25, 0.75, 0.8], rtol=1e-6)
+    with pytest.raises(ValueError, match='gravity_scale'):
+        EnvConfig(gravity_scale=0.0)

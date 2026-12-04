@@ -78,3 +78,19 @@ def test_update_is_finite_and_moves_targets_slowly():
 def test_config_validation(bad):
     with pytest.raises(ValueError):
         TDMPC2Config(**bad)
+
+
+def test_checkpoint_loads_for_policy_only_evaluation(tmp_path):
+    from dataclasses import asdict
+    from maton import offpolicy, tdmpc2
+    model = learner()
+    weights = model.init_model(jax.random.key(0))
+    offpolicy._save(tmp_path / "tdmpc2.eqx", "tdmpc2", weights, dict(
+        step=1, observation_size=5, action_size=2, episode_length=100, config=asdict(model.config),
+        training=asdict(TrainingConfig()), curriculum=dict(level=0)))
+    assert tdmpc2.load_agent(tmp_path).learner.config.mpc
+    agent = tdmpc2.load_agent(tmp_path, mpc=False)
+    assert not agent.learner.config.mpc
+    observation = np.linspace(-1, 1, 5).astype(np.float32)
+    prior = jnp.tanh(jnp.split(weights.policy(weights.world.encoder(observation)), 2, -1)[0])
+    np.testing.assert_allclose(agent(observation), prior, rtol=1e-5, atol=1e-6)
