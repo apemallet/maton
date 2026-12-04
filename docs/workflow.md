@@ -14,6 +14,10 @@ walker → data/walkers/{walker}/{zero,neutral}.png
 talk/slides.html + referenced data/ media → data/talk/index.html
 ```
 
+Evaluations step one walker at a time, so PPO, SAC and Dreamer evaluate on the CPU
+(~85 s for seven evaluations vs ~8 min of per-step GPU launches); TD-MPC2's planner
+keeps the GPU. Results agree per platform only: CPU and GPU physics diverge chaotically.
+
 Each job selects exactly one algorithm and contains only its trainer table.
 Walker and curriculum paths are relative to the job file (`../walkers/biped.toml`).
 Algorithm, training seed, and evaluation options belong in TOML; recipes supply no overrides.

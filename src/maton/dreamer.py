@@ -205,8 +205,8 @@ def load_agent(checkpoint: Path | str) -> DreamerPolicy:
     if payload["upstream_commit"] != UPSTREAM_COMMIT:
         raise ValueError("Checkpoint belongs to another DreamerV3 revision")
     config = DreamerConfig(**payload["config"])
-    if config.multi_device:
-        config = replace(config, platform=jax.default_backend(), multi_device=False)
+    # Evaluate wherever JAX runs (the workflow may choose the CPU), on one device.
+    config = replace(config, platform=jax.default_backend(), multi_device=False)
     training = TrainingConfig(**payload["training"])
     _, _, Agent = _runtime()
     obs, act = _spaces(payload["obs_size"], payload["action_size"])
