@@ -1,5 +1,6 @@
-successes_required = 4
-window = 10
+successes_required = 15  # 15 finishes among the last 20 episodes (75%), as walker.toml
+window = 20
+replay = 0.0  # levels 1-4 are unpenalized; level 5 adds an efficiency penalty
 
 [terrain]
 slots = 5

@@ -19,8 +19,8 @@ checkpoint_every = 1_050_000
 platform = "cuda"
 num_envs = 16
 batch_size = 96
-train_every = 64
-replay_size = 131_072
+train_every = 96  # replay ratio 64 (96 × 64 / 96), as v4; divisible by num_envs
+replay_size = 1_048_576
 multi_device = true
 
 # Observe the active curriculum early and compare the hard course at fixed seeds.

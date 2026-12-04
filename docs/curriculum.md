@@ -56,8 +56,9 @@ records the level and successful completion.
 # No Man’s Land
 
 [NML v2](../configs/curricula/no-mans-land-v2.toml) keeps the 8.25 m course and
-0.8 m pit depth. Each level promotes after four successes in the last ten
-episodes.
+0.8 m pit depth. Each level promotes after 15 successes in the last 20 episodes
+(75%, as the walking curriculum). Level replay stays off: it would mix unpenalized
+and penalized rewards in one replay buffer.
 
 | Level | Central gap | Efficiency penalty |
 | --- | --- | --- |

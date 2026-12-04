@@ -188,7 +188,7 @@ three videos, and training plots. Status discovers nested jobs; share uses their
 
 The [TD-MPC2](../configs/jobs/advanced/biped-tdmpc2-NML-v2-s0.toml) and
 [DreamerV3](../configs/jobs/advanced/biped-dreamer-NML-v2-s0.toml) forks each train
-for 16.8 million transitions from their matching v2 walking checkpoint. They use
+for 16.8 million transitions from their matching v4 walking checkpoint. They use
 the [five-level gap curriculum](curriculum.md#no-mans-land). Each saves a snapshot
 every 1.05 million transitions. After training, Snakemake evaluates the first snapshot
 on its active level and snapshots 4, 8, and 12 on the hard course. Final
