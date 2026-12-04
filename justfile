@@ -112,6 +112,12 @@ talk *args:
     @uv run snakemake data/talk {{ args }}
     @{{ open }} data/talk/index.html
 
+# pack the repository into one file for LLM context (repomix; skips data/ and lockfiles)
+[group("tools")]
+pack output="data/repomix.xml":
+    @just bprint "📦 Packing the repository into {{ output }}..."
+    @repomix --output {{ output }} --ignore "data/**,uv.lock,flake.lock"
+
 # INFO: --------------
 #         util
 # --------------------
