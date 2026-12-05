@@ -1,0 +1,24 @@
+{
+  "seed": 1006,
+  "steps": 167,
+  "reward": 0.4690870497654487,
+  "level": 1,
+  "level_name": "small-blocks",
+  "success": false,
+  "distance": 4.282144069671631,
+  "terminated": true,
+  "truncated": false,
+  "dt": 0.04,
+  "lidar_count": 9,
+  "lidar_range": 3.0,
+  "physics": {
+    "friction": 1.0,
+    "mass": 1.25,
+    "strength": 0.75,
+    "gravity": 1.0
+  },
+  "work_joules": 639.0824649333954,
+  "seconds": 6.68,
+  "cost_of_transport": null,
+  "upright_fraction": 0.8511904761904762
+}
