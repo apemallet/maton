@@ -5,30 +5,9 @@
   "updates": 786432,
   "episodes": 3748,
   "seed_steps": 2560,
-  "seconds": 1512.5531095400002,
-  "session_steps_per_second": 519.9367830617037,
-  "last": {
-    "steps": 786432,
-    "updates": 786432,
-    "episodes": 3748,
-    "episode_return": 137.54443132661186,
-    "successes": 4,
-    "steps_per_second": 520.0004618984071,
-    "curriculum": {
-      "level": 3,
-      "name": "larger-blocks",
-      "successes": 9,
-      "successes_required": 15,
-      "window": 20,
-      "complete": false,
-      "efficiency_weight": 0.0
-    },
-    "alpha": 0.044981910061324015,
-    "entropy": -3.9963362496346235,
-    "pi_loss": -7.328895051032305,
-    "q_loss": 34.24116300791502,
-    "q_target": 7.767403610050678
-  },
+  "seconds": 1512.4035587110047,
+  "session_steps_per_second": 0.0,
+  "last": {},
   "curriculum": {
     "level": 3,
     "name": "larger-blocks",
