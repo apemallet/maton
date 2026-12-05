@@ -191,8 +191,17 @@ by course (v3 put larger blocks at L3 and step-ups at L4):
 - `biped-tdmpc2-v4-jacobian-s0` (tanh-Jacobian entropy, the first s0; [tdmpc2](tdmpc2.md)):
   same seed, 4.7 s on L1 vs 8.5 s, but 0/20 on L2 vs 16/20, and stuck on L2 for 512k
   transitions. The official form is now the default; s0 was retrained.
-- Continuations (`biped-dreamer-v4-long-s0`, `biped-tdmpc2-v4-long-s1`): +1.57M transitions
-  from level 6 (`start_level`), to test whether a longer budget reaches level 7. Pending.
+- Continuations: +1.57M transitions from level 6 (`start_level`; weights only, fresh
+  optimizer and replay). Budget was the limit, at least for Dreamer:
+
+  | Job | Hours | L4 | L5 | L6 | L7 | μ ½ | heavy-weak | pit 0.45 | pit 0.65 | Reached |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | `biped-dreamer-v4-s0` (source) | 0.81 | 17 | 13 | 2 | 0 | 19 | 20 | 1 | 0 | L6 |
+  | `biped-dreamer-v4-long-s0` | +1.63 | 19 | 17 | **18** | **4** | 20 | 18 | **20** | **17** | L7 at +757k |
+  | `biped-tdmpc2-v4-long-s1` | — | | | | | | | | | pending |
+
+  Successes / 20. The first level 7 crossings. Pits are never trained on; learning
+  deep gaps (L6–L7) transferred to them almost completely.
 - Highlight videos: `data/highlights/`.
 
 # v2 course
