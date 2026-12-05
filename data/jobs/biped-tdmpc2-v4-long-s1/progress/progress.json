@@ -41,9 +41,5 @@
     "complete": false,
     "efficiency_weight": 0.0
   },
-  "latest": {
-    "steps": 1572864,
-    "episode_return": 18.91380307675263,
-    "successes": 1
-  }
+  "latest": {}
 }

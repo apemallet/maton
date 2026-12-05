@@ -1,0 +1,13 @@
+{
+  "checkpoint": "final",
+  "level": 7,
+  "seed": 1000,
+  "episodes": 20,
+  "env": {
+    "randomize_friction": 0.0,
+    "randomize_mass": 0.0,
+    "randomize_strength": 0.0,
+    "randomize_gravity": 0.0
+  },
+  "mpc": false
+}
