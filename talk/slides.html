@@ -233,7 +233,12 @@
     <span class="chip"><i class="c-accent"></i>promote: 4 of the last 10</span>
     <span class="chip"><i class="c-walker"></i>evaluate: 10 unseen courses per level</span>
   </div>
-  <aside class="notes">Each 1 m slot independently draws a block, a gap or flat floor. A clear run-out before the finish means a lunge over the last obstacle cannot win. Evaluation uses course seeds never seen in training: that's the zero-shot test.</aside>
+  <aside class="notes">
+    <p>So how do we actually train on obstacle courses? With a curriculum: the walker starts on flat ground and only moves up a level once it has earned it. Every course is the same 8 m: a 1 m start, six 1 m slots that each randomly get a block, a step, a gap or nothing, and then a 1 m clear run-out. That run-out matters: the walker has to cross the finish line upright, so lunging over the last obstacle and collapsing doesn't count.</p>
+    <p>The levels climb from flat ground, through blocks and steps, to trenches and finally deep gaps you can't climb out of: fall in and the episode is over.</p>
+    <p>Promotion is earned: the walker needs 15 finishes in its last 20 episodes on a level, so it moves up on a sustained success rate rather than a lucky streak. And a quarter of training episodes go back to an earlier level, so it doesn't forget how to handle easier terrain.</p>
+    <p>For evaluation we use courses it never trained on: 20 per level, and the same 20 for every learner, so they all face identical courses. That's the zero-shot test behind our research question.</p>
+  </aside>
 </section>
 
 <!-- ============================================================ learners -->
@@ -293,7 +298,12 @@
     <span class="chip"><i class="c-sac"></i>RTX 3080 · 0.3 h</span>
     <span class="chip"><i class="c-ppo"></i>RTX 3080 · 0.2 h</span>
   </div>
-  <aside class="notes">Two axes of comparison. Model-free vs world model. Within world models: Dreamer uses the model to train a policy offline; TD-MPC2 uses it online to plan every action. SAC is TD-MPC2's model-free twin: same replay, seeding and update ratio. Every learner gets the same 524k environment transitions; wall-clock and hardware are on the bottom row.</aside>
+  <aside class="notes">
+    <p>Here are the four learners, along two axes. On the left, two that learn a world model; on the right, two that are model-free.</p>
+    <p>One thing all four have in common: our actions are continuous, four joint targets, so we can't do what DQN does and pick the action with the highest Q-value from a list. Instead every learner has an actor, a network that outputs the action directly, alongside some kind of critic that learns how good things are.</p>
+    <p>The world models differ in how they use the model. DreamerV3 learns a simulator and practises inside it: its policy trains entirely on imagined experience. TD-MPC2 learns a short-range predictor and uses it to think a few steps ahead before every single move. On the model-free side, SAC is TD-MPC2's twin with the model and planner taken out, and PPO is the cheap, widely used baseline.</p>
+    <p>To keep it fair, every learner gets exactly the same number of environment steps. The bottom row shows what hardware each ran on and how long it took.</p>
+  </aside>
 </section>
 
 <!-- ============================================================ Dreamer -->
@@ -424,7 +434,12 @@
       </svg>
     </div>
   </div>
-  <aside class="notes">Recap from our DreamerV3 talk, same numbering. Here x is the 53-float observation (joint angles, velocities, foot contacts, lidar) instead of an image. The world model trains on real replay: sequence model, encoder, reward, continue and decoder heads. Then the actor and critic learn entirely in imagination: start from replayed states, roll the dynamics forward 15 steps under the actor, score with predicted rewards plus the critic at the horizon. Upstream DreamerV3, shrunk to train on a laptop CPU.</aside>
+  <aside class="notes">
+    <p>This is a quick recap of DreamerV3 from our previous talk, with the same numbering, except that x is now our 53-number observation instead of an image.</p>
+    <p>First, the world model trains on real experience from the replay buffer. The sequence model carries a memory, h, from step to step. The encoder turns each observation into a compact state, z. The dynamics predictor learns to guess that z without seeing the observation, and that's what lets Dreamer dream. Then there are heads that predict the reward, whether the episode continues, meaning the walker hasn't fallen or finished, and a decoder that reconstructs the observation. Having to redraw its input is what forces the model to capture what's actually going on.</p>
+    <p>Second, the actor and critic learn entirely inside the dream. Starting from real states taken from replay, the model imagines 15 steps ahead under the actor and scores them with predicted rewards, plus the critic's estimate of what comes after. Neither the actor nor the critic ever touches the real environment.</p>
+    <p>And when Dreamer actually walks, it just runs the actor: the world model isn't consulted at all. Keep that in mind, because it's the key contrast with the next slide.</p>
+  </aside>
 </section>
 
 <!-- ============================================================ TD-MPC2 -->
@@ -486,7 +501,12 @@
       <path d="M384 312 V250" stroke="var(--dim)" stroke-width="1.5" stroke-dasharray="3 5"/>
     </g>
   </svg>
-  <aside class="notes">Compared with Dreamer: no decoder, and the model is used to plan at every step rather than to train a policy in imagination. Encoder maps the observation to a normalised latent. A latent dynamics model rolls forward three steps under candidate actions; heads predict reward, value (5-critic ensemble) and a policy prior. Training: latent consistency + reward + value + termination losses. Acting: MPPI. Sample action sequences, score them in imagination, refit a Gaussian on the elites six times, execute the first action, repeat next step. Click to reveal the planner.</aside>
+  <aside class="notes">
+    <p>It's tempting to think of TD-MPC2 as DreamerV3 with the decoder removed. That's part of it, but the bigger difference is how it uses the model. Dreamer trains a policy inside its model and then acts without it. TD-MPC2 plans with its model at every single step, and that's the MPC in the name, model-predictive control, which comes from robotics.</p>
+    <p>The world model is simpler than Dreamer's. An encoder maps the observation to a latent state z, 512 numbers kept normalised. A dynamics model predicts the next z given an action, with no recurrence and no randomness. Heads predict the reward, the value through an ensemble of five Q-functions, and a policy prior. Without a decoder, it learns its latent by self-prediction: the predicted next z has to match what the encoder produces for the real next observation, while also predicting reward and value. So the latent keeps only what matters for reward and value, not everything needed to redraw the input.</p>
+    <p>(Click.) Now the planner. Every step it samples 512 candidate action sequences, three steps long, plus 24 suggested by the policy. It imagines each one, scores it with the predicted rewards plus the Q-value at the end, keeps the best 64, and refits toward them, six times over. Then it executes only the first action and plans again from scratch at the next step. The policy is just a source of good guesses for the planner.</p>
+    <p>Its Q-functions learn with ordinary TD targets from replay, just like SAC, which is why SAC is its model-free twin on the next slide.</p>
+  </aside>
 </section>
 
 <!-- ============================================================ model-free -->
@@ -529,7 +549,11 @@
       </svg>
     </div>
   </div>
-  <aside class="notes">SAC is the proposal's model-free counterpart to TD-MPC2: both run on one off-policy driver with identical replay (on device), seeding and update ratio, so the only difference is the learner. PPO is the cheap, scalable on-policy baseline.</aside>
+  <aside class="notes">
+    <p>Now our two model-free baselines, which learn to act directly from experience without any model of the world.</p>
+    <p>SAC, soft actor-critic, is the closest to DQN. Eight walkers fill a replay buffer. Two critics, Q1 and Q2, learn Q-values with TD targets just like DQN, and we take the smaller of the two to avoid overestimating, the same idea as Double DQN. Because our actions are continuous, there's no maximum over a list of actions to take. Instead the actor trains on states sampled from replay: it proposes an action, the critics score it, and the actor follows the gradient of Q uphill. That's the arrow from Q to the actor. When it actually walks, the actor alone decides; the critics aren't consulted. The "soft" part is the entropy bonus, alpha, a reward for staying somewhat random. It drives exploration, and its weight is tuned automatically. SAC runs on the exact same driver as TD-MPC2, with the same replay, seeding and one update per step, so comparing the two isolates the world model and the planner.</p>
+    <p>PPO comes from the other family, policy gradients. Sixteen walkers each run for 128 steps, and at every step each one asks the current policy for its own action, sampled with a little noise for exploration. That's 2,048 decisions, all from the same frozen policy. Then GAE works out for each action how much better it turned out than the critic expected. It blends the one-step TD error, which trusts the critic, with the rewards that actually followed, which are noisy, and lambda = 0.95 sets the mix. Then four passes of the clipped update make good actions more likely, but the clipping stops the policy from moving too far from the one that collected the data; that's the "proximal" in PPO. Finally, the data is thrown away. That makes PPO simple and stable, but hungry for experience, which matters when every learner gets the same budget.</p>
+  </aside>
 </section>
 
 <!-- ============================================================ results: same course -->
