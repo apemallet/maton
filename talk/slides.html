@@ -207,7 +207,13 @@
       </div>
     </div>
   </div>
-  <aside class="notes">Progress is a potential difference, so the return telescopes to roughly k·L·P at the end: no reward farming by rocking back and forth. Multiplying progress by posture P means falling forfeits progress already earned, and getting back up restores it. The work term (mechanical work over body weight) only switches on in the efficiency level of No Man's Land.</aside>
+  <aside class="notes">
+    <p>Now on to the reward function. As usual, the agent maximises its discounted return, with gamma around 0.99. The reward itself is built from a few components.</p>
+    <p>First is progress. We define a potential, Phi: how far along the course the walker is, times 20, times its posture score P, so it only counts fully while the walker is tall and upright. The progress reward is the change in Phi from the previous step to this one. Moving forward is positive, moving backwards is negative. Because it's a difference, the total over an episode just adds up to wherever the walker ended, so it can't farm reward by rocking back and forth. And because posture is inside Phi, falling over takes back the progress it had earned, and getting back up gives it back.</p>
+    <p>Next is a small posture bonus for staying tall and upright: at most 0.1 per second, so about 2 over a whole episode, next to 160 for walking the full 8 m. It keeps an early signal to stay on its feet. Crawling is already handled by Phi, since a crawling walker scores almost no progress. We learned to keep this bonus small: when it was ten times bigger, PPO just learned to stand still and collect it.</p>
+    <p>Effort is a tiny penalty on how hard the motors push: the squared motor torque, averaged over the four joints, which discourages slamming them at full strength.</p>
+    <p>Finally, crossing the finish line upright earns a bonus of 25. Crossing it fallen ends the episode as a failure with no bonus, so diving over the line doesn't pay. The last term, work, is the mechanical energy the motors spend, relative to body weight. It's only switched on in a separate efficiency level, so it is zero in every run we're showing today.</p>
+  </aside>
 </section>
 
 <!-- ============================================================ curriculum -->
