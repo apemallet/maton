@@ -1,0 +1,18 @@
+{
+  "steps": 1572864,
+  "complete": true,
+  "updates": 49136,
+  "episodes": 7509,
+  "seconds": 5836.042704134001,
+  "checkpoint": "data/jobs/biped-dreamer-v4-long-s0/progress/dreamer.pkl",
+  "upstream_commit": "e01491fad6434b2245a3b8ca201dd7faedcc458c",
+  "curriculum": {
+    "level": 6,
+    "name": "treacherous-terrain",
+    "successes": 7,
+    "successes_required": 15,
+    "window": 20,
+    "complete": false,
+    "efficiency_weight": 0.0
+  }
+}

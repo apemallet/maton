@@ -1,0 +1,33 @@
+{
+  "job": "biped-dreamer-v4-long-s0",
+  "algorithm": "dreamer",
+  "training_fingerprint": "6f9fd70e154c235b01c9f4a9f7bfb25fa3d62d7d2afc867608807d5642d7eb29",
+  "total": 1572864,
+  "steps": 1572864,
+  "complete": true,
+  "hours": 1.6273,
+  "sessions": [
+    {
+      "started": "2026-12-05T16:28:27+00:00",
+      "hours": 1.6273,
+      "steps": [
+        0,
+        1572864
+      ],
+      "machine": "wslOnix",
+      "device": "gpu",
+      "revision": "8709b4944485d7785fea5076803edf382a3481cb",
+      "dirty": true
+    }
+  ],
+  "curriculum": {
+    "level": 6,
+    "name": "treacherous-terrain",
+    "successes": 7,
+    "successes_required": 15,
+    "window": 20,
+    "complete": false,
+    "efficiency_weight": 0.0
+  },
+  "latest": {}
+}
