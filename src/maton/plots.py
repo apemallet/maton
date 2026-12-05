@@ -1,8 +1,10 @@
-"""Training curves: episode return and curriculum level against environment transitions."""
+"""Training curves (return and curriculum level against transitions) and multi-seed
+evaluation comparisons."""
 
 import csv
 import json
 from pathlib import Path
+import re
 
 import numpy as np
 
@@ -119,13 +121,157 @@ def plot_curve(curve: dict, output: Path) -> Path:
     return output
 
 
+# ----- multi-seed comparison ------------------------------------------------------------
+LEARNERS = {"dreamer": "DreamerV3", "tdmpc2": "TD-MPC2", "sac": "SAC", "ppo": "PPO"}
+NO_MPC = "TD-MPC2 (no MPC)"
+ORDER = ("DreamerV3", "TD-MPC2", NO_MPC, "SAC", "PPO")
+SUITES = {"id": "ID levels 1–7", "ood-physics": "OOD physics", "ood-nml": "OOD NML terrain"}
+# Reference categorical slots 1-5 (light), in fixed order: color follows the learner.
+COLORS: dict[str, str] = dict(zip(ORDER, ("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac")))
+
+
+def suite(evaluation: str) -> str | None:
+    """`level-N` is in-distribution; `ood-nml-*` held-out terrain; other `ood-*` physics."""
+    if re.fullmatch(r"level-[1-7]", evaluation):
+        return "id"
+    if evaluation.startswith("ood-nml-"):
+        return "ood-nml"
+    return "ood-physics" if evaluation.startswith("ood-") else None
+
+
+def seed_results(jobs: Path, patterns: list[str]) -> list[dict]:
+    """One row per (learner, finished job): mean success rate per suite, seed, and hours,
+    from `eval/` plus `train/` (or shared `progress/`). Jobs without evaluations are skipped."""
+    rows = []
+    folders = sorted({folder for pattern in patterns for folder in jobs.glob(pattern)})
+    for folder in folders:
+        # Published train/ is local to the machine that built it; shared jobs carry progress/.
+        train = next((d for d in (folder / "train", folder / "progress") if (d / "run.json").is_file()), None)
+        evaluations = folder / "eval"
+        if train is None or not evaluations.is_dir():
+            continue
+        run = json.loads((train / "run.json").read_text(encoding="utf-8"))
+        progress = train / "progress.json"
+        hours = json.loads(progress.read_text(encoding="utf-8"))["hours"] if progress.is_file() else None
+        rates: dict[str, dict[str, list[float]]] = {}
+        for summary in sorted(evaluations.glob("*/summary.json")):
+            name = summary.parent.name
+            learner: str = LEARNERS.get(run["algorithm"]) or run["algorithm"]
+            if name.startswith("nompc-"):
+                learner, name = NO_MPC, name.removeprefix("nompc-")
+            if (group := suite(name)) is not None:
+                rate = json.loads(summary.read_text(encoding="utf-8"))["success_rate"]
+                rates.setdefault(learner, {}).setdefault(group, []).append(float(rate))
+        for learner, groups in rates.items():
+            rows.append(dict(learner=learner, job=folder.relative_to(jobs).as_posix(), seed=run["seed"],
+                             hours=hours, rates={group: float(np.mean(values)) for group, values in groups.items()}))
+    return rows
+
+
+def aggregate(rows: list[dict]) -> dict[str, dict[str, list[float]]]:
+    """learner -> suite (and "hours") -> per-seed values, learners in ORDER."""
+    result: dict[str, dict[str, list[float]]] = {}
+    for learner in [*ORDER, *sorted({row["learner"] for row in rows} - set(ORDER))]:
+        mine = sorted((row for row in rows if row["learner"] == learner), key=lambda row: row["seed"])
+        if mine:
+            result[learner] = {group: [row["rates"][group] for row in mine if group in row["rates"]]
+                               for group in SUITES}
+            result[learner]["hours"] = [row["hours"] for row in mine if row["hours"] is not None]
+            result[learner]["seeds"] = [row["seed"] for row in mine]
+    return result
+
+
+def _spread(values: list[float], percent: bool) -> str:
+    if not values:
+        return "–"
+    shown = (lambda v: f"{v:.0%}") if percent else (lambda v: f"{v:.2f}")
+    mean = shown(float(np.mean(values)))
+    return mean if len(values) == 1 else f"{mean} ({shown(min(values))}–{shown(max(values))})"
+
+
+def comparison_table(summary: dict[str, dict[str, list[float]]]) -> str:
+    """Markdown: mean success rate (min–max over seeds) per suite, and training hours."""
+    header = ["Learner", "Seeds", *SUITES.values(), "Hours"]
+    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    for learner, values in summary.items():
+        seeds = ", ".join(f"s{int(seed)}" for seed in values["seeds"])
+        hours = "same run" if learner == NO_MPC else _spread(values["hours"], percent=False)
+        cells = [learner, seeds, *(_spread(values[group], percent=True) for group in SUITES), hours]
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def plot_comparison(summary: dict[str, dict[str, list[float]]], output: Path) -> Path:
+    """Grouped bars of mean success rate per suite, with every seed as a dot."""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+    from matplotlib.ticker import PercentFormatter
+
+    learners = list(summary)
+    figure = Figure(figsize=(8, 4.6), dpi=150, facecolor=SURFACE)
+    FigureCanvasAgg(figure)
+    axes = figure.subplots()
+    width = 0.8 / max(len(learners), 1)
+    labelled: set[str] = set()
+    for index, learner in enumerate(learners):
+        color = COLORS.get(learner, MUTED)
+        for position, group in enumerate(SUITES):
+            values = summary[learner][group]
+            if not values:
+                continue
+            x = position - 0.4 + width * (index + 0.5)
+            axes.bar(x, np.mean(values), width * 0.86, color=color, alpha=0.3, linewidth=0,
+                     label=None if learner in labelled else learner)
+            labelled.add(learner)
+            axes.scatter(np.full(len(values), x), values, s=30, color=color, edgecolors=SURFACE,
+                         linewidths=1.2, zorder=3)
+    axes.set_xticks(range(len(SUITES)), list(SUITES.values()))
+    axes.set_ylim(0, 1.02)
+    axes.yaxis.set_major_formatter(PercentFormatter(1.0))
+    axes.set_ylabel("Success rate (bar: mean; dots: seeds)", color=MUTED, fontsize=10)
+    axes.set_facecolor(SURFACE)
+    axes.grid(axis="y", color=GRID, lw=0.8)
+    axes.set_axisbelow(True)
+    for side in ("top", "right"):
+        axes.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        axes.spines[side].set_color(GRID)
+    axes.tick_params(colors=MUTED, labelsize=9, length=0)
+    axes.legend(frameon=False, fontsize=9, labelcolor=INK, ncols=min(len(learners), 5),
+                loc="upper left", bbox_to_anchor=(0, -0.1))
+    seeds = max((len(values["seeds"]) for values in summary.values()), default=0)
+    axes.set_title(f"Zero-shot generalization across seeds (up to {seeds} per learner)",
+                   loc="left", color=INK, fontsize=13, fontweight="bold")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(output, facecolor=SURFACE, bbox_inches="tight")
+    return output
+
+
+def compare(patterns: list[str], output: Path, jobs: Path = Path("data/jobs")) -> str:
+    """Write `report.md` and `comparison.png` for the finished jobs matching `patterns`."""
+    summary = aggregate(seed_results(jobs, patterns))
+    if not summary:
+        raise SystemExit(f"No finished evaluations under {jobs} match {patterns}")
+    table = comparison_table(summary)
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "report.md").write_text(table, encoding="utf-8")
+    plot_comparison(summary, output / "comparison.png")
+    return table
+
+
 def main() -> None:
     import argparse
     import tempfile
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--train", type=Path, required=True, help="Published train/ (or progress/) directory")
-    parser.add_argument("--output", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--train", type=Path, help="Published train/ (or progress/) directory: training curve")
+    source.add_argument("--compare", nargs="+", metavar="JOB_GLOB",
+                        help="Job name globs under data/jobs (e.g. 'biped-*-v4-s*'): multi-seed report")
+    parser.add_argument("--output", type=Path, required=True, help="Plot path, or report directory with --compare")
     args = parser.parse_args()
+    if args.compare:
+        print(compare(args.compare, args.output), end="")
+        return
     # Stage beside the destination; publish only a complete image.
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".plot-", dir=args.output.parent) as temporary:

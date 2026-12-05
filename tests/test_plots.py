@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from maton.plots import plot_training, training_curve
+from maton.plots import aggregate, compare, plot_training, seed_results, suite, training_curve
 
 LEVEL = {"level": 1, "name": "x", "successes": 0, "successes_required": 5, "complete": False}
 
@@ -53,3 +53,43 @@ def test_curve_heatmap(tmp_path):
     curve = dict(job='x', levels=['flat', 'blocks'], settings=dict(every=1, episodes=10, seed=0),
                  checkpoints=[dict(steps=1000, success_rate=[0.5, 0.0]), dict(steps=2000, success_rate=[1.0, 0.3])])
     assert plot_curve(curve, tmp_path / 'curve.png').stat().st_size > 0
+
+
+def fake_job(jobs, name, algorithm, seed, hours, rates):
+    folder = jobs / name
+    (folder / "train").mkdir(parents=True)
+    (folder / "train/run.json").write_text(json.dumps({"algorithm": algorithm, "seed": seed}))
+    (folder / "train/progress.json").write_text(json.dumps({"hours": hours}))
+    for evaluation, rate in rates.items():
+        (folder / "eval" / evaluation).mkdir(parents=True)
+        (folder / "eval" / evaluation / "summary.json").write_text(json.dumps({"success_rate": rate}))
+
+
+def test_multi_seed_report_groups_learners_suites_and_skips_unfinished_jobs(tmp_path):
+    jobs = tmp_path / "jobs"
+    fake_job(jobs, "biped-tdmpc2-v4-s0", "tdmpc2", 0, 2.0,
+             {"level-1": 1.0, "level-2": 0.5, "ood-low-gravity": 0.25, "ood-nml-wide": 0.0,
+              "nompc-level-1": 0.5, "nompc-ood-nml-wide": 0.1})
+    fake_job(jobs, "biped-tdmpc2-v4-s1", "tdmpc2", 1, 4.0, {"level-1": 0.5, "ood-low-gravity": 0.75})
+    fake_job(jobs, "biped-ppo-v4-s0", "ppo", 0, 0.5, {"level-7": 0.2, "curriculum-01050000": 1.0})
+    (jobs / "biped-sac-v4-s0/train").mkdir(parents=True)  # still training: no eval/ yet
+    (jobs / "biped-tdmpc2-v4-s1/train").rename(jobs / "biped-tdmpc2-v4-s1/progress")  # shared, not built here
+    assert [suite(name) for name in ("level-3", "ood-heavy-weak", "ood-nml-medium", "hard-final")] == [
+        "id", "ood-physics", "ood-nml", None]
+    rows = seed_results(jobs, ["biped-*-v4-s*"])
+    summary = aggregate(rows)
+    assert list(summary) == ["TD-MPC2", "TD-MPC2 (no MPC)", "PPO"]
+    assert summary["TD-MPC2"]["id"] == [0.75, 0.5] and summary["TD-MPC2"]["ood-physics"] == [0.25, 0.75]
+    assert summary["TD-MPC2"]["ood-nml"] == [0.0] and summary["TD-MPC2"]["hours"] == [2.0, 4.0]
+    assert summary["TD-MPC2 (no MPC)"] == {"id": [0.5], "ood-physics": [], "ood-nml": [0.1],
+                                            "hours": [2.0], "seeds": [0]}
+    assert summary["PPO"]["id"] == [0.2]  # non-suite evaluations are ignored
+    table = compare(["biped-*-v4-s*"], tmp_path / "report", jobs)
+    lines = table.splitlines()
+    assert lines[0].startswith("| Learner | Seeds |") and len(lines) == 2 + 3
+    assert "| TD-MPC2 | s0, s1 | 62% (50%–75%) | 50% (25%–75%) | 0% | 3.00 (2.00–4.00) |" in table
+    assert "| TD-MPC2 (no MPC) | s0 | 50% | – | 10% | same run |" in table
+    assert (tmp_path / "report/report.md").read_text() == table
+    assert (tmp_path / "report/comparison.png").stat().st_size > 0
+    with pytest.raises(SystemExit):
+        compare(["biped-*-v9-s*"], tmp_path / "empty", jobs)
