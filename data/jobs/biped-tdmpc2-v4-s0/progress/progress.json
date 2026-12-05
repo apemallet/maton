@@ -1,0 +1,33 @@
+{
+  "job": "biped-tdmpc2-v4-s0",
+  "algorithm": "tdmpc2",
+  "training_fingerprint": "3e6452894727fa6c0f29f118bdc682e0ad98cca26c092c4aa10eb3231727a522",
+  "total": 786432,
+  "steps": 786432,
+  "complete": true,
+  "hours": 1.8263,
+  "sessions": [
+    {
+      "started": "2026-12-05T02:19:02+00:00",
+      "hours": 1.8263,
+      "steps": [
+        0,
+        786432
+      ],
+      "machine": "wslOnix",
+      "device": "gpu",
+      "revision": "2fc6397ef5f2e38c2037c4386f87ca8a1212bbb0",
+      "dirty": true
+    }
+  ],
+  "curriculum": {
+    "level": 3,
+    "name": "larger-blocks",
+    "successes": 7,
+    "successes_required": 15,
+    "window": 20,
+    "complete": false,
+    "efficiency_weight": 0.0
+  },
+  "latest": {}
+}
