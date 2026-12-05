@@ -352,7 +352,7 @@ def compare(patterns: list[str], output: Path, jobs: Path = Path("data/jobs")) -
     table = ("## By suite\n\n" + comparison_table(summary) + "\n## By evaluation\n\n"
              + evaluation_table(rows) + f"\nΔ: mean per-seed change from nominal `{BASELINE}`, in percentage points.\n")
     output.mkdir(parents=True, exist_ok=True)
-    (output / "report.md").write_text(table, encoding="utf-8")
+    (output / "report.md").write_text(table, encoding="utf-8", newline="\n")  # LF on Windows too
     plot_comparison(summary, output / "comparison.png")
     return table
 
