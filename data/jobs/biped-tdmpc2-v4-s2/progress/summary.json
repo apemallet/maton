@@ -1,0 +1,46 @@
+{
+  "algorithm": "tdmpc2",
+  "steps": 786432,
+  "complete": true,
+  "updates": 786432,
+  "episodes": 4588,
+  "seed_steps": 2560,
+  "seconds": 6567.397989297009,
+  "session_steps_per_second": 119.7478820115634,
+  "last": {
+    "steps": 786432,
+    "updates": 786432,
+    "episodes": 4588,
+    "episode_return": 86.56583899496182,
+    "successes": 4,
+    "steps_per_second": 119.7639567173673,
+    "curriculum": {
+      "level": 4,
+      "name": "shallow-trenches",
+      "successes": 8,
+      "successes_required": 15,
+      "window": 20,
+      "complete": false,
+      "efficiency_weight": 0.0
+    },
+    "consistency_loss": 0.0010099931882905366,
+    "grad_norm": 0.7142413689289242,
+    "pi_loss": -0.32581105548888445,
+    "pi_scale": 76.9727166891098,
+    "pi_scaled_entropy": 21.84339313954115,
+    "reward_loss": 0.6988598003517836,
+    "td_target": 52.1177312284708,
+    "termination_loss": 0.0016025914403599018,
+    "total_loss": 0.13736695342231542,
+    "value_loss": 0.4567851545289159
+  },
+  "curriculum": {
+    "level": 4,
+    "name": "shallow-trenches",
+    "successes": 8,
+    "successes_required": 15,
+    "window": 20,
+    "complete": false,
+    "efficiency_weight": 0.0
+  }
+}

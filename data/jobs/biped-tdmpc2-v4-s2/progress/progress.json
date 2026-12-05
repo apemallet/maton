@@ -1,0 +1,37 @@
+{
+  "job": "biped-tdmpc2-v4-s2",
+  "algorithm": "tdmpc2",
+  "training_fingerprint": "0e24c565e396996173571a7d8c42f8cf4b7598049add10f5b8fc2c4022cb6c6b",
+  "total": 786432,
+  "steps": 786432,
+  "complete": true,
+  "hours": 1.8284,
+  "sessions": [
+    {
+      "started": "2026-12-05T13:47:07+00:00",
+      "hours": 1.8284,
+      "steps": [
+        0,
+        786432
+      ],
+      "machine": "wslOnix",
+      "device": "gpu",
+      "revision": "9f6236e0667ccb40e6a2d850971d973c5635caed",
+      "dirty": true
+    }
+  ],
+  "curriculum": {
+    "level": 4,
+    "name": "shallow-trenches",
+    "successes": 8,
+    "successes_required": 15,
+    "window": 20,
+    "complete": false,
+    "efficiency_weight": 0.0
+  },
+  "latest": {
+    "steps": 786432,
+    "episode_return": 86.56583899496182,
+    "successes": 4
+  }
+}
