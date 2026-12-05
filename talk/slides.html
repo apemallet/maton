@@ -445,66 +445,73 @@
 <!-- ============================================================ TD-MPC2 -->
 <section data-section="TD-MPC2">
   <p class="kicker in" style="color:var(--tdmpc2)">TD-MPC2 · Hansen et al. 2024</p>
-  <h2 class="in">Plan in a learned latent space, with no decoder</h2>
-  <svg viewBox="0 0 1128 440" class="diagram in">
-    <defs>
-      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--muted)"/></marker>
-      <marker id="ahc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--tdmpc2)"/></marker>
-      <marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--wm-act)"/></marker>
-    </defs>
-    <!-- world model row -->
-    <text x="0" y="16" class="lbl">WORLD MODEL</text>
-    <rect x="0" y="70" width="96" height="64" class="node"/><text x="48" y="99" text-anchor="middle">obs</text><text x="48" y="120" text-anchor="middle" class="lbl">53</text>
-    <path d="M130 64 L210 82 V122 L130 140 Z" fill="var(--tdmpc2)" fill-opacity=".14" stroke="var(--tdmpc2)" stroke-width="2"/><text x="168" y="108" text-anchor="middle">h</text>
-    <text x="170" y="164" text-anchor="middle" class="lbl">encoder</text>
-    <path d="M96 102 H128" class="edge" marker-end="url(#ah)"/>
-    <path d="M210 102 H246" class="edge" marker-end="url(#ah)"/>
-    <g fill="var(--tdmpc2)" fill-opacity=".14" stroke="var(--tdmpc2)" stroke-width="2">
-      <rect x="248" y="64" width="76" height="76" rx="10"/>
-      <rect x="508" y="64" width="76" height="76" rx="10" stroke-dasharray="5 4"/>
-      <rect x="768" y="64" width="76" height="76" rx="10" stroke-dasharray="5 4"/>
-      <rect x="1028" y="64" width="76" height="76" rx="10" stroke-dasharray="5 4"/>
-    </g>
-    <text x="286" y="109" text-anchor="middle" style="font-size:20px">z₀</text><text x="546" y="109" text-anchor="middle" style="font-size:20px">z₁</text>
-    <text x="806" y="109" text-anchor="middle" style="font-size:20px">z₂</text><text x="1066" y="109" text-anchor="middle" style="font-size:20px">z₃</text>
-    <g>
-      <rect x="386" y="80" width="62" height="44" class="node" style="stroke:var(--tdmpc2)"/><text x="417" y="108" text-anchor="middle">d</text>
-      <rect x="646" y="80" width="62" height="44" class="node" style="stroke:var(--tdmpc2)"/><text x="677" y="108" text-anchor="middle">d</text>
-      <rect x="906" y="80" width="62" height="44" class="node" style="stroke:var(--tdmpc2)"/><text x="937" y="108" text-anchor="middle">d</text>
-      <path d="M324 102 H384 M448 102 H506 M584 102 H644 M708 102 H766 M844 102 H904 M968 102 H1026" class="flow" stroke="var(--tdmpc2)" marker-end="url(#ahc)"/>
-    </g>
-    <!-- actions -->
-    <g>
-      <text x="417" y="30" text-anchor="middle" style="fill:var(--wm-act)">a₀</text><text x="677" y="30" text-anchor="middle" style="fill:var(--wm-act)">a₁</text><text x="937" y="30" text-anchor="middle" style="fill:var(--wm-act)">a₂</text>
-      <path d="M417 38 V78 M677 38 V78 M937 38 V78" stroke="var(--wm-act)" stroke-width="2" marker-end="url(#aha)"/>
-    </g>
-    <!-- heads -->
-    <g class="lbl">
-      <path d="M546 140 V170 M806 140 V170 M1066 140 V170" class="edge"/>
-      <rect x="506" y="172" width="80" height="34" class="node"/><text x="546" y="194" text-anchor="middle" style="fill:var(--text); font-family:var(--head)">R</text>
-      <rect x="766" y="172" width="80" height="34" class="node"/><text x="806" y="194" text-anchor="middle" style="fill:var(--text); font-family:var(--head)">R</text>
-      <rect x="1026" y="172" width="80" height="34" class="node"/><text x="1066" y="194" text-anchor="middle" style="fill:var(--text); font-family:var(--head)">R + Q×5</text>
-      <path d="M286 140 V170" class="edge"/>
-      <rect x="246" y="172" width="80" height="34" class="node" style="stroke:var(--wm-act)"/><text x="286" y="194" text-anchor="middle" style="fill:var(--text); font-family:var(--head)">π prior</text>
-    </g>
-    <text x="676" y="232" text-anchor="middle" class="lbl">imagined rollout · horizon 3 · SimNorm latents (512)</text>
-    <!-- planner -->
-    <g class="fragment lift" data-fragment-index="1">
-      <text x="0" y="292" class="lbl">PLANNER · MPPI, EVERY STEP</text>
-      <rect x="0" y="312" width="216" height="76" class="node"/><text x="108" y="345" text-anchor="middle">sample</text><text x="108" y="370" text-anchor="middle" class="lbl">512 + 24 from π</text>
-      <rect x="276" y="312" width="216" height="76" class="node" style="stroke:var(--tdmpc2); stroke-width:2.5"/><text x="384" y="345" text-anchor="middle">imagine &amp; score</text><text x="384" y="370" text-anchor="middle" class="lbl">Σ R + γ³ Q</text>
-      <rect x="552" y="312" width="216" height="76" class="node"/><text x="660" y="345" text-anchor="middle">keep elites</text><text x="660" y="370" text-anchor="middle" class="lbl">top 64</text>
-      <rect x="828" y="312" width="140" height="76" class="node"/><text x="898" y="345" text-anchor="middle">refit μ, σ</text><text x="898" y="370" text-anchor="middle" class="lbl">×6</text>
-      <rect x="1012" y="312" width="116" height="76" class="node" style="stroke:var(--wm-act); stroke-width:2.5"/><text x="1070" y="345" text-anchor="middle">act</text><text x="1070" y="370" text-anchor="middle" class="lbl">first action</text>
-      <path d="M216 350 H274 M492 350 H550 M768 350 H826 M968 350 H1010" class="flow" stroke="var(--tdmpc2)" marker-end="url(#ahc)"/>
-      <path d="M898 388 V420 H108 V390" class="flow" stroke="var(--tdmpc2)" stroke-dasharray="6 5" marker-end="url(#ahc)"/>
-      <path d="M384 312 V250" stroke="var(--dim)" stroke-width="1.5" stroke-dasharray="3 5"/>
-    </g>
-  </svg>
+  <h2 class="in">Plan in a learned latent space</h2>
+  <div class="row" style="gap:22px; margin-top:-4px">
+    <div class="panel in" style="width:640px; flex:none; padding:14px 18px 6px">
+      <p class="tag">1 · World model <span class="dim">· trained on real replay</span></p>
+      <svg viewBox="0 0 640 370" class="diagram">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--muted)"/></marker>
+          <marker id="ahc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--tdmpc2)"/></marker>
+          <marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--wm-act)"/></marker>
+        </defs>
+        <text x="60" y="44" text-anchor="middle" class="math" style="font-size:22px">x<tspan dy="5" style="font-size:13px">0</tspan></text>
+        <path d="M28 56 H92 L78 92 H42 Z" fill="var(--tdmpc2)" fill-opacity=".14" stroke="var(--tdmpc2)" stroke-width="2"/><text x="60" y="80" text-anchor="middle" style="font-size:14px">enc</text>
+        <path d="M60 92 V146" class="edge" marker-end="url(#ah)"/>
+        <rect x="28" y="148" width="64" height="56" rx="10" fill="var(--tdmpc2)" fill-opacity=".14" stroke="var(--tdmpc2)" stroke-width="2"/><text x="60" y="183" text-anchor="middle" style="font-size:20px">z₀</text>
+        <text x="230" y="44" text-anchor="middle" class="math" style="font-size:22px">x<tspan dy="5" style="font-size:13px">1</tspan></text>
+        <path d="M198 56 H262 L248 92 H212 Z" fill="var(--tdmpc2)" fill-opacity=".14" stroke="var(--tdmpc2)" stroke-width="2"/><text x="230" y="80" text-anchor="middle" style="font-size:14px">enc</text>
+        <path d="M230 92 V146" stroke="var(--dim)" stroke-width="1.8" stroke-dasharray="3 4" marker-end="url(#ah)"/><text x="238" y="128" class="lbl" style="font-size:18px">≈</text>
+        <rect x="198" y="148" width="64" height="56" rx="10" fill="var(--tdmpc2)" fill-opacity=".14" stroke="var(--tdmpc2)" stroke-width="2" stroke-dasharray="5 4"/><text x="230" y="183" text-anchor="middle" style="font-size:20px">z₁</text>
+        <text x="400" y="44" text-anchor="middle" class="math" style="font-size:22px">x<tspan dy="5" style="font-size:13px">2</tspan></text>
+        <path d="M368 56 H432 L418 92 H382 Z" fill="var(--tdmpc2)" fill-opacity=".14" stroke="var(--tdmpc2)" stroke-width="2"/><text x="400" y="80" text-anchor="middle" style="font-size:14px">enc</text>
+        <path d="M400 92 V146" stroke="var(--dim)" stroke-width="1.8" stroke-dasharray="3 4" marker-end="url(#ah)"/><text x="408" y="128" class="lbl" style="font-size:18px">≈</text>
+        <rect x="368" y="148" width="64" height="56" rx="10" fill="var(--tdmpc2)" fill-opacity=".14" stroke="var(--tdmpc2)" stroke-width="2" stroke-dasharray="5 4"/><text x="400" y="183" text-anchor="middle" style="font-size:20px">z₂</text>
+        <text x="570" y="44" text-anchor="middle" class="math" style="font-size:22px">x<tspan dy="5" style="font-size:13px">3</tspan></text>
+        <path d="M538 56 H602 L588 92 H552 Z" fill="var(--tdmpc2)" fill-opacity=".14" stroke="var(--tdmpc2)" stroke-width="2"/><text x="570" y="80" text-anchor="middle" style="font-size:14px">enc</text>
+        <path d="M570 92 V146" stroke="var(--dim)" stroke-width="1.8" stroke-dasharray="3 4" marker-end="url(#ah)"/><text x="578" y="128" class="lbl" style="font-size:18px">≈</text>
+        <rect x="538" y="148" width="64" height="56" rx="10" fill="var(--tdmpc2)" fill-opacity=".14" stroke="var(--tdmpc2)" stroke-width="2" stroke-dasharray="5 4"/><text x="570" y="183" text-anchor="middle" style="font-size:20px">z₃</text>
+        <rect x="121" y="158" width="48" height="36" class="node" style="stroke:var(--tdmpc2)"/><text x="145" y="182" text-anchor="middle">d</text>
+        <text x="145" y="120" text-anchor="middle" style="fill:var(--wm-act)">a₀</text><path d="M145 126 V156" stroke="var(--wm-act)" stroke-width="2" marker-end="url(#aha)"/>
+        <rect x="291" y="158" width="48" height="36" class="node" style="stroke:var(--tdmpc2)"/><text x="315" y="182" text-anchor="middle">d</text>
+        <text x="315" y="120" text-anchor="middle" style="fill:var(--wm-act)">a₁</text><path d="M315 126 V156" stroke="var(--wm-act)" stroke-width="2" marker-end="url(#aha)"/>
+        <rect x="461" y="158" width="48" height="36" class="node" style="stroke:var(--tdmpc2)"/><text x="485" y="182" text-anchor="middle">d</text>
+        <text x="485" y="120" text-anchor="middle" style="fill:var(--wm-act)">a₂</text><path d="M485 126 V156" stroke="var(--wm-act)" stroke-width="2" marker-end="url(#aha)"/>
+        <path d="M92 176 H119 M169 176 H196 M262 176 H289 M339 176 H366 M432 176 H459 M509 176 H536" class="flow" stroke="var(--tdmpc2)" marker-end="url(#ahc)"/>
+        <path d="M60 204 V224 M230 204 V224 M400 204 V224 M570 204 V224 M60 224 H570" class="edge"/>
+        <path d="M105 224 V256 M320 224 V256 M535 224 V256" class="edge" marker-end="url(#ah)"/>
+        <rect x="10" y="258" width="190" height="62" class="node"/><text x="105" y="284" text-anchor="middle">reward R</text><text x="105" y="307" text-anchor="middle" class="lbl">≈ real reward</text>
+        <rect x="225" y="258" width="190" height="62" class="node"/><text x="320" y="284" text-anchor="middle">value Q×5</text><text x="320" y="307" text-anchor="middle" class="lbl">TD target, like SAC</text>
+        <rect x="440" y="258" width="190" height="62" class="node" style="stroke:var(--wm-act)"/><text x="535" y="284" text-anchor="middle">policy π</text><text x="535" y="307" text-anchor="middle" class="lbl">maximise Q, like SAC</text>
+        <text x="320" y="356" text-anchor="middle" class="lbl">dashed z: predicted by d · ≈: must match enc of the real x</text>
+      </svg>
+    </div>
+    <div class="panel fill fragment lift" data-fragment-index="1" style="padding:14px 18px 6px">
+      <p class="tag">2 · Planner <span class="dim">· MPPI, every step</span></p>
+      <svg viewBox="0 0 440 410" class="diagram">
+        <text x="6" y="44" class="math" style="font-size:22px">x<tspan dy="5" style="font-size:13px">t</tspan></text>
+        <path d="M40 36 H68" class="edge" marker-end="url(#ah)"/>
+        <path d="M70 12 L130 24 V48 L70 60 Z" fill="var(--tdmpc2)" fill-opacity=".14" stroke="var(--tdmpc2)" stroke-width="2"/><text x="100" y="41" text-anchor="middle" style="font-size:14px">enc</text>
+        <path d="M130 36 H164" class="edge" marker-end="url(#ah)"/>
+        <rect x="166" y="8" width="60" height="56" rx="10" fill="var(--tdmpc2)" fill-opacity=".14" stroke="var(--tdmpc2)" stroke-width="2"/><text x="196" y="43" text-anchor="middle" style="font-size:20px">z</text>
+        <path d="M226 36 H286" class="edge" marker-end="url(#ah)"/>
+        <rect x="288" y="14" width="80" height="44" class="node" style="stroke:var(--wm-act)"/><text x="328" y="42" text-anchor="middle">π</text>
+        <path d="M196 64 V92" class="flow" stroke="var(--tdmpc2)" marker-end="url(#ahc)"/>
+        <path d="M328 58 V92" stroke="var(--wm-act)" stroke-width="2" marker-end="url(#aha)"/><text x="336" y="82" class="lbl" style="fill:var(--wm-act)">24 plans</text>
+        <rect x="40" y="94" width="360" height="50" class="node"/><text x="220" y="116" text-anchor="middle">sample</text><text x="220" y="136" text-anchor="middle" class="lbl">512 random + 24 from π</text>
+        <rect x="40" y="162" width="360" height="50" class="node" style="stroke:var(--tdmpc2); stroke-width:2.5"/><text x="220" y="184" text-anchor="middle">imagine &amp; score</text><text x="220" y="204" text-anchor="middle" class="lbl">roll d · Σ R + γ³ Q</text>
+        <rect x="40" y="230" width="360" height="50" class="node"/><text x="220" y="252" text-anchor="middle">keep elites</text><text x="220" y="272" text-anchor="middle" class="lbl">top 64</text>
+        <rect x="40" y="298" width="360" height="50" class="node"/><text x="220" y="320" text-anchor="middle">refit μ, σ</text><text x="220" y="340" text-anchor="middle" class="lbl">×6, back to sample</text>
+        <rect x="40" y="366" width="360" height="38" class="node" style="stroke:var(--wm-act); stroke-width:2.5"/><text x="220" y="391" text-anchor="middle">act: first action, then replan</text>
+        <path d="M220 144 V160 M220 212 V228 M220 280 V296 M220 348 V364" class="flow" stroke="var(--tdmpc2)" marker-end="url(#ahc)"/>
+        <path d="M40 323 H16 V119 H38" class="flow" stroke="var(--tdmpc2)" stroke-dasharray="6 5" marker-end="url(#ahc)"/>
+      </svg>
+    </div>
+  </div>
   <aside class="notes">
     <p>It's tempting to think of TD-MPC2 as DreamerV3 with the decoder removed. That's part of it, but the bigger difference is how it uses the model. Dreamer trains a policy inside its model and then acts without it. TD-MPC2 plans with its model at every single step, and that's the MPC in the name, model-predictive control, which comes from robotics.</p>
-    <p>The world model is simpler than Dreamer's. An encoder maps the observation to a latent state z, 512 numbers kept normalised. A dynamics model predicts the next z given an action, with no recurrence and no randomness. Heads predict the reward, the value through an ensemble of five Q-functions, and a policy prior. Without a decoder, it learns its latent by self-prediction: the predicted next z has to match what the encoder produces for the real next observation, while also predicting reward and value. So the latent keeps only what matters for reward and value, not everything needed to redraw the input.</p>
-    <p>(Click.) Now the planner. Every step it samples 512 candidate action sequences, three steps long, plus 24 suggested by the policy. It imagines each one, scores it with the predicted rewards plus the Q-value at the end, keeps the best 64, and refits toward them, six times over. Then it executes only the first action and plans again from scratch at the next step. The policy is just a source of good guesses for the planner.</p>
+    <p>The world model is simpler than Dreamer's. An encoder maps the observation to a latent state z, 512 numbers kept normalised. A dynamics model predicts the next z given an action, with no recurrence and no randomness. Heads predict the reward, the value through an ensemble of five Q-functions, and a policy prior. Without a decoder, it learns its latent by self-prediction: the predicted next z has to match what the encoder produces for the real next observation, while also predicting reward and value. So the latent keeps only what matters for reward and value, not everything needed to redraw the input. The policy prior learns like SAC's actor: it outputs actions the Q-functions score highly.</p>
+    <p>(Click.) Now the planner. Every step it samples 512 candidate action sequences, three steps long, plus 24 suggested by the policy. It imagines each one, scores it with the predicted rewards plus the Q-value at the end, keeps the best 64, and refits toward them, six times over. Then it executes only the first action and plans again from scratch at the next step. The policy is just a source of good guesses for the planner. Whatever the planner does goes into replay, and that's what the left side trains on.</p>
     <p>Its Q-functions learn with ordinary TD targets from replay, just like SAC, which is why SAC is its model-free twin on the next slide.</p>
   </aside>
 </section>
