@@ -405,7 +405,8 @@ function pendingImages() {
    </canvas>
    Plays each trace (rendering.trace_episode) in turn, fading between them; the camera follows the torso.
    data-level replaces the caption's "level N" (held-out courses). data-still: the first trace's whole course,
-   at true scale, frozen at the start (x from data-from to data-to metres, z down to data-floor; finish flag at data-finish). */
+   at true scale, frozen at the start (x from data-from to data-to metres, z down to data-floor; finish flag at data-finish).
+   In a .frame, a `.label[data-live]` and `.verdict[data-live]` follow the run that is playing: learner, level, outcome. */
 function mediaJSON(path) {
   const element = [...document.querySelectorAll('script[data-media]')].find(s => s.dataset.media === path);
   return element ? JSON.parse(element.textContent) : null;
@@ -425,7 +426,23 @@ function walkerReplay(canvas) {
   // data-bleed: cover the whole slide and run to the screen edges (letterboxing), so nothing is clipped;
   // the scene keeps the layout of its own box, the bottom `height` px of the slide
   const bleed = canvas.hasAttribute('data-bleed'), base = parseFloat(canvas.style.height) || 400;
-  let index = 0, t0 = null, last = null, cam = null, w = 0, h = 0, ex = 0, ey = 0, oy = 0;
+  let index = 0, t0 = null, last = null, cam = null, w = 0, h = 0, ex = 0, ey = 0, oy = 0, shown = -1;
+  const liveLabel = canvas.closest('.frame')?.querySelector('.label[data-live]');
+  const liveVerdict = canvas.closest('.frame')?.querySelector('.verdict[data-live]');
+  const keys = [['DreamerV3', 'dreamer'], ['TD-MPC2', 'tdmpc2'], ['SAC', 'sac'], ['PPO', 'ppo']];
+  function live() {
+    shown = index;
+    const { label, level, trace } = runs[index], e = trace.episode;
+    const key = keys.find(([name]) => label.startsWith(name))?.[1];
+    if (liveLabel) {
+      liveLabel.className = `label${key ? ` c-${key}` : ''}`;
+      liveLabel.innerHTML = `${key ? '<span class="dot"></span>' : ''}<span style="color:var(--text)">${[label, level || (e.level && `L${e.level}`)].filter(Boolean).join(' · ')}</span>`;
+    }
+    if (liveVerdict) {
+      liveVerdict.className = `verdict ${e.success ? 'c-good' : 'c-bad'}`;
+      liveVerdict.textContent = e.success ? `✓ ${(e.steps * trace.dt).toFixed(1)} s` : `✗ ${e.distance.toFixed(1)} m`;
+    }
+  }
 
   function sample(frames, f) {
     const i = Math.max(0, Math.min(Math.floor(f), frames.length - 2)), u = Math.max(0, Math.min(1, f - i));
@@ -469,6 +486,7 @@ function walkerReplay(canvas) {
     if (t0 === null) { t0 = now; cam = null; }
     let tau = still ? 0 : (now - t0) / 1000 * speed;
     if (tau >= duration + hold) { index = (index + 1) % runs.length; t0 = now; cam = null; tau = 0; ({ trace, label, level } = runs[index]); }
+    if (shown !== index) live();
     const elapsed = last === null ? 0 : Math.min(0.1, (now - last) / 1000); last = now;
     const state = sample(trace.frames, Math.min(tau, (trace.frames.length - 1) * trace.dt) / trace.dt);
     const [tx, tz, pitch] = state;

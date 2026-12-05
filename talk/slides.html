@@ -49,7 +49,7 @@
         <path d="M225 30 V70" stroke="var(--accent)" stroke-width="2"/><path d="M225 30 h14 v10 h-14z" fill="var(--accent)"/>
       </svg>
       <h3 style="margin-top:14px">Unseen courses</h3>
-      <p>New obstacle layouts, and pits wider than any gap in training.</p>
+      <p>New obstacle layouts and pits wider than any gap in training.</p>
     </div>
     <div class="panel key in">
       <svg viewBox="0 0 240 90" class="diagram" style="height:90px">
@@ -605,8 +605,8 @@
 <section class="bleed" data-section="Results">
   <div style="position:absolute; inset:44px 76px 70px; display:flex; flex-direction:column; align-items:center">
     <div class="frame in" style="width:960px">
-      <span class="label">Deep gaps · L6 and L7</span>
-      <canvas class="walker-replay" data-anchor="0.35" data-caption="left">
+      <span class="label" data-live>Deep gaps · L6 and L7</span><span class="verdict" data-live></span>
+      <canvas class="walker-replay" data-anchor="0.35" data-caption="none">
         <source data-src="data/jobs/biped-tdmpc2-v4-s1/trace/level-6-seed1000.json" data-label="TD-MPC2">
         <source data-src="data/jobs/biped-dreamer-v4-s0/trace/level-6-seed1013.json" data-label="DreamerV3">
         <source data-src="data/jobs/biped-sac-v4-s2/trace/level-6-seed1013.json" data-label="SAC">
@@ -696,7 +696,7 @@
 <!-- ============================================================ heatmap: out of distribution -->
 <section data-section="Results">
   <p class="kicker in">Zero-shot success · out of distribution</p>
-  <h2 class="in">Unseen physics, and pits wider than any gap</h2>
+  <h2 class="in">Unseen physics and pits wider than any gap</h2>
   <div class="heatmap in" style="margin-top:14px">
     <script type="application/json">
     {
@@ -728,8 +728,8 @@
   <h2 class="in">TD-MPC2 crosses a never-seen 0.65 m pit</h2>
   <div class="grid g2" style="gap:20px; margin-top:6px">
     <div class="in">
-      <div class="frame"><span class="label">0.65 m pit · held out</span>
-        <canvas class="walker-replay" data-anchor="0.35" data-caption="left">
+      <div class="frame"><span class="label" data-live>0.65 m pit</span><span class="verdict" data-live></span>
+        <canvas class="walker-replay" data-anchor="0.35" data-caption="none">
           <source data-src="data/jobs/biped-tdmpc2-v4-s1/trace/ood-nml-wide-seed1011.json" data-label="TD-MPC2" data-level="0.65 m pit">
           <source data-src="data/jobs/biped-tdmpc2-v4-s1/trace/nompc-ood-nml-wide-seed1000.json" data-label="TD-MPC2, no planner" data-level="0.65 m pit">
           <source data-src="data/jobs/biped-tdmpc2-v4-s1/trace/ood-nml-wide-seed1000.json" data-label="TD-MPC2" data-level="0.65 m pit">
@@ -737,8 +737,8 @@
       <p class="small" style="margin-top:12px">TD-MPC2 seed 1: 2 of 20 · other learners: 0</p>
     </div>
     <div class="in">
-      <div class="frame"><span class="label">0.45 m pit · held out</span>
-        <canvas class="walker-replay" data-anchor="0.35" data-caption="left">
+      <div class="frame"><span class="label" data-live>0.45 m pit</span><span class="verdict" data-live></span>
+        <canvas class="walker-replay" data-anchor="0.35" data-caption="none">
           <source data-src="data/jobs/biped-tdmpc2-v4-s1/trace/ood-nml-medium-seed1003.json" data-label="TD-MPC2" data-level="0.45 m pit">
           <source data-src="data/jobs/biped-dreamer-v4-s0/trace/ood-nml-medium-seed1003.json" data-label="DreamerV3" data-level="0.45 m pit">
         </canvas></div>
@@ -759,8 +759,8 @@
 <!-- ============================================================ lessons -->
 <section data-section="Lessons"><div class="vc">
   <p class="kicker in">What we learned</p>
-  <h2 class="in">Details mattered as much as the algorithm</h2>
-  <div class="grid g3" style="gap:22px; margin-top:20px; grid-template-columns:repeat(3, minmax(0, 1fr))">
+  <h2 class="in">One good run proves little</h2>
+  <div class="grid g2" style="gap:22px; margin-top:20px">
     <div class="panel in" style="padding:28px 26px">
       <div class="big"><span class="c-bad">1</span><span class="dim"> vs </span><span class="c-good">9</span></div>
       <h3 style="margin-top:22px">Seeds lie</h3>
@@ -771,17 +771,11 @@
       <h3 style="margin-top:22px">Streaks lie too</h3>
       <p style="margin-top:6px">Promoting on 7 of 10 let a ~30% policy through on luck. Now it takes 15 of the last 20.</p>
     </div>
-    <div class="panel in" style="padding:28px 26px">
-      <div class="big"><span class="c-good">16</span><span class="dim">→</span><span class="c-bad">0</span></div>
-      <h3 style="margin-top:22px">One term, a different walker</h3>
-      <p style="margin-top:6px">A tanh-Jacobian term in TD-MPC2's entropy: sprints 8 m in 4.7 s, but 0 of 20 on level 2.</p>
-    </div>
   </div>
   </div>
   <aside class="notes">
-    <p>Three lessons. First, seeds lie: TD-MPC2 with the identical config finished 1 level-5 course with seed 0 and 9 with seed 1, so every number in this talk is pooled over seeds.</p>
+    <p>Two lessons. First, seeds lie: TD-MPC2 with the identical config finished 1 level-5 course with seed 0 and 9 with seed 1, so every number in this talk is pooled over seeds.</p>
     <p>Second, so do streaks. Our previous curriculum promoted after 7 successes in 10 episodes, and a policy that succeeded only about 30% of the time got promoted on a lucky run. Now it needs 15 of the last 20.</p>
-    <p>Third, small implementation details change behaviour completely. Adding the tanh Jacobian to TD-MPC2's entropy term, which is a textbook correction but not what the official implementation does, gave a walker that sprints the flat course in 4.7 s, almost twice as fast, but fails every level-2 course, against 16 of 20 with the official version.</p>
   </aside>
 </section>
 
@@ -818,7 +812,6 @@
   <canvas class="walker-replay hero-canvas" data-bleed data-anchor="0.3" data-caption="right" style="height:420px">
     <source data-src="data/jobs/biped-tdmpc2-v4-s1/trace/level-6-seed1013.json" data-label="TD-MPC2">
     <source data-src="data/jobs/biped-dreamer-v4-s0/trace/level-7-seed1010.json" data-label="DreamerV3">
-    <source data-src="data/jobs/biped-tdmpc2-v4-jacobian-s0/trace/level-1-seed1000.json" data-label="TD-MPC2, tanh-Jacobian">
     <source data-src="data/jobs/biped-sac-v4-s1/trace/level-6-seed1006.json" data-label="SAC">
     <source data-src="data/jobs/biped-dreamer-v4-s0/trace/ood-heavy-weak-seed1000.json" data-label="DreamerV3" data-level="heavy, weak body">
     <source data-src="data/jobs/biped-ppo-v4-s1/trace/level-5-seed1003.json" data-label="PPO">
@@ -829,5 +822,5 @@
     <p class="kicker in" style="justify-content:flex-end">Thank you</p>
     <h1 class="in" style="font-size:96px">Questions?</h1>
   </div>
-  <aside class="notes">Questions. Behind the slide: recorded evaluation runs on unseen courses, successes and failures alike: TD-MPC2 on deep gaps, DreamerV3 falling on level 7, the tanh-Jacobian sprinter, SAC toppling backwards at the first gap, DreamerV3 with a heavy, weak body, PPO on trenches, TD-MPC2 over a pit, and DreamerV3 falling at 7.7 m of 8.</aside>
+  <aside class="notes">Questions. Behind the slide: recorded evaluation runs on unseen courses, successes and failures alike: TD-MPC2 on deep gaps, DreamerV3 falling on level 7, SAC toppling backwards at the first gap, DreamerV3 with a heavy, weak body, PPO on trenches, TD-MPC2 over a pit, and DreamerV3 falling at 7.7 m of 8.</aside>
 </section>
