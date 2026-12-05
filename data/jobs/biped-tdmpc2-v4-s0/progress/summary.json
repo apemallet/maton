@@ -1,0 +1,20 @@
+{
+  "algorithm": "tdmpc2",
+  "steps": 786432,
+  "complete": true,
+  "updates": 786432,
+  "episodes": 2338,
+  "seed_steps": 2560,
+  "seconds": 6597.576324581991,
+  "session_steps_per_second": 0.0,
+  "last": {},
+  "curriculum": {
+    "level": 3,
+    "name": "larger-blocks",
+    "successes": 5,
+    "successes_required": 15,
+    "window": 20,
+    "complete": false,
+    "efficiency_weight": 0.0
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "transitions": 786432,
+  "updates": 786432,
+  "episodes": 3748,
+  "debt": 0.0,
+  "pretrained": true,
+  "refill_until": 0,
+  "stored": 98304,
+  "episode_return": [
+    107.41546796867624,
+    129.3832559955772,
+    119.6538750003092,
+    88.94161269348115,
+    26.496751913335174,
+    0.0,
+    1.575304669328034,
+    16.165840024827048
+  ],
+  "seconds": 1512.4014637360015,
+  "curriculum": {
+    "level": 3,
+    "recent": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true
+    ],
+    "complete": false
+  }
+}

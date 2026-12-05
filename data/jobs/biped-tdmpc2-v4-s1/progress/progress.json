@@ -1,0 +1,33 @@
+{
+  "job": "biped-tdmpc2-v4-s1",
+  "algorithm": "tdmpc2",
+  "training_fingerprint": "88b201c6cf9330d65798d58fd43057f2f003421d8afcd75f20f942e14aca515d",
+  "total": 786432,
+  "steps": 786432,
+  "complete": true,
+  "hours": 1.8186,
+  "sessions": [
+    {
+      "started": "2026-12-05T06:39:45+00:00",
+      "hours": 1.8186,
+      "steps": [
+        0,
+        786432
+      ],
+      "machine": "wslOnix",
+      "device": "gpu",
+      "revision": "8c784dd040085b5790931c3129089bf82e8821cc",
+      "dirty": true
+    }
+  ],
+  "curriculum": {
+    "level": 5,
+    "name": "dangerous-gaps",
+    "successes": 1,
+    "successes_required": 15,
+    "window": 20,
+    "complete": false,
+    "efficiency_weight": 0.0
+  },
+  "latest": {}
+}

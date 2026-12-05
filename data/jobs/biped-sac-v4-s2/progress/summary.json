@@ -1,0 +1,20 @@
+{
+  "algorithm": "sac",
+  "steps": 786432,
+  "complete": true,
+  "updates": 786432,
+  "episodes": 2524,
+  "seed_steps": 2560,
+  "seconds": 1486.3191411789885,
+  "session_steps_per_second": 0.0,
+  "last": {},
+  "curriculum": {
+    "level": 4,
+    "name": "shallow-trenches",
+    "successes": 5,
+    "successes_required": 15,
+    "window": 20,
+    "complete": false,
+    "efficiency_weight": 0.0
+  }
+}

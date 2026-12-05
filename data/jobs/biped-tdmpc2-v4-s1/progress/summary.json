@@ -1,0 +1,20 @@
+{
+  "algorithm": "tdmpc2",
+  "steps": 786432,
+  "complete": true,
+  "updates": 786432,
+  "episodes": 5049,
+  "seed_steps": 2560,
+  "seconds": 6531.538523518997,
+  "session_steps_per_second": 0.0,
+  "last": {},
+  "curriculum": {
+    "level": 5,
+    "name": "dangerous-gaps",
+    "successes": 1,
+    "successes_required": 15,
+    "window": 20,
+    "complete": false,
+    "efficiency_weight": 0.0
+  }
+}

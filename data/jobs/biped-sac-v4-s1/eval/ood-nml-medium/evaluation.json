@@ -1,0 +1,60 @@
+{
+  "checkpoint": "final",
+  "level": 2,
+  "seed": 1000,
+  "episodes": 20,
+  "curriculum": {
+    "successes_required": 15,
+    "window": 20,
+    "replay": 0.0,
+    "terrain": {
+      "slots": 5,
+      "spacing": 1.25,
+      "start_length": 1.0,
+      "run_out": 1.0,
+      "block_frequency": 0.35,
+      "block_height": 0.22,
+      "block_width": [
+        0.175,
+        0.35
+      ],
+      "gap_frequency": 0.0,
+      "central_gap_width": 0.85,
+      "central_gap_depth": 0.8
+    },
+    "levels": [
+      {
+        "name": "no-mans-land-narrow",
+        "terrain": {
+          "central_gap_width": 0.25
+        }
+      },
+      {
+        "name": "no-mans-land-medium",
+        "terrain": {
+          "central_gap_width": 0.45
+        }
+      },
+      {
+        "name": "no-mans-land-wide",
+        "terrain": {
+          "central_gap_width": 0.65
+        }
+      },
+      {
+        "name": "no-mans-land-hard"
+      },
+      {
+        "name": "no-mans-land-hard-efficient",
+        "efficiency_penalty": 2.0
+      }
+    ]
+  },
+  "env": {
+    "randomize_friction": 0.0,
+    "randomize_mass": 0.0,
+    "randomize_strength": 0.0,
+    "randomize_gravity": 0.0,
+    "terrain_relative_height": true
+  }
+}

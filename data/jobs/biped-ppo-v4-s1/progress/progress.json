@@ -1,0 +1,36 @@
+{
+  "job": "biped-ppo-v4-s1",
+  "algorithm": "ppo",
+  "training_fingerprint": "6fcf89f9cfc57b46a5dad6264593922d643714f80a2122b312fd187a888f0ab4",
+  "total": 786432,
+  "steps": 786432,
+  "complete": true,
+  "hours": 0.2852,
+  "sessions": [
+    {
+      "started": "2026-12-05T04:48:01+00:00",
+      "hours": 0.2852,
+      "steps": [
+        0,
+        786432
+      ],
+      "machine": "wslOnix",
+      "device": "gpu",
+      "revision": "18673135f7e8c2e7af4c9a43cb382a652c6026d2",
+      "dirty": true
+    }
+  ],
+  "curriculum": {
+    "level": 1,
+    "name": "small-blocks",
+    "successes": 1,
+    "successes_required": 15,
+    "window": 20,
+    "complete": false,
+    "efficiency_weight": 0.0
+  },
+  "latest": {
+    "steps": 786432,
+    "episode_return_mean": 54.63635582282544
+  }
+}
