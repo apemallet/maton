@@ -1,0 +1,37 @@
+{
+  "job": "biped-sac-v4-s0",
+  "algorithm": "sac",
+  "training_fingerprint": "9a17921f4432824698e188753e000d7a69af1f0e990e5e59f644f51870ebcb9f",
+  "total": 786432,
+  "steps": 786432,
+  "complete": true,
+  "hours": 0.4183,
+  "sessions": [
+    {
+      "started": "2026-12-05T00:46:53+00:00",
+      "hours": 0.4183,
+      "steps": [
+        0,
+        786432
+      ],
+      "machine": "wslOnix",
+      "device": "gpu",
+      "revision": "2fa6b6083f138ba1821ade5f4e98dab4b909d15d",
+      "dirty": true
+    }
+  ],
+  "curriculum": {
+    "level": 4,
+    "name": "shallow-trenches",
+    "successes": 3,
+    "successes_required": 15,
+    "window": 20,
+    "complete": false,
+    "efficiency_weight": 0.0
+  },
+  "latest": {
+    "steps": 786432,
+    "episode_return": 84.4657227709268,
+    "successes": 3
+  }
+}
