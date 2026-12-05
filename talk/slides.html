@@ -379,7 +379,7 @@
         <text x="530" y="392" class="math" style="font-size:24px">x̂<tspan dy="6" style="font-size:14px">t</tspan></text>
       </svg>
     </div>
-    <div class="panel in fill" style="padding:14px 18px 6px">
+    <div class="panel fill fragment lift" data-fragment-index="1" style="padding:14px 18px 6px">
       <p class="tag">2 · Actor-critic <span class="dim">· 15 dreamed steps</span></p>
       <svg viewBox="0 0 440 400" class="diagram">
         <defs>
@@ -437,7 +437,7 @@
   <aside class="notes">
     <p>This is a quick recap of DreamerV3 from our previous talk, with the same numbering, except that x is now our 53-number observation instead of an image.</p>
     <p>First, the world model trains on real experience from the replay buffer. The sequence model carries a memory, h, from step to step. The encoder turns each observation into a compact state, z. The dynamics predictor learns to guess that z without seeing the observation, and that's what lets Dreamer dream. Then there are heads that predict the reward, whether the episode continues, meaning the walker hasn't fallen or finished, and a decoder that reconstructs the observation. Having to redraw its input is what forces the model to capture what's actually going on.</p>
-    <p>Second, the actor and critic learn entirely inside the dream. Starting from real states taken from replay, the model imagines 15 steps ahead under the actor and scores them with predicted rewards, plus the critic's estimate of what comes after. Neither the actor nor the critic ever touches the real environment.</p>
+    <p>(Click.) Second, the actor and critic learn entirely inside the dream. Starting from real states taken from replay, the model imagines 15 steps ahead under the actor and scores them with predicted rewards, plus the critic's estimate of what comes after. Neither the actor nor the critic ever touches the real environment.</p>
     <p>And when Dreamer actually walks, it just runs the actor: the world model isn't consulted at all. Keep that in mind, because it's the key contrast with the next slide.</p>
   </aside>
 </section>
