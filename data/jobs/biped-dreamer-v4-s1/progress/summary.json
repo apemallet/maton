@@ -3,7 +3,7 @@
   "complete": true,
   "updates": 24560,
   "episodes": 2949,
-  "seconds": 2922.0998823560003,
+  "seconds": 2921.562345942002,
   "checkpoint": "data/jobs/biped-dreamer-v4-s1/progress/dreamer.pkl",
   "upstream_commit": "e01491fad6434b2245a3b8ca201dd7faedcc458c",
   "curriculum": {
