@@ -4,6 +4,7 @@
 
 ```sh
 just talk        # builds data/talk/ via Snakemake, then opens index.html
+just talk-draft  # same, from media already on disk: nothing trains; missing media shows "pending"
 ```
 
 | Key | Action |

@@ -176,12 +176,18 @@ rule preview:
         "--pose {wildcards.pose:q} --output {output:q}"
 
 
+# `--config draft=1`: build nothing, take whatever media is on disk, placeholder the rest.
+DRAFT = bool(config.get("draft"))
+
+
 rule talk:
     input:
         slides="talk/slides.html",
         template="talk/template.html",
         # Every src=, data-src= or poster= "data/..." reference; Snakemake builds them first.
-        media=lambda w: media(Path("talk/slides.html"))
+        media=lambda w: [] if DRAFT else media(Path("talk/slides.html"))
+    params:
+        draft="--draft" if DRAFT else ""
     output:
         directory("data/talk")
     threads: 1
@@ -190,4 +196,4 @@ rule talk:
         runtime=5
     shell:
         "uv run python -m maton.talk --slides {input.slides:q} "
-        "--template {input.template:q} --output {output:q}"
+        "--template {input.template:q} --output {output:q} {params.draft}"

@@ -138,6 +138,8 @@ hr.rule { border: 0; height: 0; border-top: 1.5px solid var(--rule); margin: 22p
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center;
   border: 1.5px dashed var(--dim); color: var(--muted); font-family: var(--mono); font-size: 15px; min-height: 160px; padding: 20px;
 }
+.frame .placeholder { aspect-ratio: 16 / 9; border: 0; }
+.placeholder .path { font-size: 12px; color: var(--dim); }
 
 /* ---------- diagrams ---------- */
 svg.diagram { width: 100%; height: auto; overflow: visible; font-family: var(--head); }
@@ -374,6 +376,24 @@ function heatmaps() {
   });
 }
 
+/* ---------- pending media (draft builds) ----------
+   An element whose media is not built yet becomes a dashed .placeholder, keeping its classes and inline style. */
+function pending(element, paths) {
+  const box = document.createElement('div');
+  box.className = `${element.className.replace('walker-replay', '')} placeholder`;
+  box.setAttribute('style', element.getAttribute('style') || '');
+  box.innerHTML = '<span>pending</span>' + paths.map(path => `<span class="path">${path.replace(/^media\//, 'data/')}</span>`).join('');
+  element.replaceWith(box);
+}
+
+function pendingImages() {
+  document.querySelectorAll('img[src]').forEach(image => {
+    const missing = () => pending(image, [image.getAttribute('src')]);
+    if (image.complete && !image.naturalWidth) missing();
+    else image.addEventListener('error', missing, { once: true });
+  });
+}
+
 /* ---------- recorded walker replay ----------
    <canvas class="walker-replay" data-anchor="0.3" data-speed="1" data-caption="right|left|none" data-bleed>
      <source data-src="data/jobs/<job>/trace/<eval>/episode-0000.json" data-label="TD-MPC2"> …
@@ -388,7 +408,7 @@ function walkerReplay(canvas) {
   const runs = [...canvas.querySelectorAll('source')]
     .map(source => ({ label: source.dataset.label || '', trace: mediaJSON(source.getAttribute('data-src')) }))
     .filter(run => run.trace && run.trace.frames.length);
-  if (!runs.length) { console.warn('walker-replay: no embedded traces', canvas); return; }
+  if (!runs.length) { pending(canvas, [...canvas.querySelectorAll('source')].map(s => s.getAttribute('data-src'))); return; }
   const ctx = canvas.getContext('2d');
   const speed = +canvas.dataset.speed || 1, anchor = +(canvas.dataset.anchor ?? 0.3);
   const hold = 0.9, fade = 0.45;
@@ -539,7 +559,7 @@ Reveal.initialize({
   katex: { local: false, version: 'latest', trust: true, strict: "ignore", delimiters: [{ left: '$$', right: '$$', display: true }, { left: '\\(', right: '\\)', display: false }] },
   plugins: [RevealNotes, RevealMath.KaTeX],
 }).then(() => {
-  splitMarkers(); stagger(); courses(); heatmaps(); steps();
+  splitMarkers(); stagger(); courses(); heatmaps(); steps(); pendingImages();
   document.querySelectorAll('canvas.walker-replay').forEach(walkerReplay);
   chrome();
 });
