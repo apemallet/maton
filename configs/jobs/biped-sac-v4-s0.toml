@@ -27,64 +27,120 @@ randomize_gravity = 0.05
 
 [training]
 # Actual environment transitions, summed over parallel environments.
-steps = 1_048_576
+steps = 786_432  # 768k: divisible by 8, 16, 32, 2048 and 65,536
 learning_rate = 0.0003
-checkpoint_every = 8_192
+checkpoint_every = 65_536  # 12 crash-recovery snapshots
 
 [sac]
 num_envs = 8
 update_ratio = 1.0
 
+# Nominal physics everywhere, so terrain and physics effects are not confounded.
+# In-distribution terrain (walker.toml levels 1-7), then zero-shot OOD on level 2
+# (small-blocks): physics outside the training box, and held-out NML pits.
+
 [evaluations.level-1]
 checkpoint = "final"
 level = 1
 seed = 1000
-episodes = 30
+episodes = 20
 render = [0]
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
 
 [evaluations.level-2]
 checkpoint = "final"
 level = 2
 seed = 1000
-episodes = 30
-render = [0]
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
 
 [evaluations.level-3]
 checkpoint = "final"
 level = 3
 seed = 1000
-episodes = 30
-render = [0]
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
 
 [evaluations.level-4]
 checkpoint = "final"
 level = 4
 seed = 1000
-episodes = 30
+episodes = 20
 render = [0]
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
 
 [evaluations.level-5]
 checkpoint = "final"
 level = 5
 seed = 1000
-episodes = 30
-render = [0]
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
 
 [evaluations.level-6]
 checkpoint = "final"
 level = 6
 seed = 1000
-episodes = 30
+episodes = 20
 render = [0]
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
 
 [evaluations.level-7]
 checkpoint = "final"
 level = 7
 seed = 1000
-episodes = 30
+episodes = 20
 render = [0]
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
 
-# Every-level success rates at 256k, 512k, 768k and the final weights.
-[curve]
-every = 262_144
-episodes = 10
+[evaluations.ood-low-friction]
+checkpoint = "final"
+level = 2
+seed = 1000
+episodes = 20
+render = [0]
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0, friction = 0.8 }
+
+[evaluations.ood-low-gravity]
+checkpoint = "final"
+level = 2
+seed = 1000
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0, gravity_scale = 0.8 }
+
+[evaluations.ood-high-gravity]
+checkpoint = "final"
+level = 2
+seed = 1000
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0, gravity_scale = 1.2 }
+
+[evaluations.ood-heavy-weak]
+checkpoint = "final"
+level = 2
+seed = 1000
+episodes = 20
+render = [0]
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0, mass_scale = 1.25, strength_scale = 0.75 }
+
+[evaluations.ood-nml-medium]
+checkpoint = "final"
+level = 2
+seed = 1000
+episodes = 20
+render = []
+curriculum = "../curricula/no-mans-land-v2.toml"
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0, terrain_relative_height = true }
+
+[evaluations.ood-nml-wide]
+checkpoint = "final"
+level = 3
+seed = 1000
+episodes = 20
+render = [0]
+curriculum = "../curricula/no-mans-land-v2.toml"
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0, terrain_relative_height = true }

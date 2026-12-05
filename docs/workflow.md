@@ -9,6 +9,7 @@ job + walker + curriculum → train/
 train/ + evaluation settings → eval/{evaluation}/ (all built by one process per job)
 train/ snapshots → curve/curve.{json,png}   ([curve]: every-level success at each `every` transitions)
 train/ metrics → plots/training.png   (return and curriculum level vs transitions)
+finished jobs' eval/ + train/ → data/reports/v4/   (`just report`: multi-seed comparison, outside the DAG)
 saved episode → render/{evaluation}-seed{seed}.mp4   (episode i uses seed evaluation.seed + i)
 saved episode → trace/{evaluation}-seed{seed}.json   (2D geometry for the talk's replay canvas)
 walker → data/walkers/{walker}/{zero,neutral}.png

@@ -88,8 +88,28 @@ Holes wider than the foot, steps and drops, jittered obstacles, physics randomiz
   were often narrower than the foot, and v2 TD-MPC2 reached gaps at 71k.
 - Little forgetting: Dreamer stayed 10/10 on L1, L2, L4. SAC's L3 promotion was a lucky
   7-of-10 streak (25% success on 20 seeds at promotion, 35% at the end).
-- v4: 1M transitions, steps before larger blocks, 15-of-20 promotion, 25% level replay,
-  30-episode evaluations, and every-level learning curves (`curve/`).
+- v4: steps before larger blocks, 15-of-20 promotion, 25% level replay; see below.
+
+# v4 design (not yet run)
+
+`biped-{ppo,sac,dreamer,tdmpc2}-v4-s{0,1,2}`: three seeds per learner, 786,432
+transitions each (12 snapshots at 65,536), identical `[env]` with physics randomization
+(friction ±25%, mass ±15%, strength ±15%, gravity ±5%). Dreamer uses replay ratio 32
+(`train_every = 32`, upstream default) and full size12m depth (`layers = 3, blocks = 8`).
+No `[curve]`: GPU time goes to seeds, not intermediate checkpoints.
+
+All evaluations: final weights, seeds 1000–1019 (20 episodes), **nominal physics**
+(randomization off), so terrain and physics effects stay separate.
+
+| Suite | Evaluations | Held out |
+| --- | --- | --- |
+| In-distribution | `level-1` … `level-7` (walker.toml) | — |
+| OOD physics, level 2 | `ood-low-friction` (0.8), `ood-low-gravity` (×0.8), `ood-high-gravity` (×1.2), `ood-heavy-weak` (mass ×1.25, strength ×0.75) | Outside the training box |
+| OOD terrain | `ood-nml-medium` (0.45 m pit, NML-v2 level 2), `ood-nml-wide` (0.65 m, level 3) | Never-seen pits; `terrain_relative_height` |
+
+TD-MPC2 also runs every suite with `mpc = false` (`nompc-*`): same checkpoint, policy
+prior only. Only `s0` renders videos. `just report` tabulates and plots whichever seeds
+have finished (`data/reports/v4/report.md`, `comparison.png`).
 
 # v2 course
 

@@ -1,0 +1,24 @@
+extends = "biped-sac-v4-s0"
+seed = 1
+# Extra seeds evaluate the same suites without redundant videos.
+
+[evaluations.level-1]
+render = []
+
+[evaluations.level-4]
+render = []
+
+[evaluations.level-6]
+render = []
+
+[evaluations.level-7]
+render = []
+
+[evaluations.ood-low-friction]
+render = []
+
+[evaluations.ood-heavy-weak]
+render = []
+
+[evaluations.ood-nml-wide]
+render = []
