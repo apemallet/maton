@@ -81,7 +81,7 @@ maximum gap (0.65 m), but shallower than the biped (~1.16 m tall). Jumping acros
 or climbing out are intended strategies; feasibility still needs training evidence.
 
 The [advanced TD-MPC2 job](../configs/jobs/advanced/biped-tdmpc2-NML-s0.toml)
-loads the v4 policy, then trains for **16,777,216 additional transitions (16×)**.
+loads the v4 policy, then trains for **16,777,216 additional transitions**.
 Episodes allow 40.96 s; falls allow 3 s to recover. Height checks use local terrain
 (`env.terrain_relative_height`) so standing on the pit floor does not count as fallen.
 The progress potential keeps the base floor, so pit and block edges cause no reward jumps.

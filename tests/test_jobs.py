@@ -179,7 +179,8 @@ def test_advanced_job_resolves_root_references_and_has_its_own_evaluation():
     assert set(job.evaluations) == {'no-mans-land', 'pass-04194304', 'pass-08388608',
                                     'pass-12582912', 'pass-final'}
     assert job.evaluations['no-mans-land'].level == 2
-    assert job.config().resolved()['training']['steps'] == 16 * job.source.config().resolved()['training']['steps']
+    assert job.config().resolved()['training']['steps'] == 16_777_216
+    assert job.config().resolved()['training']['steps'] > job.source.config().resolved()['training']['steps']
     assert job.config().environment().observation_size == job.source.config().environment().observation_size
 
 
@@ -231,8 +232,14 @@ def test_curve_settings_and_snapshot_selection(tmp_path):
     import json
     from maton.jobs import Curve
     from maton.workflow import curve_checkpoints
-    job = Job.load('configs/jobs/biped-sac-v4-s0.toml')
+    path = tmp_path / 'sac-curve.toml'
+    path.write_text(Path('configs/jobs/biped-sac-v4-s0.toml').read_text()
+                    .replace('"../walkers/', f'"{Path("configs/walkers").resolve().as_posix()}/')
+                    .replace('"../curricula/', f'"{Path("configs/curricula").resolve().as_posix()}/')
+                    + '\n[curve]\nevery = 262_144\nepisodes = 10\n')
+    job = Job.load(path)
     assert job.curve == Curve(every=262_144, episodes=10)
+    assert Job.load('configs/jobs/biped-sac-v4-s0.toml').curve is None
     assert 'curve' not in job.training_spec()  # adding a curve never retrains
     assert Job.load('configs/jobs/advanced/biped-tdmpc2-NML-s0.toml').curve is None
     train = tmp_path / 'train'
@@ -330,3 +337,44 @@ def test_evaluation_environments_apply_overrides_and_share_compiled_envs(tmp_pat
     job = Job.load(path)
     with pytest.raises(ValueError, match='observation or action size'):
         evaluation_environments(job.config(), job.evaluations)
+
+
+@pytest.mark.parametrize('algorithm', ['ppo', 'sac', 'dreamer', 'tdmpc2'])
+def test_v4_jobs_share_env_budget_and_zero_shot_suites(algorithm):
+    jobs = [Job.load(f'configs/jobs/biped-{algorithm}-v4-s{seed}.toml') for seed in range(3)]
+    reference = Job.load('configs/jobs/biped-ppo-v4-s0.toml')
+    for seed, job in enumerate(jobs):
+        assert job.settings['seed'] == seed and job.curve is None
+        assert job.settings['env'] == reference.settings['env']
+        assert job.settings['training']['steps'] == 786_432
+        assert job.settings['training']['checkpoint_every'] == 65_536
+        trainer = job.config().trainer_config()
+        units = trainer.num_envs * getattr(trainer, 'rollout_steps', 1)
+        assert 786_432 % units == 0 and 65_536 % trainer.num_envs == 0
+        # Seeds 1 and 2 reuse s0's protocols without videos; training identity differs only by seed.
+        assert {name: e.spec() for name, e in job.evaluations.items()} == \
+            {name: e.spec() for name, e in jobs[0].evaluations.items()}
+        assert any(e.render for e in job.evaluations.values()) == (seed == 0)
+    evaluations = jobs[0].evaluations
+    suites = [f'level-{i}' for i in range(1, 8)] + ['ood-low-friction', 'ood-low-gravity', 'ood-high-gravity',
+                                                     'ood-heavy-weak', 'ood-nml-medium', 'ood-nml-wide']
+    assert list(evaluations) == suites + ([f'nompc-{name}' for name in suites] if algorithm == 'tdmpc2' else [])
+    for name, evaluation in evaluations.items():
+        assert (evaluation.checkpoint, evaluation.seed, evaluation.episodes) == ('final', 1000, 20)
+        assert all(evaluation.env[f'randomize_{x}'] == 0 for x in ('friction', 'mass', 'strength', 'gravity'))
+        assert (evaluation.mpc is False) == name.startswith('nompc-')
+    assert evaluations['ood-heavy-weak'].env.items() >= {'mass_scale': 1.25, 'strength_scale': 0.75}.items()
+    assert evaluations['ood-nml-wide'].level == 3 and evaluations['ood-nml-wide'].env['terrain_relative_height']
+    assert Path(evaluations['ood-nml-wide'].curriculum or '').name == 'no-mans-land-v2.toml'
+    if algorithm == 'dreamer':
+        trainer = jobs[0].config().trainer_config()
+        assert (trainer.train_every, trainer.layers, trainer.blocks) == (32, 3, 8)
+
+
+def test_v4_evaluation_environments_build_with_matching_shapes():
+    from maton.workflow import evaluation_environments
+    job = Job.load('configs/jobs/biped-tdmpc2-v4-s0.toml')
+    envs = evaluation_environments(job.config(), job.evaluations)
+    assert envs['ood-low-gravity'].config.gravity_scale == 0.8
+    assert envs['ood-nml-wide'] is envs['nompc-ood-nml-wide']
+    assert len({id(env) for env in envs.values()}) == 6  # nominal, four physics variants, NML
