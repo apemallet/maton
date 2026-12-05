@@ -1,0 +1,33 @@
+{
+  "job": "biped-dreamer-v4-s0",
+  "algorithm": "dreamer",
+  "training_fingerprint": "91a19241f713fcb7f4316292aeaf66002c8551e47bc587f5b9578cf370dd389d",
+  "total": 786432,
+  "steps": 786432,
+  "complete": true,
+  "hours": 0.8127,
+  "sessions": [
+    {
+      "started": "2026-12-05T01:19:45+00:00",
+      "hours": 0.8127,
+      "steps": [
+        0,
+        786432
+      ],
+      "machine": "wslOnix",
+      "device": "gpu",
+      "revision": "88dc067eb5ab53e78a5a9677dc7cb5107f20bf36",
+      "dirty": true
+    }
+  ],
+  "curriculum": {
+    "level": 5,
+    "name": "dangerous-gaps",
+    "successes": 2,
+    "successes_required": 15,
+    "window": 20,
+    "complete": false,
+    "efficiency_weight": 0.0
+  },
+  "latest": {}
+}
