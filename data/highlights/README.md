@@ -19,3 +19,5 @@ Copies of interesting v4 renders (Snakemake builds the originals under
 | `12-dreamer-s0-heavy-weak.mp4` | DreamerV3 on held-out physics: 25% heavier, 25% weaker motors (20/20) | `biped-dreamer-v4-s0/render/ood-heavy-weak-seed1000.mp4` |
 | `13-dreamer-long-s0-level-7.mp4` | First level 7 crossing: DreamerV3 after +1.57M transitions from level 6 (4/20) | `biped-dreamer-v4-long-s0/render/level-7-seed1008.mp4` |
 | `14-dreamer-long-s0-nml-wide-pit.mp4` | Same continuation crosses the held-out 0.65 m pit (17/20, vs 0/20 before) | `biped-dreamer-v4-long-s0/render/ood-nml-wide-seed1002.mp4` |
+| `15-tdmpc2-long-s1-level-7.mp4` | TD-MPC2 continuation crosses level 7 in 6.2 s, hopping between deep-gap islands (2/20) | `biped-tdmpc2-v4-long-s1/render/level-7-seed1004.mp4` |
+| `16-tdmpc2-long-s1-nml-wide-pit.mp4` | TD-MPC2 continuation crosses the held-out 0.65 m pit (11/20, vs 2/20 before) | `biped-tdmpc2-v4-long-s1/render/ood-nml-wide-seed1000.mp4` |
