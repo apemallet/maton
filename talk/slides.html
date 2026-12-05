@@ -300,7 +300,7 @@
   </div>
   <aside class="notes">
     <p>Here are the four learners, along two axes. On the left, two that learn a world model; on the right, two that are model-free.</p>
-    <p>One thing all four have in common: our actions are continuous, four joint targets, so we can't do what DQN does and pick the action with the highest Q-value from a list. Instead every learner has an actor, a network that outputs the action directly, alongside some kind of critic that learns how good things are.</p>
+    <p>All four share the same basic shape: an actor, a network that outputs the four joint targets directly, and a critic that learns how good things are.</p>
     <p>The world models differ in how they use the model. DreamerV3 learns a simulator and practises inside it: its policy trains entirely on imagined experience. TD-MPC2 learns a short-range predictor and uses it to think a few steps ahead before every single move. On the model-free side, SAC is TD-MPC2's twin with the model and planner taken out, and PPO is the cheap, widely used baseline.</p>
     <p>To keep it fair, every learner gets exactly the same number of environment steps. The bottom row shows what hardware each ran on and how long it took.</p>
   </aside>
@@ -534,7 +534,7 @@
         <path d="M132 46 H198 M280 52 H348 M280 80 C310 80 320 114 348 114" class="flow" stroke="var(--sac)" marker-end="url(#ahs)"/>
         <path d="M350 114 C250 114 150 150 72 66" class="flow" stroke="var(--sac)" stroke-dasharray="6 5" marker-end="url(#ahs)"/>
         <path d="M410 64 V90" class="flow" stroke="var(--sac)" marker-end="url(#ahs)"/><text x="418" y="83" class="lbl">∇Q</text>
-        <text x="0" y="200" class="lbl" style="fill:var(--good)">same driver as TD-MPC2</text>
+        <text x="0" y="200" class="lbl" style="fill:var(--good)">same training loop as TD-MPC2</text>
       </svg>
     </div>
     <div class="panel in" style="border-top:6px solid var(--ppo)">
@@ -558,7 +558,7 @@
   </div>
   <aside class="notes">
     <p>Now our two model-free baselines, which learn to act directly from experience without any model of the world.</p>
-    <p>SAC, soft actor-critic, is the closest to DQN. Eight walkers fill a replay buffer. Two critics, Q1 and Q2, learn Q-values with TD targets just like DQN, and we take the smaller of the two to avoid overestimating, the same idea as Double DQN. Because our actions are continuous, there's no maximum over a list of actions to take. Instead the actor trains on states sampled from replay: it proposes an action, the critics score it, and the actor follows the gradient of Q uphill. That's the arrow from Q to the actor. When it actually walks, the actor alone decides; the critics aren't consulted. The "soft" part is the entropy bonus, alpha, a reward for staying somewhat random. It drives exploration, and its weight is tuned automatically. SAC runs on the exact same driver as TD-MPC2, with the same replay, seeding and one update per step, so comparing the two isolates the world model and the planner.</p>
+    <p>SAC, soft actor-critic. Eight walkers fill a replay buffer. Two critics, Q1 and Q2, learn from that replay how good each action is, and we use the smaller of the two so they don't get overconfident. The actor trains on states from replay too: it proposes an action, the critics score it, and the actor moves toward higher scores. That's the arrow from Q to the actor. When it actually walks, the actor alone decides. The "soft" part is the entropy bonus, alpha, a reward for staying a bit random so it keeps exploring; its weight is tuned automatically. SAC uses the same training loop as TD-MPC2, with the same replay, seeds and update rate, so comparing the two isolates the world model and the planner.</p>
     <p>PPO comes from the other family, policy gradients. Sixteen walkers each run for 128 steps, and at every step each one asks the current policy for its own action, sampled with a little noise for exploration. That's 2,048 decisions, all from the same frozen policy. Then GAE works out for each action how much better it turned out than the critic expected. It blends the one-step TD error, which trusts the critic, with the rewards that actually followed, which are noisy, and lambda = 0.95 sets the mix. Then four passes of the clipped update make good actions more likely, but the clipping stops the policy from moving too far from the one that collected the data; that's the "proximal" in PPO. Finally, the data is thrown away. That makes PPO simple and stable, but hungry for experience, which matters when every learner gets the same budget.</p>
   </aside>
 </section>
