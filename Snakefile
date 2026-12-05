@@ -9,6 +9,7 @@ wildcard_constraints:
     evaluation=NAME,
     walker=NAME,
     pose="zero|neutral",
+    report=NAME,
     seed=r"0|[1-9][0-9]*"
 
 
@@ -160,6 +161,33 @@ rule plot:
         runtime=5
     shell:
         "uv run python -m maton.plots --train {input.train:q} --output {output:q}"
+
+
+def report_jobs(wildcards):
+    """Every seed of the report's main jobs: biped-{learner}-{report}-s{seed} (no variants)."""
+    return sorted(path.name for path in Path("configs/jobs").glob(f"biped-*-{wildcards.report}-s[0-9].toml")
+                  if Path(f"data/jobs/{path.stem}/progress/run.json").is_file())
+
+
+def curriculum_size(wildcards):
+    first = report_jobs(wildcards)[0].removesuffix(".toml")
+    return len(Job.load(f"configs/jobs/{first}.toml").training_spec()["curriculum"]["levels"])
+
+
+rule levels:
+    input:
+        # Shared progress logs; a job still training contributes its metrics so far.
+        progress=lambda w: [ancient(f"data/jobs/{name.removesuffix('.toml')}/progress") for name in report_jobs(w)]
+    output:
+        ensure("data/reports/{report}/levels.png", non_empty=True)
+    params:
+        size=curriculum_size
+    threads: 1
+    resources:
+        mem_mb=1024,
+        runtime=5
+    shell:
+        "uv run python -m maton.plots --levels {input.progress:q} --curriculum-size {params.size} --output {output:q}"
 
 
 rule preview:

@@ -193,6 +193,10 @@ html.print-pdf .in, html.reveal-print .in { opacity: 1 !important; animation: no
 .heatmap .cell.low { color: var(--muted); }
 .heatmap .cell.zero { color: var(--dim); background: transparent; border-style: dashed; border-color: var(--dim); }
 .heatmap .cell.hi { color: var(--bg); }
+.heatmap .cell { flex-direction: column; line-height: 1.05; }
+.heatmap .cell small { font-size: 11px; font-weight: 400; opacity: 0.8; letter-spacing: 0.04em; }
+.heatmap .name.minor { font-size: 16px; font-weight: 600; padding-left: 20px; }
+.heatmap .h.group { border-bottom: 1.5px solid var(--rule); padding-bottom: 4px; }
 .reveal .slides section.present .heatmap .cell { animation: pop 0.6s var(--ease) both; animation-delay: calc(300ms + var(--i, 0) * 28ms); }
 @keyframes pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
 
@@ -357,6 +361,7 @@ function courses() {
 function heatmaps() {
   document.querySelectorAll('.heatmap').forEach(el => {
     const spec = JSON.parse(el.querySelector('script').textContent);
+    // row.detail[j]: small text under a cell (e.g. per-seed counts); row.minor: an indented sub-row
     const max = spec.max ?? 10;
     const notes = spec.rows.some(r => r.note);
     el.style.gridTemplateColumns = `200px repeat(${spec.columns.length}, 1fr) ${notes ? '190px' : ''}`;
@@ -364,11 +369,11 @@ function heatmaps() {
     if (notes) html += '<div class="h" style="text-align:right">' + (spec.noteHeader || '') + '</div>';
     let i = 0;
     for (const row of spec.rows) {
-      html += `<div class="name" style="color:var(--${row.key})"><span class="dot"></span><span style="color:var(--text)">${row.name}</span></div>`;
+      html += `<div class="name${row.minor ? ' minor' : ''}" style="color:var(--${row.key})"><span class="dot"></span><span style="color:var(--text)">${row.name}</span></div>`;
       for (const [j, v] of row.values.entries()) {
         const f = v == null ? 0 : v / max;
         const cls = v == null ? 'zero' : v === 0 ? 'zero' : f >= 0.55 ? 'hi' : f < 0.35 ? 'low' : '';
-        html += `<div class="cell ${cls}" style="--v:${f};--i:${i++}" title="${row.name} · ${spec.columns[j][0]}: ${v ?? '–'} / ${max}">${v ?? '–'}</div>`;
+        html += `<div class="cell ${cls}" style="--v:${f};--i:${i++}" title="${row.name} · ${spec.columns[j][0]}: ${v ?? '–'} / ${max}">${v ?? '–'}${row.detail?.[j] ? `<small>${row.detail[j]}</small>` : ''}</div>`;
       }
       if (notes) html += `<div class="note">${row.note || ''}</div>`;
     }
@@ -396,9 +401,11 @@ function pendingImages() {
 
 /* ---------- recorded walker replay ----------
    <canvas class="walker-replay" data-anchor="0.3" data-speed="1" data-caption="right|left|none" data-bleed>
-     <source data-src="data/jobs/<job>/trace/<eval>/episode-0000.json" data-label="TD-MPC2"> …
+     <source data-src="data/jobs/<job>/trace/<eval>-seed<seed>.json" data-label="TD-MPC2" data-level="0.65 m pit"> …
    </canvas>
-   Plays each trace (rendering.trace_episode) in turn, fading between them; the camera follows the torso. */
+   Plays each trace (rendering.trace_episode) in turn, fading between them; the camera follows the torso.
+   data-level replaces the caption's "level N" (held-out courses). data-still: the first trace's whole course,
+   at true scale, frozen at the start (x from data-from to data-to metres, z down to data-floor; finish flag at data-finish). */
 function mediaJSON(path) {
   const element = [...document.querySelectorAll('script[data-media]')].find(s => s.dataset.media === path);
   return element ? JSON.parse(element.textContent) : null;
@@ -406,12 +413,15 @@ function mediaJSON(path) {
 
 function walkerReplay(canvas) {
   const runs = [...canvas.querySelectorAll('source')]
-    .map(source => ({ label: source.dataset.label || '', trace: mediaJSON(source.getAttribute('data-src')) }))
+    .map(source => ({ label: source.dataset.label || '', level: source.dataset.level, trace: mediaJSON(source.getAttribute('data-src')) }))
     .filter(run => run.trace && run.trace.frames.length);
   if (!runs.length) { pending(canvas, [...canvas.querySelectorAll('source')].map(s => s.getAttribute('data-src'))); return; }
   const ctx = canvas.getContext('2d');
   const speed = +canvas.dataset.speed || 1, anchor = +(canvas.dataset.anchor ?? 0.3);
   const hold = 0.9, fade = 0.45;
+  const still = canvas.hasAttribute('data-still');
+  const from = +(canvas.dataset.from ?? -0.4), to = +(canvas.dataset.to ?? 8.6), floor = +(canvas.dataset.floor ?? -0.75);
+  const finish = canvas.dataset.finish === undefined ? null : +canvas.dataset.finish;
   // data-bleed: cover the whole slide and run to the screen edges (letterboxing), so nothing is clipped;
   // the scene keeps the layout of its own box, the bottom `height` px of the slide
   const bleed = canvas.hasAttribute('data-bleed'), base = parseFloat(canvas.style.height) || 400;
@@ -454,25 +464,25 @@ function walkerReplay(canvas) {
     if (!canvas.closest('section')?.classList.contains('present')) { t0 = null; return; }
     if (!w) resize();
     if (!w || !h) return;
-    let { trace, label } = runs[index];
+    let { trace, label, level } = runs[index];
     const duration = (trace.frames.length - 1) * trace.dt;
     if (t0 === null) { t0 = now; cam = null; }
-    let tau = (now - t0) / 1000 * speed;
-    if (tau >= duration + hold) { index = (index + 1) % runs.length; t0 = now; cam = null; tau = 0; ({ trace, label } = runs[index]); }
+    let tau = still ? 0 : (now - t0) / 1000 * speed;
+    if (tau >= duration + hold) { index = (index + 1) % runs.length; t0 = now; cam = null; tau = 0; ({ trace, label, level } = runs[index]); }
     const elapsed = last === null ? 0 : Math.min(0.1, (now - last) / 1000); last = now;
     const state = sample(trace.frames, Math.min(tau, (trace.frames.length - 1) * trace.dt) / trace.dt);
     const [tx, tz, pitch] = state;
     const c = palette();
     const h0 = bleed ? base : h, w0 = w - 2 * ex;   // the scene's box inside the canvas: offset (ex, oy)
-    const ppm = h0 / 2.35, view = w / ppm;
+    const ppm = still ? w / (to - from) : h0 / 2.35, view = w / ppm;
     const left = Math.min(...trace.terrain.map(r => r[0])), right = Math.max(...trace.terrain.map(r => r[1]));
-    const target = right - left > view ? Math.max(left, Math.min(right - view, tx - (ex + w0 * anchor) / ppm)) : (left + right - view) / 2;
-    cam = cam === null ? target : cam + (target - cam) * Math.min(1, elapsed * 4);
-    const X = x => (x - cam) * ppm, Y = z => oy + h0 * 0.74 - z * ppm;
+    const target = still ? from : right - left > view ? Math.max(left, Math.min(right - view, tx - (ex + w0 * anchor) / ppm)) : (left + right - view) / 2;
+    cam = cam === null || still ? target : cam + (target - cam) * Math.min(1, elapsed * 4);
+    const X = x => (x - cam) * ppm, Y = still ? z => h + floor * ppm - z * ppm : z => oy + h0 * 0.74 - z * ppm;
 
     ctx.clearRect(0, 0, w, h);
     ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, tau / fade, ((trace.frames.length - 1) * trace.dt + hold - tau) / fade));
+    ctx.globalAlpha = still ? 1 : Math.max(0, Math.min(1, tau / fade, ((trace.frames.length - 1) * trace.dt + hold - tau) / fade));
 
     // terrain: stone columns with layered strata and joints, ink skyline
     const visible = trace.terrain.filter(r => r[1] > cam - 1 && r[0] < cam + view + 1);
@@ -505,6 +515,12 @@ function walkerReplay(canvas) {
       if (i + 2 === edges.length) ctx.lineTo(X(edges[i + 1]), h + 2);
     }
     ctx.stroke();
+    if (finish !== null) {
+      const base = Y(top(finish)), pole = 0.75 * ppm;
+      ctx.strokeStyle = ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+      ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(finish), base); ctx.lineTo(X(finish), base - pole); ctx.stroke();
+      ctx.fillRect(X(finish), base - pole, 0.3 * ppm, 0.2 * ppm);
+    }
 
     // lidar, as the policy sees it: thin rays, square hit marks
     const { count, range } = trace.lidar;
@@ -536,10 +552,10 @@ function walkerReplay(canvas) {
     ctx.fillStyle = c.lidar; ctx.fillRect(X(tx) - 3, Y(tz) - 3, 6, 6);
 
     // caption: what is actually running
-    const side = canvas.dataset.caption || 'right';
+    const side = canvas.dataset.caption || (still ? 'none' : 'right');
     if (side !== 'none') {
       const e = trace.episode;
-      const caption = [label, e.level && `level ${e.level}`, 'unseen course', e.seed !== undefined && `seed ${e.seed}`, speed !== 1 && `${speed}× speed`]
+      const caption = [label, level || (e.level && `level ${e.level}`), 'unseen course', e.seed !== undefined && `seed ${e.seed}`, speed !== 1 && `${speed}× speed`]
         .filter(Boolean).join('  ·  ');
       ctx.font = `500 13px ${c.mono}`; ctx.textBaseline = 'bottom'; ctx.fillStyle = c.muted;
       ctx.textAlign = side; ctx.fillText(caption.toUpperCase(), side === 'right' ? ex + w0 - 76 : ex + 76, oy + h0 - 22);

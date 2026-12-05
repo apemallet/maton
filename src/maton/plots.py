@@ -284,6 +284,64 @@ def plot_comparison(summary: dict[str, dict[str, list[float]]], output: Path) ->
     return output
 
 
+def plot_levels(folders: list[Path], output: Path, levels: int | None = None) -> Path:
+    """Curriculum level against transitions: one panel per learner, one line per seed.
+    `folders` are progress/ (or train/) directories holding run.json and metrics;
+    `levels` fixes the y range to the curriculum's size (default: highest level reached)."""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+    from matplotlib.ticker import FuncFormatter, MultipleLocator
+
+    runs: dict[str, list[tuple[int, dict[str, np.ndarray]]]] = {}
+    for folder in folders:
+        run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+        learner: str = LEARNERS.get(run["algorithm"]) or run["algorithm"]
+        runs.setdefault(learner, []).append((int(run["seed"]), training_curve(folder)))
+    learners = [name for name in ORDER if name in runs] + sorted(set(runs) - set(ORDER))
+    if not learners:
+        raise ValueError("no runs to plot")
+    top = levels or max(int(curve["levels"].max()) + 1 for seeds in runs.values() for _, curve in seeds
+                        if len(curve["levels"]))
+
+    figure = Figure(figsize=(2.6 * len(learners), 2.9), dpi=150, facecolor=SURFACE)
+    FigureCanvasAgg(figure)
+    panels = np.atleast_1d(figure.subplots(1, len(learners), sharey=True, gridspec_kw=dict(wspace=0.08)))
+    for axes, learner in zip(panels, learners):
+        color = COLORS.get(learner, SERIES)
+        ends: dict[int, list[str]] = {}  # final level -> seeds, labelled once per level
+        end = 0
+        for index, (seed, curve) in enumerate(sorted(runs[learner], key=lambda item: item[0])):
+            x, y = curve["steps"], curve["levels"] + 1
+            if not len(x):
+                continue
+            # Start at level 1 from zero; offset seeds slightly so equal levels stay distinct.
+            x, y = np.concatenate(([0], x)), np.concatenate(([1], y))
+            axes.step(x, y + 0.06 * (index - 1), where="post", color=color, lw=1.8, alpha=0.95 - 0.25 * index)
+            ends.setdefault(int(y[-1]), []).append(f"s{seed}")
+            end = max(end, int(x[-1]))
+        for level, seeds in ends.items():
+            axes.text(end, level + 0.28, " ".join(seeds), color=color, fontsize=8, ha="right", va="center")
+        axes.set_title(learner, loc="left", color=INK, fontsize=11, fontweight="bold")
+        axes.set_facecolor(SURFACE)
+        axes.grid(axis="y", color=GRID, lw=0.8)
+        axes.set_axisbelow(True)
+        for side in ("top", "right"):
+            axes.spines[side].set_visible(False)
+        for side in ("left", "bottom"):
+            axes.spines[side].set_color(GRID)
+        axes.tick_params(colors=MUTED, labelsize=9, length=0)
+        axes.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value / 1000:g}k" if value else "0"))
+        axes.xaxis.set_major_locator(MultipleLocator(250_000))
+        axes.set_xlim(left=0)
+    panels[0].set_ylim(0.6, top + 0.6)
+    panels[0].yaxis.set_major_locator(MultipleLocator(1))
+    panels[0].set_ylabel("Curriculum level", color=MUTED, fontsize=10)
+    figure.supxlabel("Environment transitions", color=MUTED, fontsize=10, y=-0.04)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(output, facecolor=SURFACE, bbox_inches="tight")
+    return output
+
+
 def compare(patterns: list[str], output: Path, jobs: Path = Path("data/jobs")) -> str:
     """Write `report.md` (by suite, then by evaluation) and `comparison.png` for the
     finished jobs matching `patterns`."""
@@ -307,6 +365,9 @@ def main() -> None:
     source.add_argument("--train", type=Path, help="Published train/ (or progress/) directory: training curve")
     source.add_argument("--compare", nargs="+", metavar="JOB_GLOB",
                         help="Job name globs under data/jobs (e.g. 'biped-*-v4-s*'): multi-seed report")
+    source.add_argument("--levels", nargs="+", type=Path, metavar="DIR",
+                        help="progress/ or train/ directories: curriculum level per learner and seed")
+    parser.add_argument("--curriculum-size", type=int, help="With --levels: y axis up to this level")
     parser.add_argument("--output", type=Path, required=True, help="Plot path, or report directory with --compare")
     args = parser.parse_args()
     if args.compare:
@@ -315,7 +376,11 @@ def main() -> None:
     # Stage beside the destination; publish only a complete image.
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".plot-", dir=args.output.parent) as temporary:
-        stage = plot_training(args.train, Path(temporary) / args.output.name)
+        staged = Path(temporary) / args.output.name
+        if args.levels:
+            stage = plot_levels(args.levels, staged, args.curriculum_size)
+        else:
+            stage = plot_training(args.train, staged)
         stage.replace(args.output)
 
 

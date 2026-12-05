@@ -11,9 +11,13 @@
 <!-- ============================================================ title -->
 <section class="bleed" data-section="Intro" data-chrome="off">
   <canvas class="walker-replay hero-canvas" data-bleed data-anchor="0.56" data-caption="right" style="height:380px">
-    <source data-src="data/jobs/biped-tdmpc2-v2-s0/trace/level-6-seed1003.json" data-label="TD-MPC2">
-    <source data-src="data/jobs/biped-tdmpc2-v2-s0/trace/level-6-seed1009.json" data-label="TD-MPC2">
-    <source data-src="data/jobs/biped-tdmpc2-v2-s0/trace/level-6-seed1002.json" data-label="TD-MPC2">
+    <source data-src="data/jobs/biped-tdmpc2-v4-s1/trace/level-6-seed1017.json" data-label="TD-MPC2">
+    <source data-src="data/jobs/biped-ppo-v4-s0/trace/level-2-seed1001.json" data-label="PPO">
+    <source data-src="data/jobs/biped-dreamer-v4-s0/trace/level-5-seed1017.json" data-label="DreamerV3">
+    <source data-src="data/jobs/biped-tdmpc2-v4-s0/trace/level-7-seed1004.json" data-label="TD-MPC2">
+    <source data-src="data/jobs/biped-sac-v4-s0/trace/level-6-seed1017.json" data-label="SAC">
+    <source data-src="data/jobs/biped-dreamer-v4-s0/trace/level-6-seed1000.json" data-label="DreamerV3">
+    <source data-src="data/jobs/biped-tdmpc2-v4-s1/trace/level-4-seed1019.json" data-label="TD-MPC2">
   </canvas>
   <div class="hero-copy">
     <h1 class="in">Learning to Walk</h1>
@@ -45,9 +49,9 @@
         <path d="M225 30 V70" stroke="var(--accent)" stroke-width="2"/><path d="M225 30 h14 v10 h-14z" fill="var(--accent)"/>
       </svg>
       <h3 style="margin-top:14px">Unseen courses</h3>
-      <p>New obstacle layouts, never sampled in training.</p>
+      <p>New obstacle layouts, and pits wider than any gap in training.</p>
     </div>
-    <div class="panel planned in">
+    <div class="panel key in">
       <svg viewBox="0 0 240 90" class="diagram" style="height:90px">
         <path d="M0 70 H240 V90 H0 Z" class="rock" stroke="none"/><path d="M0 70 H240" class="ground"/>
         <path d="M70 8 V52" stroke="var(--muted)" stroke-width="3"/><path d="M60 42 l10 14 10 -14" fill="none" stroke="var(--muted)" stroke-width="3"/>
@@ -55,8 +59,8 @@
         <path d="M130 62 h70" stroke="var(--muted)" stroke-width="3"/><path d="M190 54 l12 8 -12 8" fill="none" stroke="var(--muted)" stroke-width="3"/>
         <text x="150" y="48" class="lbl">μ</text>
       </svg>
-      <h3 style="margin-top:14px">Unseen physics <span class="tag" style="font-size:14px">(planned)</span></h3>
-      <p>Different gravity and friction.</p>
+      <h3 style="margin-top:14px">Unseen physics</h3>
+      <p>Lower friction, more or less gravity, a heavier, weaker body.</p>
     </div>
     <div class="panel planned in">
       <svg viewBox="0 0 240 90" class="diagram" style="height:90px">
@@ -150,6 +154,7 @@
       <hr class="rule in">
       <div class="in row" style="gap:10px; flex-wrap:wrap">
         <span class="chip">2D: falls forward or back only</span><span class="chip">no height or x in the observation</span>
+        <span class="chip">physics randomised in training</span>
       </div>
     </div>
   </div>
@@ -157,6 +162,7 @@
     <p>So here is an overview of the agent itself. We simulate it in MuJoCo, a physics engine whose name stands for Multi-Joint dynamics with Contact, using MJX, its JAX version, which steps a whole batch of walkers in parallel. The walker is a simple biped we built ourselves: a torso, two thighs and two shins, about 1.16 m tall. It's planar: it moves forward and back, up and down, and tilts, all in one plane. So it can still fall forward or backward, just never sideways.</p>
     <p>Every step the agent observes 53 numbers. 40 of them describe its body: the angle of the torso and of each hip and knee, plus how fast each is changing, all written as sines and cosines so nothing jumps when an angle wraps around. Then 2 for the torso's forward and vertical velocity, 2 for whether each foot is on the ground, and 9 lidar rays that measure the distance to the terrain, from straight down to just above forward, out to 3 m.</p>
     <p>What it never sees is its height or how far along the course it is. The reward still uses both, as we'll see on the next slide, but the policy has to work out where the ground is from the lidar. That's deliberate: it can't memorise a course by position, so it has to actually read the terrain, which is exactly what an unseen course demands.</p>
+    <p>During training, every episode also gets slightly different physics: friction within 25% of nominal, mass and motor strength within 15%, gravity within 5%. Evaluation uses nominal physics, except for the tests that deliberately go outside those ranges.</p>
     <p>To act, the policy outputs 4 numbers, 25 times a second: a target angle for each hip and knee. A PD controller, proportional–derivative, turns each target into a torque, like a spring pulling the joint toward its target with a damper so it doesn't overshoot, while the physics runs underneath at 100 Hz.</p>
   </aside>
 </section>
@@ -219,23 +225,30 @@
 <!-- ============================================================ curriculum -->
 <section data-section="Curriculum">
   <p class="kicker in">Curriculum</p>
-  <h2 class="in">Six levels on an 8 m course; promotion is earned</h2>
-  <div class="grid g3" style="gap:18px; margin-top:4px">
-    <div class="panel in" style="padding:14px 18px 10px"><div class="row" style="justify-content:space-between"><span class="tag">Level 1</span><span class="small">flat</span></div><svg class="course" data-seed="1" data-terrain='{}'></svg></div>
-    <div class="panel in" style="padding:14px 18px 10px"><div class="row" style="justify-content:space-between"><span class="tag">Level 2</span><span class="small">small blocks</span></div><svg class="course" data-seed="8" data-terrain='{"block":0.25,"bh":0.05,"bw":0.2}'></svg></div>
-    <div class="panel in" style="padding:14px 18px 10px"><div class="row" style="justify-content:space-between"><span class="tag">Level 3</span><span class="small">larger blocks</span></div><svg class="course" data-seed="2" data-terrain='{"block":0.5,"bh":0.12,"bw":0.3}'></svg></div>
-    <div class="panel in" style="padding:14px 18px 10px"><div class="row" style="justify-content:space-between"><span class="tag">Level 4</span><span class="small">shallow recesses</span></div><svg class="course" data-seed="10" data-terrain='{"block":0.3,"bh":0.12,"bw":0.3,"gap":0.2,"gh":0.15,"gw":0.25}'></svg></div>
-    <div class="panel in" style="padding:14px 18px 10px"><div class="row" style="justify-content:space-between"><span class="tag">Level 5</span><span class="small">deep gaps</span></div><svg class="course" data-seed="6" data-terrain='{"block":0.3,"bh":0.18,"bw":0.3,"gap":0.35,"gh":10,"gw":0.45}'></svg></div>
-    <div class="panel in" style="padding:14px 18px 10px"><div class="row" style="justify-content:space-between"><span class="tag">Level 6</span><span class="small c-bad">treacherous</span></div><svg class="course" data-seed="5" data-terrain='{"block":0.35,"bh":0.22,"bw":0.35,"gap":0.55,"gh":20,"gw":0.65}'></svg></div>
+  <h2 class="in" style="margin-bottom:18px">Seven levels, 8 m each; promotion is earned</h2>
+  <div class="grid g2" style="gap:14px 16px">
+    <div class="frame in"><span class="label" style="left:118px">L2 · small blocks</span>
+      <canvas class="walker-replay" data-still data-from="-0.7" data-finish="8" style="aspect-ratio:31/7"><source data-src="data/jobs/biped-sac-v4-s0/trace/level-2-seed1005.json"></canvas></div>
+    <div class="frame in"><span class="label" style="left:118px">L3 · step-ups</span>
+      <canvas class="walker-replay" data-still data-from="-0.7" data-finish="8" style="aspect-ratio:31/7"><source data-src="data/jobs/biped-sac-v4-s0/trace/level-3-seed1010.json"></canvas></div>
+    <div class="frame in"><span class="label" style="left:118px">L4 · larger blocks</span>
+      <canvas class="walker-replay" data-still data-from="-0.7" data-finish="8" style="aspect-ratio:31/7"><source data-src="data/jobs/biped-sac-v4-s0/trace/level-4-seed1005.json"></canvas></div>
+    <div class="frame in"><span class="label" style="left:118px">L5 · shallow trenches</span>
+      <canvas class="walker-replay" data-still data-from="-0.7" data-finish="8" style="aspect-ratio:31/7"><source data-src="data/jobs/biped-sac-v4-s0/trace/level-5-seed1014.json"></canvas></div>
+    <div class="frame in"><span class="label" style="left:118px">L6 · <span class="c-bad">deep gaps</span></span>
+      <canvas class="walker-replay" data-still data-from="-0.7" data-finish="8" style="aspect-ratio:31/7"><source data-src="data/jobs/biped-sac-v4-s0/trace/level-6-seed1018.json"></canvas></div>
+    <div class="frame in"><span class="label" style="left:118px">L7 · <span class="c-bad">treacherous</span></span>
+      <canvas class="walker-replay" data-still data-from="-0.7" data-finish="8" style="aspect-ratio:31/7"><source data-src="data/jobs/biped-sac-v4-s0/trace/level-7-seed1019.json"></canvas></div>
   </div>
-  <div class="row in" style="margin-top:26px; gap:14px; align-items:center">
-    <span class="chip"><i class="c-good"></i>success = cross the finish line upright</span>
-    <span class="chip"><i class="c-accent"></i>promote: 4 of the last 10</span>
-    <span class="chip"><i class="c-walker"></i>evaluate: 10 unseen courses per level</span>
+  <div class="row in" style="margin-top:18px; gap:12px; align-items:center; flex-wrap:wrap">
+    <span class="chip"><i class="c-walker"></i>L1: flat ground</span>
+    <span class="chip"><i class="c-accent"></i>promote: 15 of last 20</span>
+    <span class="chip">¼ replay easier levels</span>
+    <span class="chip"><i class="c-good"></i>eval: 20 unseen courses per level</span>
   </div>
   <aside class="notes">
-    <p>So how do we actually train on obstacle courses? With a curriculum: the walker starts on flat ground and only moves up a level once it has earned it. Every course is the same 8 m: a 1 m start, six 1 m slots that each randomly get a block, a step, a gap or nothing, and then a 1 m clear run-out. That run-out matters: the walker has to cross the finish line upright, so lunging over the last obstacle and collapsing doesn't count.</p>
-    <p>The levels climb from flat ground, through blocks and steps, to trenches and finally deep gaps you can't climb out of: fall in and the episode is over.</p>
+    <p>So how do we actually train on obstacle courses? With a curriculum: the walker starts on flat ground, level 1, which isn't shown here, and only moves up a level once it has earned it. Every course is the same 8 m: a 1 m start, six 1 m slots that each randomly get a block, a step, a gap or nothing, and then a 1 m clear run-out before the finish flag. That run-out matters: the walker has to cross the finish line upright, so lunging over the last obstacle and collapsing doesn't count.</p>
+    <p>These are real evaluation courses, drawn to scale from the simulator. Level 2 adds small blocks, 5 to 10 cm. Level 3 is step-ups: plateaus and drops of up to 30 cm. Level 4 has larger blocks, up to 14 cm. Level 5 mixes blocks, steps and shallow trenches you can climb out of. Level 6 adds gaps 35 to 50 cm wide and 5 to 10 m deep: fall in and the episode is over. Level 7 is everything at once: denser blocks, terrain that climbs or drops up to 45 cm, and gaps up to 65 cm wide and 20 m deep.</p>
     <p>Promotion is earned: the walker needs 15 finishes in its last 20 episodes on a level, so it moves up on a sustained success rate rather than a lucky streak. And a quarter of training episodes go back to an earlier level, so it doesn't forget how to handle easier terrain.</p>
     <p>For evaluation we use courses it never trained on: 20 per level, and the same 20 for every learner, so they all face identical courses. That's the zero-shot test behind our research question.</p>
   </aside>
@@ -292,17 +305,17 @@
     </div>
   </div>
   <div class="row in" style="margin-top:24px; gap:10px; flex-wrap:wrap">
-    <span class="chip">524k transitions each</span>
-    <span class="chip"><i class="c-dreamer"></i>laptop CPU · 1.2 h</span>
-    <span class="chip"><i class="c-tdmpc2"></i>RTX 3080 · 1.4 h</span>
-    <span class="chip"><i class="c-sac"></i>RTX 3080 · 0.3 h</span>
-    <span class="chip"><i class="c-ppo"></i>RTX 3080 · 0.2 h</span>
+    <span class="chip">786k transitions · 3 seeds each · one GPU</span>
+    <span class="chip"><i class="c-dreamer"></i>0.8 h</span>
+    <span class="chip"><i class="c-tdmpc2"></i>1.8 h</span>
+    <span class="chip"><i class="c-sac"></i>0.4 h</span>
+    <span class="chip"><i class="c-ppo"></i>0.3 h</span>
   </div>
   <aside class="notes">
     <p>Here are the four learners, along two axes. On the left, two that learn a world model; on the right, two that are model-free.</p>
     <p>All four share the same basic shape: an actor, a network that outputs the four joint targets directly, and a critic that learns how good things are.</p>
     <p>The world models differ in how they use the model. DreamerV3 learns a simulator and practises inside it: its policy trains entirely on imagined experience. TD-MPC2 learns a short-range predictor and uses it to think a few steps ahead before every single move. On the model-free side, SAC is TD-MPC2's twin with the model and planner taken out, and PPO is the cheap, widely used baseline.</p>
-    <p>To keep it fair, every learner gets exactly the same number of environment steps. The bottom row shows what hardware each ran on and how long it took.</p>
+    <p>To keep it fair, every learner gets exactly the same number of environment steps, 786 thousand, and we train three seeds of each. The bottom row shows how long one run took on the same GPU: TD-MPC2 is the slowest because it plans at every step, PPO the fastest.</p>
   </aside>
 </section>
 
@@ -559,7 +572,7 @@
   <aside class="notes">
     <p>Now our two model-free baselines, which learn to act directly from experience without any model of the world.</p>
     <p>SAC, soft actor-critic. Eight walkers fill a replay buffer. Two critics, Q1 and Q2, learn from that replay how good each action is, and we use the smaller of the two so they don't get overconfident. The actor trains on states from replay too: it proposes an action, the critics score it, and the actor moves toward higher scores. That's the arrow from Q to the actor. When it actually walks, the actor alone decides. The "soft" part is the entropy bonus, alpha, a reward for staying a bit random so it keeps exploring; its weight is tuned automatically. SAC uses the same training loop as TD-MPC2, with the same replay, seeds and update rate, so comparing the two isolates the world model and the planner.</p>
-    <p>PPO comes from the other family, policy gradients. Sixteen walkers each run for 128 steps, and at every step each one asks the current policy for its own action, sampled with a little noise for exploration. That's 2,048 decisions, all from the same frozen policy. Then GAE works out for each action how much better it turned out than the critic expected. It blends the one-step TD error, which trusts the critic, with the rewards that actually followed, which are noisy, and lambda = 0.95 sets the mix. Then four passes of the clipped update make good actions more likely, but the clipping stops the policy from moving too far from the one that collected the data; that's the "proximal" in PPO. Finally, the data is thrown away. That makes PPO simple and stable, but hungry for experience, which matters when every learner gets the same budget.</p>
+    <p>PPO comes from the other family, policy gradients. Sixteen walkers each run for 128 steps, and at every step each one asks the current policy for its own action, sampled with a little noise for exploration. That's 2,048 decisions, all from the same frozen policy. Then GAE, generalized advantage estimation, works out for each action how much better it turned out than the critic expected: that difference is the advantage. It blends the one-step TD error, which trusts the critic, with the rewards that actually followed, which are noisy, and lambda = 0.95 sets the mix. Then four passes of the clipped update make good actions more likely, but the clipping stops the policy from moving too far from the one that collected the data; that's the "proximal" in PPO. Finally, the data is thrown away. That makes PPO simple and stable, but hungry for experience, which matters when every learner gets the same budget.</p>
   </aside>
 </section>
 
@@ -567,218 +580,254 @@
 <section data-section="Results">
   <div class="row" style="gap:34px; height:100%">
     <div style="width:250px; flex:none; display:flex; flex-direction:column">
-      <p class="kicker in">Level 5 · gaps</p>
+      <p class="kicker in">Level 5 · trenches</p>
       <h2 class="in" style="font-size:38px">Same unseen course, four learners</h2>
-      <p class="small in" style="margin-top:auto; margin-bottom:12px">Evaluation seed 1000</p>
+      <p class="small in" style="margin-top:auto; margin-bottom:12px">Evaluation seed 1003<br>Training seed 1</p>
     </div>
     <div class="grid g2 fill" style="gap:16px; align-content:center">
-      <div class="frame in"><span class="label c-dreamer"><span class="dot"></span><span style="color:var(--text)">DreamerV3</span></span><span class="verdict c-bad">✗ 3.9 m</span>
-        <canvas class="walker-replay" data-anchor="0.35" data-caption="none"><source data-src="data/jobs/biped-dreamer-v2-s0/trace/level-5-seed1000.json" data-label="DreamerV3"></canvas></div>
-      <div class="frame in"><span class="label c-tdmpc2"><span class="dot"></span><span style="color:var(--text)">TD-MPC2</span></span><span class="verdict c-good">✓ 5.9 s</span>
-        <canvas class="walker-replay" data-anchor="0.35" data-caption="none"><source data-src="data/jobs/biped-tdmpc2-v2-s0/trace/level-5-seed1000.json" data-label="TD-MPC2"></canvas></div>
-      <div class="frame in"><span class="label c-sac"><span class="dot"></span><span style="color:var(--text)">SAC</span></span><span class="verdict c-good">✓ 17.6 s</span>
-        <canvas class="walker-replay" data-anchor="0.35" data-caption="none"><source data-src="data/jobs/biped-sac-v2-s0/trace/level-5-seed1000.json" data-label="SAC"></canvas></div>
-      <div class="frame in"><span class="label c-ppo"><span class="dot"></span><span style="color:var(--text)">PPO</span></span><span class="verdict c-bad">✗ 3.8 m</span>
-        <canvas class="walker-replay" data-anchor="0.35" data-caption="none"><source data-src="data/jobs/biped-ppo-v2-s0/trace/level-5-seed1000.json" data-label="PPO"></canvas></div>
+      <div class="frame in"><span class="label c-dreamer"><span class="dot"></span><span style="color:var(--text)">DreamerV3</span></span><span class="verdict c-accent">⏱ 7.2 m</span>
+        <canvas class="walker-replay" data-anchor="0.35" data-caption="none"><source data-src="data/jobs/biped-dreamer-v4-s1/trace/level-5-seed1003.json" data-label="DreamerV3"></canvas></div>
+      <div class="frame in"><span class="label c-tdmpc2"><span class="dot"></span><span style="color:var(--text)">TD-MPC2</span></span><span class="verdict c-good">✓ 8.4 s</span>
+        <canvas class="walker-replay" data-anchor="0.35" data-caption="none"><source data-src="data/jobs/biped-tdmpc2-v4-s1/trace/level-5-seed1003.json" data-label="TD-MPC2"></canvas></div>
+      <div class="frame in"><span class="label c-sac"><span class="dot"></span><span style="color:var(--text)">SAC</span></span><span class="verdict c-good">✓ 17.8 s</span>
+        <canvas class="walker-replay" data-anchor="0.35" data-caption="none"><source data-src="data/jobs/biped-sac-v4-s1/trace/level-5-seed1003.json" data-label="SAC"></canvas></div>
+      <div class="frame in"><span class="label c-ppo"><span class="dot"></span><span style="color:var(--text)">PPO</span></span><span class="verdict c-bad">✗ 1.5 m</span>
+        <canvas class="walker-replay" data-anchor="0.35" data-caption="none"><source data-src="data/jobs/biped-ppo-v4-s1/trace/level-5-seed1003.json" data-label="PPO"></canvas></div>
     </div>
   </div>
-  <aside class="notes">Evaluation seed 1000, so all four see the identical course. These are the recorded evaluation trajectories, replayed in real time. Amber rays are the lidar; squares mark hits.</aside>
+  <aside class="notes">
+    <p>Here all four learners, each from training seed 1, face the identical unseen level-5 course. These are the recorded evaluation episodes replayed in real time; the amber rays are the lidar, and the squares mark where they hit.</p>
+    <p>TD-MPC2 finishes in 8.4 s. SAC also finishes, but takes 17.8 s, more than twice as long. DreamerV3 stays upright but runs out of time at 7.2 m, less than a metre from the line. PPO falls at 1.5 m.</p>
+  </aside>
 </section>
 
-<!-- ============================================================ results: hardest level -->
+<!-- ============================================================ results: deep gaps -->
 <section class="bleed" data-section="Results">
   <div style="position:absolute; inset:44px 76px 70px; display:flex; flex-direction:column; align-items:center">
     <div class="frame in" style="width:960px">
-      <span class="label c-tdmpc2"><span class="dot"></span><span style="color:var(--text)">TD-MPC2 · L6</span></span>
-      <canvas class="walker-replay" data-anchor="0.35" data-caption="none"><source data-src="data/jobs/biped-tdmpc2-v2-s0/trace/level-6-seed1000.json" data-label="TD-MPC2"></canvas>
+      <span class="label">Deep gaps · L6 and L7</span>
+      <canvas class="walker-replay" data-anchor="0.35" data-caption="left">
+        <source data-src="data/jobs/biped-tdmpc2-v4-s1/trace/level-6-seed1000.json" data-label="TD-MPC2">
+        <source data-src="data/jobs/biped-dreamer-v4-s0/trace/level-6-seed1013.json" data-label="DreamerV3">
+        <source data-src="data/jobs/biped-sac-v4-s2/trace/level-6-seed1013.json" data-label="SAC">
+        <source data-src="data/jobs/biped-tdmpc2-v4-s0/trace/level-7-seed1004.json" data-label="TD-MPC2">
+      </canvas>
     </div>
-    <p class="lede in" style="margin-top:22px; text-align:center">Level 6, unseen course: up blocks, over <em>10–20 m deep</em> gaps.</p>
+    <p class="lede in" style="margin-top:22px; text-align:center">Level 6: gaps <em>5–10 m deep</em>, crossed a few times by three learners.<br>Level 7: nobody finishes; the furthest gets 5.4 m of 8.</p>
   </div>
-  <aside class="notes">The hardest level: dense blocks and gaps up to 0.65 m wide and 20 m deep. Unseen course.</aside>
+  <aside class="notes">
+    <p>The hardest levels. Level 6 has gaps 5 to 10 m deep: fall in and the episode ends. First, TD-MPC2 crossing one, then DreamerV3, then SAC on the same course as Dreamer: it gets there too, but takes 17 s against Dreamer's 10.</p>
+    <p>These are rare. Over all seeds level 6 is 7 to 12% for TD-MPC2, DreamerV3 and SAC. And no run ever trained on level 7, so it's zero-shot even in distribution: the last clip is the furthest any model got, TD-MPC2 at 5.4 m, before it misjudges a gap.</p>
+  </aside>
 </section>
 
 <!-- ============================================================ failure modes -->
 <section data-section="Results">
   <p class="kicker in">Failure modes</p>
   <h2 class="in">Every learner fails differently</h2>
-  <div class="grid g3" style="gap:20px; margin-top:6px">
-    <div class="in">
-      <div class="frame"><span class="label c-dreamer"><span class="dot"></span><span style="color:var(--text)">DreamerV3 · L6</span></span>
-        <canvas class="walker-replay" data-anchor="0.35" data-caption="none"><source data-src="data/jobs/biped-dreamer-v2-s0/trace/level-6-seed1000.json" data-label="DreamerV3"></canvas></div>
-      <h3 style="margin-top:16px">Commits to the jump</h3><p class="small">Falls into the first wide gap</p>
+  <div class="grid g2" style="gap:24px 30px; margin-top:4px">
+    <div class="in row" style="gap:18px; align-items:center">
+      <div class="frame" style="width:330px; flex:none"><span class="label c-dreamer"><span class="dot"></span><span style="color:var(--text)">DreamerV3 · L6</span></span>
+        <canvas class="walker-replay" data-anchor="0.35" data-caption="none"><source data-src="data/jobs/biped-dreamer-v4-s2/trace/level-6-seed1006.json" data-label="DreamerV3"></canvas></div>
+      <div><h3>Freezes at the edge</h3><p class="small" style="margin-top:6px">Stands for 20 s. Seed 2 times out on 12 of 20 level-6 courses</p></div>
     </div>
-    <div class="in">
-      <div class="frame"><span class="label c-sac"><span class="dot"></span><span style="color:var(--text)">SAC · L6</span></span>
-        <canvas class="walker-replay" data-anchor="0.35" data-caption="none"><source data-src="data/jobs/biped-sac-v2-s0/trace/level-6-seed1000.json" data-label="SAC"></canvas></div>
-      <h3 style="margin-top:16px">Stays upright, stalls</h3><p class="small">Safe, but never commits past an obstacle</p>
+    <div class="in row" style="gap:18px; align-items:center">
+      <div class="frame" style="width:330px; flex:none"><span class="label c-tdmpc2"><span class="dot"></span><span style="color:var(--text)">TD-MPC2 · L6</span></span>
+        <canvas class="walker-replay" data-anchor="0.35" data-caption="none"><source data-src="data/jobs/biped-tdmpc2-v4-s1/trace/level-6-seed1001.json" data-label="TD-MPC2"></canvas></div>
+      <div><h3>Commits, misjudges</h3><p class="small" style="margin-top:6px">Fast and bold; falls into a gap at 5.8 m</p></div>
     </div>
-    <div class="in">
-      <div class="frame"><span class="label c-ppo"><span class="dot"></span><span style="color:var(--text)">PPO · L1</span></span>
-        <canvas class="walker-replay" data-anchor="0.35" data-caption="none"><source data-src="data/jobs/biped-ppo-v2-s0/trace/level-1-seed1000.json" data-label="PPO"></canvas></div>
-      <h3 style="margin-top:16px">Walks, too slowly</h3><p class="small">Times out at 6.5 m: the time limit, not the gait</p>
+    <div class="in row" style="gap:18px; align-items:center">
+      <div class="frame" style="width:330px; flex:none"><span class="label c-sac"><span class="dot"></span><span style="color:var(--text)">SAC · L5</span></span>
+        <canvas class="walker-replay" data-anchor="0.35" data-caption="none"><source data-src="data/jobs/biped-sac-v4-s0/trace/level-5-seed1000.json" data-label="SAC"></canvas></div>
+      <div><h3>Safe, but slow</h3><p class="small" style="margin-top:6px">Upright throughout; out of time at 6.7 m</p></div>
+    </div>
+    <div class="in row" style="gap:18px; align-items:center">
+      <div class="frame" style="width:330px; flex:none"><span class="label c-ppo"><span class="dot"></span><span style="color:var(--text)">PPO · L2</span></span>
+        <canvas class="walker-replay" data-anchor="0.35" data-caption="none"><source data-src="data/jobs/biped-ppo-v4-s0/trace/level-2-seed1001.json" data-label="PPO"></canvas></div>
+      <div><h3>Flat ground only</h3><p class="small" style="margin-top:6px">Topples backwards before the first 5 cm block</p></div>
     </div>
   </div>
-  <aside class="notes">PPO's result is an artefact: the 512-step limit (20.5 s) was kept when the course doubled to 8 m, which needs 0.39 m/s; PPO walks at ~0.31 m/s. A rerun with a longer limit is the fair comparison.</aside>
+  <aside class="notes">
+    <p>Each learner has its own way of failing. DreamerV3's seed 2 freezes: it stands at the edge of the first gap for the whole 20 s. It does that on 12 of the 20 level-6 courses, while seeds 0 and 1 walk in and fall. TD-MPC2 is the opposite: fast and committed, and when it misjudges a gap it falls in. SAC is careful: on level 5 it is upright the whole time but often runs out of time before the finish. And PPO walks perfectly on flat ground, 60 of 60, but almost never gets past a block: here it topples over backwards before even reaching the first one.</p>
+  </aside>
 </section>
 
-<!-- ============================================================ heatmap -->
+<!-- ============================================================ heatmap: in distribution -->
 <section data-section="Results">
-  <p class="kicker in">Zero-shot success</p>
-  <h2 class="in">Successes on 10 unseen courses per level</h2>
-  <div class="heatmap in" style="margin-top:22px">
+  <p class="kicker in">Zero-shot success · in distribution</p>
+  <h2 class="in">Success on 20 unseen courses per level</h2>
+  <div class="heatmap in" style="margin-top:14px">
     <script type="application/json">
     {
-      "max": 10,
-      "noteHeader": "train time · hardware",
-      "columns": [["L1", "flat"], ["L2", "small blocks"], ["L3", "large blocks"], ["L4", "recesses"], ["L5", "deep gaps"], ["L6", "treacherous"]],
+      "max": 100,
+      "noteHeader": "train h · level reached",
+      "columns": [["L1", "flat"], ["L2", "small blocks"], ["L3", "step-ups"], ["L4", "larger blocks"], ["L5", "trenches"], ["L6", "deep gaps"], ["L7", "treacherous"]],
       "rows": [
-        {"key": "dreamer", "name": "DreamerV3", "values": [10, 10, 9, 8, 0, 0], "note": "1.2 h · laptop CPU"},
-        {"key": "tdmpc2", "name": "TD-MPC2", "values": [10, 9, 4, 9, 7, 6], "note": "1.4 h · RTX 3080"},
-        {"key": "sac", "name": "SAC", "values": [10, 10, 1, 3, 3, 0], "note": "0.3 h · RTX 3080"},
-        {"key": "ppo", "name": "PPO*", "values": [0, 0, 0, 0, 0, 0], "note": "0.2 h · RTX 3080"}
+        {"key": "dreamer", "name": "DreamerV3", "values": [100, 97, 93, 83, 43, 7, 0], "detail": ["20·20·20", "20·20·18", "20·20·16", "17·20·13", "13·9·4", "2·1·1", "0·0·0"], "note": "0.8 h · L6 L6 L6"},
+        {"key": "tdmpc2", "name": "TD-MPC2", "values": [100, 85, 92, 65, 25, 12, 0], "detail": ["20·20", "16·18", "17·20", "9·17", "1·9", "1·4", "0·0"], "note": "1.8 h · L4 L6"},
+        {"key": "tdmpc2", "name": "no planner", "minor": true, "values": [88, 65, 75, 50, 28, 2, 0], "detail": ["15·20", "9·17", "13·17", "5·15", "0·11", "1·0", "0·0"], "note": "same runs"},
+        {"key": "sac", "name": "SAC", "values": [100, 92, 78, 57, 23, 7, 0], "detail": ["20·20·20", "18·19·18", "19·12·16", "14·6·14", "6·5·3", "1·1·2", "0·0·0"], "note": "0.4 h · L5 L4 L5"},
+        {"key": "ppo", "name": "PPO", "values": [100, 3, 2, 0, 0, 0, 0], "detail": ["20·20·20", "1·1·0", "0·1·0", "0·0·0", "0·0·0", "0·0·0", "0·0·0"], "note": "0.3 h · L2 L2 L2"}
       ]
     }
     </script>
   </div>
   <div class="bottom row in" style="justify-content:space-between; align-items:flex-end">
-    <p class="tiny">seed 0 · 524k transitions · deterministic policy</p>
-    <p class="tiny">* time limit too short for 8 m; rerun pending</p>
+    <p class="tiny">% over seeds · small: successes of 20, per seed · 786k transitions · nominal physics</p>
+    <p class="tiny">TD-MPC2: seeds 0 and 1 so far</p>
   </div>
-  <aside class="notes">Single seed so far: read as a snapshot, not a verdict. TD-MPC2 is the only learner that crosses gaps; Dreamer is the most reliable on blocks; SAC is safe but stalls. Same transition budget for all; Dreamer ran on a laptop CPU, the others on one RTX 3080.</aside>
+  <aside class="notes">
+    <p>Here's the whole picture. Each cell is the success rate over 20 unseen courses, pooled over seeds; the small numbers underneath are each seed's successes out of 20. The right column is training time and the highest level each seed reached in training.</p>
+    <p>DreamerV3 is the most reliable through level 4 and is the only learner whose three seeds all reached level 6. TD-MPC2 has the best single seed, seed 1, but its two seeds are far apart: seed 0 never got past level 4. The "no planner" row is the same TD-MPC2 checkpoints acting with the policy alone: planning helps on blocks, steps and gaps, but makes no difference on trenches. SAC sits just behind the world models. PPO walks flat ground perfectly and almost nothing else.</p>
+    <p>Level 7 is zero for everyone, but remember no run ever trained on it.</p>
+  </aside>
 </section>
 
-<!-- ============================================================ learning curves -->
+<!-- ============================================================ training: levels -->
 <section data-section="Results">
-  <div class="row" style="gap:40px; height:100%">
-    <div style="width:300px; flex:none">
-      <p class="kicker in">Training</p>
-      <h2 class="in" style="font-size:38px">Return and curriculum level over training</h2>
-      <div class="stack steps in" style="margin-top:34px; font-size:22px">
-        <div><span class="dot c-dreamer"></span><span>DreamerV3</span></div>
-        <div><span class="dot c-tdmpc2"></span><span>TD-MPC2</span></div>
-        <div><span class="dot c-sac"></span><span>SAC</span></div>
-        <div><span class="dot c-ppo"></span><span>PPO</span></div>
-      </div>
-    </div>
-    <div class="fill" style="position:relative">
-      <div class="figure in" style="position:absolute; inset:0 0 auto 0; background:var(--bg)"><img src="data/jobs/biped-dreamer-v2-s0/plots/training.png" alt="DreamerV3 training curve"></div>
-      <div class="figure fragment" style="position:absolute; inset:0 0 auto 0; background:var(--bg)"><img src="data/jobs/biped-tdmpc2-v2-s0/plots/training.png" alt="TD-MPC2 training curve"></div>
-      <div class="figure fragment" style="position:absolute; inset:0 0 auto 0; background:var(--bg)"><img src="data/jobs/biped-sac-v2-s0/plots/training.png" alt="SAC training curve"></div>
-      <div class="figure fragment" style="position:absolute; inset:0 0 auto 0; background:var(--bg)"><img src="data/jobs/biped-ppo-v2-s0/plots/training.png" alt="PPO training curve"></div>
-    </div>
-  </div>
-  <aside class="notes">Lower panel is the curriculum level: promotions need 4 successes in the last 10 episodes. Step through the four learners.</aside>
+  <p class="kicker in">Training</p>
+  <h2 class="in">How far each learner climbed, every seed</h2>
+  <div class="figure in" style="margin-top:10px"><img src="data/reports/v4/levels.png" alt="Curriculum level against environment transitions, one panel per learner, one line per seed"></div>
+  <aside class="notes">
+    <p>Curriculum level over training, one line per seed, all with the same 786k transitions. DreamerV3 climbs steadily, and all three seeds reach level 6. TD-MPC2's two seeds diverge: seed 1 reaches level 6, while seed 0 sat on level 2 for half a million transitions. SAC reaches levels 4 and 5. PPO passes level 1 and then never meets the promotion bar on small blocks. No run reached level 7.</p>
+  </aside>
 </section>
 
-<!-- ============================================================ No Man's Land -->
-<section data-section="Next challenge">
-  <p class="kicker in" style="color:var(--bad)">Next challenge</p>
-  <h2 class="in">No Man's Land: one pit, then do it efficiently</h2>
-  <div class="row" style="gap:34px; margin-top:4px">
-    <div class="panel in" style="width:560px; padding:16px 20px">
-      <svg viewBox="0 0 540 450" class="diagram">
-        <defs><marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--accent)"/></marker></defs>
-        <!-- to scale, 200 px per metre: pit 0.85 m wide × 0.8 m deep; biped 1.16 m tall -->
-        <path d="M0 250 H185 V410 H355 V250 H540 V420 H0 Z" class="rock" stroke="none"/>
-        <path d="M0 270 H185 M355 270 H540 M0 296 H185 M355 296 H540 M0 330 H185 M355 330 H540 M0 368 H185 M355 368 H540 M0 400 H185 M355 400 H540" class="strata"/>
-        <rect x="440" y="222" width="60" height="28" class="rock"/>
-        <path d="M0 250 H185 V410 H355 V250 H540" class="ground"/>
-        <g stroke-linecap="round" stroke="var(--line)" fill="none">
-          <path d="M110 95 L104 165 L100 235" stroke-width="17"/><path d="M84 235 H116" stroke-width="33"/>
-          <path d="M110 95 L112 35" stroke-width="39"/>
-          <path d="M110 95 L122 165 L116 235" stroke-width="17"/><path d="M100 235 H132" stroke-width="33"/>
-        </g>
-        <g stroke-linecap="round" fill="none">
-          <path d="M110 95 L104 165 L100 235" stroke="var(--walker-far)" stroke-width="14"/><path d="M84 235 H116" stroke="var(--walker-far)" stroke-width="30"/>
-          <path d="M110 95 L112 35" stroke="var(--walker)" stroke-width="36"/>
-          <path d="M110 95 L122 165 L116 235" stroke="var(--walker-near)" stroke-width="14"/><path d="M100 235 H132" stroke="var(--walker-near)" stroke-width="30"/>
-        </g>
-        <path d="M52 17 V250" stroke="var(--muted)" stroke-width="1.2"/><path d="M46 17 H58 M46 250 H58" stroke="var(--muted)" stroke-width="1.2"/>
-        <text x="40" y="138" class="lbl" text-anchor="end">1.16 m</text>
-        <path d="M185 432 H355" stroke="var(--muted)" stroke-width="1.2"/><path d="M185 426 V438 M355 426 V438" stroke="var(--muted)" stroke-width="1.2"/>
-        <text x="270" y="452" text-anchor="middle" class="lbl">0.85 m</text>
-        <path d="M372 250 V410" stroke="var(--bg)" stroke-width="1.2"/><path d="M366 250 H378 M366 410 H378" stroke="var(--bg)" stroke-width="1.2"/>
-        <text x="384" y="336" class="lbl" style="fill:var(--text)">0.8 m</text>
-        <path d="M150 190 C210 90 320 90 380 215" fill="none" stroke="var(--accent)" stroke-width="2.2" marker-end="url(#ahw)"/>
-        <text x="268" y="98" text-anchor="middle" class="lbl" style="fill:var(--accent)">jump?</text>
-        <path d="M195 262 C200 380 220 396 270 396 C320 396 340 380 345 262" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-dasharray="6 5" marker-end="url(#ahw)"/>
-        <text x="270" y="378" text-anchor="middle" class="lbl" style="fill:var(--accent)">climb?</text>
-      </svg>
+<!-- ============================================================ heatmap: out of distribution -->
+<section data-section="Results">
+  <p class="kicker in">Zero-shot success · out of distribution</p>
+  <h2 class="in">Unseen physics, and pits wider than any gap</h2>
+  <div class="heatmap in" style="margin-top:14px">
+    <script type="application/json">
+    {
+      "max": 100,
+      "columns": [["L2", "nominal"], ["μ ½", "low friction"], ["g ×0.8", "low gravity"], ["g ×1.2", "high gravity"], ["m↑ τ↓", "heavy, weak"], ["0.45 m", "pit"], ["0.65 m", "pit"]],
+      "rows": [
+        {"key": "dreamer", "name": "DreamerV3", "values": [97, 80, 92, 95, 83, 2, 0], "detail": ["20·20·18", "19·19·10", "20·20·15", "20·20·17", "20·20·10", "1·0·0", "0·0·0"]},
+        {"key": "tdmpc2", "name": "TD-MPC2", "values": [85, 65, 88, 100, 52, 10, 5], "detail": ["16·18", "15·11", "16·19", "20·20", "5·16", "0·4", "0·2"]},
+        {"key": "tdmpc2", "name": "no planner", "minor": true, "values": [65, 40, 62, 58, 35, 5, 5], "detail": ["9·17", "9·7", "8·17", "8·15", "3·11", "0·2", "1·1"]},
+        {"key": "sac", "name": "SAC", "values": [92, 55, 88, 87, 62, 3, 0], "detail": ["18·19·18", "12·9·12", "20·17·16", "18·19·15", "17·11·9", "0·1·1", "0·0·0"]},
+        {"key": "ppo", "name": "PPO", "values": [3, 5, 3, 0, 3, 2, 0], "detail": ["1·1·0", "0·2·1", "1·0·1", "0·0·0", "1·1·0", "0·1·0", "0·0·0"]}
+      ]
+    }
+    </script>
+  </div>
+  <div class="bottom row in" style="justify-content:space-between; align-items:flex-end">
+    <p class="tiny">physics: level-2 courses, outside the training range · m ×1.25, τ ×0.75</p>
+    <p class="tiny">pits: 0.8 m deep, one per course</p>
+  </div>
+  <aside class="notes">
+    <p>Now conditions no learner ever trained on. The first column is the baseline: level-2 courses with normal physics. The next four use those same courses with physics outside the range we randomised during training: half the friction, 20% less or more gravity, and a body 25% heavier with motors 25% weaker. The last two are courses with a single pit, 0.8 m deep, 45 or 65 cm wide; the 65 cm one is wider than any gap the walkers trained on.</p>
+    <p>DreamerV3 holds up best under physics shifts: with the heavy, weak body it loses about 14 points, while TD-MPC2 and SAC lose about 30. Low friction hurts everyone, SAC most. On the pits it's the other way round: TD-MPC2's seed 1 is the only model that crosses either pit more than once, and the same checkpoint still crosses without its planner.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ pits -->
+<section data-section="Results">
+  <p class="kicker in">Never-seen pits</p>
+  <h2 class="in">TD-MPC2 crosses a never-seen 0.65 m pit</h2>
+  <div class="grid g2" style="gap:20px; margin-top:6px">
+    <div class="in">
+      <div class="frame"><span class="label">0.65 m pit · held out</span>
+        <canvas class="walker-replay" data-anchor="0.35" data-caption="left">
+          <source data-src="data/jobs/biped-tdmpc2-v4-s1/trace/ood-nml-wide-seed1011.json" data-label="TD-MPC2" data-level="0.65 m pit">
+          <source data-src="data/jobs/biped-tdmpc2-v4-s1/trace/nompc-ood-nml-wide-seed1000.json" data-label="TD-MPC2, no planner" data-level="0.65 m pit">
+          <source data-src="data/jobs/biped-tdmpc2-v4-s1/trace/ood-nml-wide-seed1000.json" data-label="TD-MPC2" data-level="0.65 m pit">
+        </canvas></div>
+      <p class="small" style="margin-top:12px">TD-MPC2 seed 1: 2 of 20 · other learners: 0</p>
     </div>
-    <div class="fill stack">
-      <div class="panel in"><p class="tag">Level 1</p><h3 style="margin-top:6px">Cross the pit</h3></div>
-      <div class="panel in"><p class="tag">Level 2 · same course</p><h3 style="margin-top:6px">Cross it cheaply</h3>
-        <div class="eq" style="font-size:22px; margin-top:10px">\(W = \sum |\tau \cdot \omega|\,\Delta t \qquad \text{CoT} = \dfrac{W}{m g\, d}\)</div></div>
-      <div class="in row" style="gap:10px; flex-wrap:wrap"><span class="chip"><i class="c-tdmpc2"></i>fine-tuned from TD-MPC2</span><span class="chip">32× budget</span><span class="chip"><i class="c-accent"></i>training</span></div>
+    <div class="in">
+      <div class="frame"><span class="label">0.45 m pit · held out</span>
+        <canvas class="walker-replay" data-anchor="0.35" data-caption="left">
+          <source data-src="data/jobs/biped-tdmpc2-v4-s1/trace/ood-nml-medium-seed1003.json" data-label="TD-MPC2" data-level="0.45 m pit">
+          <source data-src="data/jobs/biped-dreamer-v4-s0/trace/ood-nml-medium-seed1003.json" data-label="DreamerV3" data-level="0.45 m pit">
+        </canvas></div>
+      <p class="small" style="margin-top:12px">TD-MPC2 seed 1: 4 of 20 · DreamerV3, SAC, PPO: at most 1 per seed</p>
     </div>
   </div>
-  <aside class="notes">Wider than any gap in the curriculum (0.85 m vs 0.65 m), but shallower than the walker is tall, so both jumping and climbing out are possible. Once it can cross, the second level adds a mechanical-work penalty; we report cost of transport on successful crossings only.</aside>
+  <div class="row in" style="margin-top:22px; gap:12px; flex-wrap:wrap">
+    <span class="chip">0.8 m deep: shallower than the walker is tall</span>
+    <span class="chip"><i class="c-accent"></i>widest training gap: 0.5 m</span>
+    <span class="chip"><i class="c-tdmpc2"></i>no planner: still crosses</span>
+  </div>
+  <aside class="notes">
+    <p>These courses have a single pit in the middle, 0.8 m deep, so it's shallower than the walker is tall. On the left it's 65 cm wide, wider than any gap in the levels these models trained on, which top out at 50 cm. TD-MPC2's seed 1 crosses it on 2 of 20 courses; the second clip is the same checkpoint acting without its planner, and it crosses too, so the skill lives in the learned policy, not just in planning. The third clip is a miss.</p>
+    <p>On the right, the 45 cm pit: TD-MPC2 crosses it in about 6 s, and the second clip is DreamerV3's single crossing on the same course.</p>
+  </aside>
 </section>
 
 <!-- ============================================================ lessons -->
 <section data-section="Lessons"><div class="vc">
   <p class="kicker in">What we learned</p>
-  <h2 class="in">Protocol mattered as much as the algorithm</h2>
-  <div class="grid g3" style="gap:22px; margin-top:20px">
+  <h2 class="in">Details mattered as much as the algorithm</h2>
+  <div class="grid g3" style="gap:22px; margin-top:20px; grid-template-columns:repeat(3, minmax(0, 1fr))">
     <div class="panel in" style="padding:28px 26px">
-      <div class="big"><span class="c-good">10</span><span class="dim"> / </span><span class="c-bad">0</span><span class="dim"> / </span><span class="c-bad">0</span></div>
+      <div class="big"><span class="c-bad">1</span><span class="dim"> vs </span><span class="c-good">9</span></div>
       <h3 style="margin-top:22px">Seeds lie</h3>
-      <p style="margin-top:6px">Same config, seeds 0 / 1 / 2. Judge every change on several seeds.</p>
+      <p style="margin-top:6px">TD-MPC2 seeds 0 and 1 on level 5, out of 20. Same config. We run three seeds per learner.</p>
     </div>
     <div class="panel in" style="padding:28px 26px">
-      <div class="big"><span class="c-good">25</span><span class="dim">→</span><span class="c-bad">0</span></div>
-      <h3 style="margin-top:22px">One change at a time</h3>
-      <p style="margin-top:6px">Two observation changes in one commit: PPO collapsed, cause unknown.</p>
+      <div class="big"><span class="c-good">15</span><span class="dim">/</span><span class="c-good">20</span></div>
+      <h3 style="margin-top:22px">Streaks lie too</h3>
+      <p style="margin-top:6px">Promoting on 7 of 10 let a ~30% policy through on luck. Now it takes 15 of the last 20.</p>
     </div>
     <div class="panel in" style="padding:28px 26px">
-      <div class="big c-accent">1 s</div>
-      <h3 style="margin-top:22px">End hopeless episodes</h3>
-      <p style="margin-top:6px">Fallen walkers used to idle until timeout. Now a 1 s fall ends it.</p>
+      <div class="big"><span class="c-good">16</span><span class="dim">→</span><span class="c-bad">0</span></div>
+      <h3 style="margin-top:22px">One term, a different walker</h3>
+      <p style="margin-top:6px">A tanh-Jacobian term in TD-MPC2's entropy: sprints 8 m in 4.7 s, but 0 of 20 on level 2.</p>
     </div>
   </div>
   </div>
-  <aside class="notes">From the v1 history in docs/experiments.md. These shaped the v2 course: run-out before the finish, falls terminate, promotion needs 4 of the last 10.</aside>
+  <aside class="notes">
+    <p>Three lessons. First, seeds lie: TD-MPC2 with the identical config finished 1 level-5 course with seed 0 and 9 with seed 1, so every number in this talk is pooled over seeds.</p>
+    <p>Second, so do streaks. Our previous curriculum promoted after 7 successes in 10 episodes, and a policy that succeeded only about 30% of the time got promoted on a lucky run. Now it needs 15 of the last 20.</p>
+    <p>Third, small implementation details change behaviour completely. Adding the tanh Jacobian to TD-MPC2's entropy term, which is a textbook correction but not what the official implementation does, gave a walker that sprints the flat course in 4.7 s, almost twice as fast, but fails every level-2 course, against 16 of 20 with the official version.</p>
+  </aside>
 </section>
 
 <!-- ============================================================ roadmap -->
 <section data-section="Roadmap">
   <p class="kicker in">Roadmap</p>
-  <h2 class="in">From one seed to the proposed comparison</h2>
+  <h2 class="in">From three seeds to the proposed comparison</h2>
   <svg viewBox="0 0 1128 200" class="diagram" style="margin-top:56px">
-    <path d="M40 80 H460" stroke="var(--line)" stroke-width="3"/>
-    <path d="M460 80 H1090" stroke="var(--dim)" stroke-width="3" stroke-dasharray="8 8"/>
+    <path d="M40 80 H660" stroke="var(--line)" stroke-width="3"/>
+    <path d="M660 80 H1090" stroke="var(--dim)" stroke-width="3" stroke-dasharray="8 8"/>
     <g class="in"><rect x="48" y="68" width="24" height="24" fill="var(--text)"/><text x="60" y="140" text-anchor="middle">MJX env</text><text x="60" y="164" text-anchor="middle" class="lbl">+ 4 learners</text><text x="60" y="40" text-anchor="middle" class="lbl" style="fill:var(--good)">done</text></g>
-    <g class="in"><rect x="248" y="68" width="24" height="24" fill="var(--text)"/><text x="260" y="140" text-anchor="middle">v2 course</text><text x="260" y="164" text-anchor="middle" class="lbl">all four trained</text><text x="260" y="40" text-anchor="middle" class="lbl" style="fill:var(--good)">done</text></g>
-    <g class="in"><rect x="442" y="62" width="36" height="36" fill="var(--accent)"/><text x="460" y="140" text-anchor="middle">No Man's Land</text><text x="460" y="164" text-anchor="middle" class="lbl">+ efficiency</text><text x="460" y="40" text-anchor="middle" class="lbl" style="fill:var(--accent)">now</text></g>
-    <g class="in"><rect x="649" y="69" width="22" height="22" fill="var(--bg)" stroke="var(--muted)" stroke-width="2"/><text x="660" y="140" text-anchor="middle">≥ 3 seeds</text><text x="660" y="164" text-anchor="middle" class="lbl">confidence intervals</text></g>
-    <g class="in"><rect x="849" y="69" width="22" height="22" fill="var(--bg)" stroke="var(--muted)" stroke-width="2"/><text x="860" y="140" text-anchor="middle">Unseen physics</text><text x="860" y="164" text-anchor="middle" class="lbl">gravity · friction</text></g>
+    <g class="in"><rect x="248" y="68" width="24" height="24" fill="var(--text)"/><text x="260" y="140" text-anchor="middle">7-level course</text><text x="260" y="164" text-anchor="middle" class="lbl">3 seeds each</text><text x="260" y="40" text-anchor="middle" class="lbl" style="fill:var(--good)">done</text></g>
+    <g class="in"><rect x="448" y="68" width="24" height="24" fill="var(--text)"/><text x="460" y="140" text-anchor="middle">Unseen physics</text><text x="460" y="164" text-anchor="middle" class="lbl">+ held-out pits</text><text x="460" y="40" text-anchor="middle" class="lbl" style="fill:var(--good)">done</text></g>
+    <g class="in"><rect x="642" y="62" width="36" height="36" fill="var(--accent)"/><text x="660" y="140" text-anchor="middle">2× budget</text><text x="660" y="164" text-anchor="middle" class="lbl">to reach level 7</text><text x="660" y="40" text-anchor="middle" class="lbl" style="fill:var(--accent)">now</text></g>
+    <g class="in"><rect x="849" y="69" width="22" height="22" fill="var(--bg)" stroke="var(--muted)" stroke-width="2"/><text x="860" y="140" text-anchor="middle">No Man's Land</text><text x="860" y="164" text-anchor="middle" class="lbl">train on pits + efficiency</text></g>
     <g class="in"><rect x="1049" y="69" width="22" height="22" fill="var(--bg)" stroke="var(--muted)" stroke-width="2"/><text x="1060" y="140" text-anchor="middle">Unseen bodies</text><text x="1060" y="164" text-anchor="middle" class="lbl">e.g. quadruped</text></g>
   </svg>
   <div class="panel in" style="margin-top:40px; display:flex; align-items:center; gap:28px; padding:22px 28px">
     <p class="tag" style="flex:none">Final comparison</p>
     <div class="row fill" style="gap:12px; flex-wrap:wrap">
-      <span class="chip"><i class="c-accent"></i>zero-shot success on held-out courses</span>
-      <span class="chip"><i class="c-walker"></i>learning curves vs environment steps</span>
+      <span class="chip"><i class="c-accent"></i>zero-shot success: courses, physics, bodies</span>
+      <span class="chip"><i class="c-walker"></i>curriculum progress vs environment steps</span>
       <span class="chip"><i class="c-lidar"></i>wall-clock cost</span>
       <span class="chip"><i class="c-good"></i>side-by-side gait replays</span>
     </div>
   </div>
-  <aside class="notes">Next: fair PPO rerun, then multiple seeds for all four, then the stretch generalisation axes.</aside>
+  <aside class="notes">
+    <p>Where we are: the environment and four learners, the seven-level course with three seeds each, and the unseen-physics and pit tests are done. Now we're continuing the strongest DreamerV3 and TD-MPC2 runs for twice the budget, to see whether anything reaches level 7, and finishing TD-MPC2's third seed. Next is training directly on No Man's Land pits with an efficiency penalty, and then unseen bodies.</p>
+  </aside>
 </section>
 
 <!-- ============================================================ end -->
 <section class="bleed" data-section="" data-chrome="off">
   <canvas class="walker-replay hero-canvas" data-bleed data-anchor="0.3" data-caption="right" style="height:420px">
-    <source data-src="data/jobs/biped-tdmpc2-v2-s0/trace/level-5-seed1006.json" data-label="TD-MPC2">
-    <source data-src="data/jobs/biped-dreamer-v2-s0/trace/level-4-seed1002.json" data-label="DreamerV3">
-    <source data-src="data/jobs/biped-sac-v2-s0/trace/level-5-seed1003.json" data-label="SAC">
-    <source data-src="data/jobs/biped-tdmpc2-v2-s0/trace/level-4-seed1000.json" data-label="TD-MPC2">
-    <source data-src="data/jobs/biped-dreamer-v2-s0/trace/level-3-seed1000.json" data-label="DreamerV3">
-    <source data-src="data/jobs/biped-sac-v2-s0/trace/level-4-seed1003.json" data-label="SAC">
+    <source data-src="data/jobs/biped-tdmpc2-v4-s1/trace/level-6-seed1013.json" data-label="TD-MPC2">
+    <source data-src="data/jobs/biped-dreamer-v4-s0/trace/level-7-seed1010.json" data-label="DreamerV3">
+    <source data-src="data/jobs/biped-tdmpc2-v4-jacobian-s0/trace/level-1-seed1000.json" data-label="TD-MPC2, tanh-Jacobian">
+    <source data-src="data/jobs/biped-sac-v4-s1/trace/level-6-seed1006.json" data-label="SAC">
+    <source data-src="data/jobs/biped-dreamer-v4-s0/trace/ood-heavy-weak-seed1000.json" data-label="DreamerV3" data-level="heavy, weak body">
+    <source data-src="data/jobs/biped-ppo-v4-s1/trace/level-5-seed1003.json" data-label="PPO">
+    <source data-src="data/jobs/biped-tdmpc2-v4-s1/trace/ood-nml-medium-seed1003.json" data-label="TD-MPC2" data-level="0.45 m pit">
+    <source data-src="data/jobs/biped-dreamer-v4-s0/trace/level-6-seed1000.json" data-label="DreamerV3">
   </canvas>
   <div class="hero-copy" style="text-align:right">
     <p class="kicker in" style="justify-content:flex-end">Thank you</p>
     <h1 class="in" style="font-size:96px">Questions?</h1>
   </div>
-  <aside class="notes">Questions. Behind the slide: recorded successful evaluation runs from TD-MPC2, DreamerV3 and SAC in turn, each on an unseen course (PPO never finishes one).</aside>
+  <aside class="notes">Questions. Behind the slide: recorded evaluation runs on unseen courses, successes and failures alike: TD-MPC2 on deep gaps, DreamerV3 falling on level 7, the tanh-Jacobian sprinter, SAC toppling backwards at the first gap, DreamerV3 with a heavy, weak body, PPO on trenches, TD-MPC2 over a pit, and DreamerV3 falling at 7.7 m of 8.</aside>
 </section>

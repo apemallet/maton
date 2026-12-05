@@ -102,3 +102,18 @@ def test_multi_seed_report_groups_learners_suites_and_skips_unfinished_jobs(tmp_
     assert (tmp_path / "report/comparison.png").stat().st_size > 0
     with pytest.raises(SystemExit):
         compare(["biped-*-v9-s*"], tmp_path / "empty", jobs)
+
+
+def test_levels_plot_one_panel_per_learner(tmp_path):
+    from maton.plots import plot_levels
+    folders = []
+    for algorithm, seed in (("sac", 0), ("sac", 1), ("ppo", 0)):
+        folder = tmp_path / f"{algorithm}-s{seed}"
+        folder.mkdir()
+        (folder / "run.json").write_text(json.dumps({"algorithm": algorithm, "seed": seed}))
+        write_jsonl(folder / "metrics.jsonl", [
+            {"steps": 1000 * i, "episode_return": 1.0, "curriculum": dict(LEVEL, level=i // 3)} for i in range(1, 10)])
+        folders.append(folder)
+    assert plot_levels(folders, tmp_path / "levels.png", levels=7).read_bytes().startswith(b"\x89PNG")
+    with pytest.raises(ValueError, match="no runs"):
+        plot_levels([], tmp_path / "empty.png")

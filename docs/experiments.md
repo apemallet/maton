@@ -90,7 +90,7 @@ Holes wider than the foot, steps and drops, jittered obstacles, physics randomiz
   7-of-10 streak (25% success on 20 seeds at promotion, 35% at the end).
 - v4: steps before larger blocks, 15-of-20 promotion, 25% level replay; see below.
 
-# v4 design (not yet run)
+# v4
 
 `biped-{ppo,sac,dreamer,tdmpc2}-v4-s{0,1,2}`: three seeds per learner, 786,432
 transitions each (12 snapshots at 65,536), identical `[env]` with physics randomization
@@ -111,6 +111,22 @@ TD-MPC2 also runs every suite with `mpc = false` (`nompc-*`): same checkpoint, p
 prior only. Only `s0` renders videos. `just report` tabulates and plots whichever seeds
 have finished (`data/reports/v4/report.md`, `comparison.png`): suite means, then every
 evaluation, with each OOD physics shift's per-seed change (Δ pp) from nominal `level-2`.
+
+Results (TD-MPC2: s0, s1; others s0–s2). Success % over seeds, 20 courses each:
+
+| Learner | L1 | L2 | L3 | L4 | L5 | L6 | L7 | μ ½ | g ×0.8 | g ×1.2 | heavy-weak | pit 0.45 | pit 0.65 | Reached |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Dreamer | 100 | 97 | 93 | 83 | 43 | 7 | 0 | 80 | 92 | 95 | 83 | 2 | 0 | L6 ×3 |
+| TD-MPC2 | 100 | 85 | 92 | 65 | 25 | 12 | 0 | 65 | 88 | 100 | 52 | 10 | 5 | L4, L6 |
+| TD-MPC2 no MPC | 88 | 65 | 75 | 50 | 28 | 2 | 0 | 40 | 62 | 58 | 35 | 5 | 5 | — |
+| SAC | 100 | 92 | 78 | 57 | 23 | 7 | 0 | 55 | 88 | 87 | 62 | 3 | 0 | L5, L4, L5 |
+| PPO | 100 | 3 | 2 | 0 | 0 | 0 | 0 | 5 | 3 | 0 | 3 | 2 | 0 | L2 ×3 |
+
+- No run reached level 7; its zeros are zero-shot. Dreamer degrades least under physics
+  shifts; only TD-MPC2 s1 crosses pits more than once, with or without MPPI.
+- Failure styles: Dreamer s2 freezes at gaps (12/20 L6 timeouts), TD-MPC2 falls in,
+  SAC times out upright, PPO falls on the first block.
+- `biped-tdmpc2-v4-jacobian-s0` (tanh-Jacobian entropy): 4.7 s on L1 vs 8.5 s, but 0/20 on L2 vs 16/20.
 
 # v2 course
 

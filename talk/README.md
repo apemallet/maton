@@ -29,11 +29,12 @@ just talk-draft  # same, from media already on disk: nothing trains; missing med
 | `.in` | entrance animation, staggered in document order |
 | `.panel` (`.key`, `.planned`), `.chip`, `.tag`, `.kicker` | slabs (emphasised, not yet run), pills, labels |
 | `.frame` + `.label` / `.verdict` | replay, image or video with overlaid name and outcome |
-| `canvas.walker-replay` | recorded evaluation episodes, replayed with lidar; `<source data-src="data/jobs/<job>/trace/<eval>-seed<seed>.json" data-label="TD-MPC2">` per run, played in turn; `data-anchor` (camera), `data-speed`, `data-caption="left\|right\|none"`; `data-bleed` covers the whole slide and runs to the screen edges, so lidar rays are never clipped |
+| `canvas.walker-replay` | recorded evaluation episodes, replayed with lidar; `<source data-src="data/jobs/<job>/trace/<eval>-seed<seed>.json" data-label="TD-MPC2">` per run, played in turn; `data-anchor` (camera), `data-speed`, `data-caption="left\|right\|none"`; `data-bleed` covers the whole slide and runs to the screen edges, so lidar rays are never clipped; per-source `data-level` replaces the caption's "level N" (held-out courses) |
+| `canvas.walker-replay[data-still]` | a trace's whole course to true scale, walker at the start (curriculum panes); `data-from`/`data-to` (m), `data-floor`, `data-finish` (flag) |
 | `.figure` | light Matplotlib PNG printed on the paper; inverted in dark mode |
 | `.placeholder` | visual still to come |
-| `.heatmap` | grid from an inline JSON spec: `columns`, `rows` (`key`, `name`, `values`, `note`), `max` |
-| `svg.course` | procedural course thumbnail from `data-terrain` (curriculum fields) and `data-seed` |
+| `.heatmap` | grid from an inline JSON spec: `columns`, `rows` (`key`, `name`, `values`, `note`, `detail`: small text per cell, `minor`: indented sub-row), `max` |
+| `svg.course` | procedural course sketch from `data-terrain` and `data-seed` (approximate; prefer `data-still` replays) |
 | `svg.diagram` `.node`, `.edge`, `.rock`, `.ground`, `.strata`, `.math` | diagram parts in the deck's style |
 | `.steps` | list whose item lights up with the slide's fragment position |
 | `.c-dreamer`, `.c-tdmpc2`, `.c-sac`, `.c-ppo` | learner colours |
