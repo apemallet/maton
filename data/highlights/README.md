@@ -17,3 +17,5 @@ Copies of interesting v4 renders (Snakemake builds the originals under
 | `10-tdmpc2-jacobian-s0-level-1-sprint.mp4` | The tanh-Jacobian ablation sprints 8 m in 4.7 s, then fails on any block | `biped-tdmpc2-v4-jacobian-s0/render/level-1-seed1000.mp4` |
 | `11-tdmpc2-s0-level-1-official.mp4` | Same seed, official entropy: 8.5 s, and 16/20 on level 2 | `biped-tdmpc2-v4-s0/render/level-1-seed1000.mp4` |
 | `12-dreamer-s0-heavy-weak.mp4` | DreamerV3 on held-out physics: 25% heavier, 25% weaker motors (20/20) | `biped-dreamer-v4-s0/render/ood-heavy-weak-seed1000.mp4` |
+| `13-dreamer-long-s0-level-7.mp4` | First level 7 crossing: DreamerV3 after +1.57M transitions from level 6 (4/20) | `biped-dreamer-v4-long-s0/render/level-7-seed1008.mp4` |
+| `14-dreamer-long-s0-nml-wide-pit.mp4` | Same continuation crosses the held-out 0.65 m pit (17/20, vs 0/20 before) | `biped-dreamer-v4-long-s0/render/ood-nml-wide-seed1002.mp4` |
