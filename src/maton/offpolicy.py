@@ -172,7 +172,7 @@ def train(env: Any, name: str, make: MakeLearner, config: OffPolicyConfig, train
         env = env.with_sharding(NamedSharding(mesh, replicated))
     episode_length = env.config.episode_length
     seeding = seed_steps(config, episode_length, training.steps)
-    curriculum = CurriculumProgress(env.curriculum)
+    curriculum = CurriculumProgress(env.curriculum, level=training.start_level - 1)
     reset = jax.vmap(env.reset, in_axes=(0, None))
     step = jax.vmap(lambda state, action: environment_step(env, state, action),
                     in_axes=(0, 0))

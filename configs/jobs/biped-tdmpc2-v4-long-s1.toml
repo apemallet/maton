@@ -1,0 +1,18 @@
+extends = "biped-tdmpc2-v4-s1"
+# 2x more transitions from where biped-tdmpc2-v4-s1 left off (walker.toml level 6),
+# to see whether a longer budget reaches level 7. Model weights only: optimizer,
+# replay, and promotion window start fresh. Separate directory: v4 results stay intact.
+continue_from = { job = "biped-tdmpc2-v4-s1", checkpoint = "final" }
+
+[training]
+steps = 1_572_864  # additional transitions
+start_level = 6
+
+[evaluations.level-6]
+render = [0]
+
+[evaluations.level-7]
+render = [0]
+
+[evaluations.ood-nml-wide]
+render = [0]

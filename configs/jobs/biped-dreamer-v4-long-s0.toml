@@ -1,0 +1,9 @@
+extends = "biped-dreamer-v4-s0"
+# 2x more transitions from where biped-dreamer-v4-s0 left off (walker.toml level 6),
+# to see whether a longer budget reaches level 7. Model weights only: optimizer,
+# replay, and promotion window start fresh. Separate directory: v4 results stay intact.
+continue_from = { job = "biped-dreamer-v4-s0", checkpoint = "final" }
+
+[training]
+steps = 1_572_864  # additional transitions
+start_level = 6
