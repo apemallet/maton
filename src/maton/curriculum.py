@@ -80,6 +80,10 @@ class CurriculumProgress:
     recent: list[bool] = field(default_factory=list)  # outcomes at this level, oldest first
     complete: bool = False
 
+    def __post_init__(self):
+        if not 0 <= self.level < len(self.config.levels):
+            raise ValueError(f"Curriculum level {self.level + 1} is outside 1..{len(self.config.levels)}")
+
     @property
     def efficiency_weight(self) -> float:
         """The active level defines its reward, independently of curriculum completion."""

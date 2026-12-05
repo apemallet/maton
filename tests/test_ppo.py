@@ -116,6 +116,23 @@ def test_batched_training_advances_only_on_successes(tmp_path):
     assert load_policy(tmp_path).curriculum_level == 1
 
 
+def test_training_starts_at_the_configured_level(tmp_path):
+    flat = TerrainConfig(block_frequency=0, gap_frequency=0)
+
+    class TwoLevelEnv(ToyEnv):
+        curriculum = CurriculumConfig((Level("one", 2, flat), Level("two", 2, flat)))
+
+    config = PPOConfig(num_envs=2, rollout_steps=4, epochs=1, minibatch_size=4, hidden_size=8)
+    result = train(TwoLevelEnv(), config, TrainingConfig(steps=8, start_level=2), tmp_path)
+    assert result['curriculum']['level'] == 1 and not result['curriculum']['complete']
+    with open(tmp_path / 'metrics.csv') as stream:
+        assert {row['curriculum_level'] for row in csv.DictReader(stream)} == {'1'}
+    with pytest.raises(ValueError, match='outside'):
+        train(TwoLevelEnv(), config, TrainingConfig(steps=8, start_level=3), tmp_path / 'beyond')
+    with pytest.raises(ValueError, match='start_level'):
+        TrainingConfig(start_level=0)
+
+
 def test_configurable_initial_exploration():
     policy = Policy(3, 4, 8, jax.random.PRNGKey(0), initial_std=0.2)
     np.testing.assert_allclose(jnp.exp(policy.log_std), 0.2)

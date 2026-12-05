@@ -82,7 +82,8 @@ learning_rate = 0.00003
   weights; omit `checkpoint` for `final`, or select `step-XXXXXXXX` at a saved count.
   `final` is the completed source job's latest checkpoint, published under `train/`.
 - PPO, SAC, TD-MPC2, and Dreamer load model weights. Optimizers, replay, counters,
-  environment state, and curriculum progress start fresh; the child starts at level 1.
+  environment state, and curriculum progress start fresh; the child starts at level 1,
+  or at `[training] start_level` (e.g. the level its source reached; see `biped-*-v4-long-*`).
   Use the same algorithm and compatible model/observation/action shapes.
 - Snakemake tracks ancestor TOMLs and resolved settings, and builds source `train/`
   before child `train/`. Inheritance alone does not build the parent. Source identity

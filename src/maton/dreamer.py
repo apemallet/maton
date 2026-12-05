@@ -239,7 +239,7 @@ def train(env: Any, config: DreamerConfig, training: TrainingConfig, output: Pat
     _, embodied, Agent = _runtime()
     key = jax.random.key(seed)
     key, reset_key = jax.random.split(key)
-    curriculum = CurriculumProgress(env.curriculum)
+    curriculum = CurriculumProgress(env.curriculum, level=training.start_level - 1)
     reset = jax.vmap(env.reset, in_axes=(0, None))
     observe = jax.vmap(env.observation)
     step_fn = jax.vmap(lambda state, action: environment_step(env, state, action))

@@ -216,7 +216,7 @@ def train(env: Any, config: PPOConfig, training: TrainingConfig, output: str | P
     output.mkdir(parents=True, exist_ok=True)
     key = jax.random.PRNGKey(seed)
     key, reset_key, policy_key = jax.random.split(key, 3)
-    curriculum = CurriculumProgress(env.curriculum)
+    curriculum = CurriculumProgress(env.curriculum, level=training.start_level - 1)
     reset_one = jax.jit(env.reset)
     reset = jax.jit(jax.vmap(env.reset, in_axes=(0, None)))
     step = jax.jit(jax.vmap(lambda state, action: environment_step(env, state, action),

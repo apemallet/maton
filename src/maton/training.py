@@ -9,9 +9,10 @@ class TrainingConfig:
     steps: int = 256
     learning_rate: float = 1e-4
     checkpoint_every: int = 64
+    start_level: int = 1  # curriculum level (1-based) for fresh training, e.g. where a continued source left off
 
     def __post_init__(self):
-        for name in ("steps", "checkpoint_every"):
+        for name in ("steps", "checkpoint_every", "start_level"):
             value = getattr(self, name)
             if type(value) is not int or value < 1:
                 raise ValueError(f"training.{name} must be a positive integer")
