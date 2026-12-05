@@ -109,7 +109,8 @@ All evaluations: final weights, seeds 1000–1019 (20 episodes), **nominal physi
 
 TD-MPC2 also runs every suite with `mpc = false` (`nompc-*`): same checkpoint, policy
 prior only. Only `s0` renders videos. `just report` tabulates and plots whichever seeds
-have finished (`data/reports/v4/report.md`, `comparison.png`).
+have finished (`data/reports/v4/report.md`, `comparison.png`): suite means, then every
+evaluation, with each OOD physics shift's per-seed change (Δ pp) from nominal `level-2`.
 
 # v2 course
 

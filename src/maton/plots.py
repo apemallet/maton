@@ -154,6 +154,7 @@ def seed_results(jobs: Path, patterns: list[str]) -> list[dict]:
         progress = train / "progress.json"
         hours = json.loads(progress.read_text(encoding="utf-8"))["hours"] if progress.is_file() else None
         rates: dict[str, dict[str, list[float]]] = {}
+        each: dict[str, dict[str, float]] = {}
         for summary in sorted(evaluations.glob("*/summary.json")):
             name = summary.parent.name
             learner: str = LEARNERS.get(run["algorithm"]) or run["algorithm"]
@@ -162,9 +163,11 @@ def seed_results(jobs: Path, patterns: list[str]) -> list[dict]:
             if (group := suite(name)) is not None:
                 rate = json.loads(summary.read_text(encoding="utf-8"))["success_rate"]
                 rates.setdefault(learner, {}).setdefault(group, []).append(float(rate))
+                each.setdefault(learner, {})[name] = float(rate)
         for learner, groups in rates.items():
             rows.append(dict(learner=learner, job=folder.relative_to(jobs).as_posix(), seed=run["seed"],
-                             hours=hours, rates={group: float(np.mean(values)) for group, values in groups.items()}))
+                             hours=hours, rates={group: float(np.mean(values)) for group, values in groups.items()},
+                             evaluations=each[learner]))
     return rows
 
 
@@ -197,6 +200,40 @@ def comparison_table(summary: dict[str, dict[str, list[float]]]) -> str:
         seeds = ", ".join(f"s{int(seed)}" for seed in values["seeds"])
         hours = "same run" if learner == NO_MPC else _spread(values["hours"], percent=False)
         cells = [learner, seeds, *(_spread(values[group], percent=True) for group in SUITES), hours]
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines) + "\n"
+
+
+# Canonical v4 order; other evaluations follow alphabetically within their suite.
+CONDITIONS = ("ood-low-friction", "ood-low-gravity", "ood-high-gravity", "ood-heavy-weak",
+              "ood-nml-medium", "ood-nml-wide")
+BASELINE = "level-2"  # OOD physics runs on level 2 with otherwise nominal settings
+
+
+def _order(name: str) -> tuple:
+    group = suite(name)
+    rank = CONDITIONS.index(name) if name in CONDITIONS else len(CONDITIONS)
+    number = int(name.removeprefix("level-")) if group == "id" else 0
+    return (list(SUITES).index(group or "id"), number, rank, name)
+
+
+def evaluation_table(rows: list[dict]) -> str:
+    """Markdown, one row per evaluation and one column per learner: mean success rate
+    (min–max over seeds). OOD physics cells add the mean per-seed change from nominal
+    `level-2`, the same course without the physics shift."""
+    learners = list(aggregate(rows))
+    names = sorted({name for row in rows for name in row["evaluations"]}, key=_order)
+    lines = ["| Evaluation | " + " | ".join(learners) + " |", "|" + "---|" * (len(learners) + 1)]
+    for name in names:
+        cells = [name]
+        for learner in learners:
+            mine = [row["evaluations"] for row in sorted(rows, key=lambda row: row["seed"])
+                    if row["learner"] == learner]
+            cell = _spread([seed[name] for seed in mine if name in seed], percent=True)
+            deltas = [seed[name] - seed[BASELINE] for seed in mine if name in seed and BASELINE in seed]
+            if suite(name) == "ood-physics" and deltas:
+                cell += f" · Δ {100 * float(np.mean(deltas)):+.0f} pp"
+            cells.append(cell)
         lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines) + "\n"
 
@@ -248,11 +285,14 @@ def plot_comparison(summary: dict[str, dict[str, list[float]]], output: Path) ->
 
 
 def compare(patterns: list[str], output: Path, jobs: Path = Path("data/jobs")) -> str:
-    """Write `report.md` and `comparison.png` for the finished jobs matching `patterns`."""
-    summary = aggregate(seed_results(jobs, patterns))
+    """Write `report.md` (by suite, then by evaluation) and `comparison.png` for the
+    finished jobs matching `patterns`."""
+    rows = seed_results(jobs, patterns)
+    summary = aggregate(rows)
     if not summary:
         raise SystemExit(f"No finished evaluations under {jobs} match {patterns}")
-    table = comparison_table(summary)
+    table = ("## By suite\n\n" + comparison_table(summary) + "\n## By evaluation\n\n"
+             + evaluation_table(rows) + f"\nΔ: mean per-seed change from nominal `{BASELINE}`, in percentage points.\n")
     output.mkdir(parents=True, exist_ok=True)
     (output / "report.md").write_text(table, encoding="utf-8")
     plot_comparison(summary, output / "comparison.png")

@@ -3,7 +3,8 @@ import json
 
 import pytest
 
-from maton.plots import aggregate, compare, plot_training, seed_results, suite, training_curve
+from maton.plots import (aggregate, compare, evaluation_table, plot_training, seed_results, suite,
+                         training_curve)
 
 LEVEL = {"level": 1, "name": "x", "successes": 0, "successes_required": 5, "complete": False}
 
@@ -84,9 +85,17 @@ def test_multi_seed_report_groups_learners_suites_and_skips_unfinished_jobs(tmp_
     assert summary["TD-MPC2 (no MPC)"] == {"id": [0.5], "ood-physics": [], "ood-nml": [0.1],
                                             "hours": [2.0], "seeds": [0]}
     assert summary["PPO"]["id"] == [0.2]  # non-suite evaluations are ignored
+    by_evaluation = evaluation_table(rows).splitlines()
+    assert by_evaluation[0] == "| Evaluation | TD-MPC2 | TD-MPC2 (no MPC) | PPO |"
+    assert [line.split(" | ")[0] for line in by_evaluation[2:]] == [
+        "| level-1", "| level-2", "| level-7", "| ood-low-gravity", "| ood-nml-wide"]
+    # s0 drops 50% -> 25% from nominal level-2; s1 has no level-2, so it adds no change.
+    assert "| ood-low-gravity | 50% (25%–75%) · Δ -25 pp | – | – |" in by_evaluation
+    assert "| ood-nml-wide | 0% | 10% | – |" in by_evaluation  # different course: no Δ
     table = compare(["biped-*-v4-s*"], tmp_path / "report", jobs)
     lines = table.splitlines()
-    assert lines[0].startswith("| Learner | Seeds |") and len(lines) == 2 + 3
+    assert lines[0] == "## By suite" and lines[2].startswith("| Learner | Seeds |")
+    assert lines[2 + 2 + 3 + 1] == "## By evaluation"
     assert "| TD-MPC2 | s0, s1 | 62% (50%–75%) | 50% (25%–75%) | 0% | 3.00 (2.00–4.00) |" in table
     assert "| TD-MPC2 (no MPC) | s0 | 50% | – | 10% | same run |" in table
     assert (tmp_path / "report/report.md").read_text() == table
