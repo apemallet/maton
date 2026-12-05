@@ -686,7 +686,7 @@
 <!-- ============================================================ training: levels -->
 <section data-section="Results">
   <p class="kicker in">Training</p>
-  <h2 class="in">How far each learner climbed, every seed</h2>
+  <h2 class="in">How far each learner climbed</h2>
   <div class="figure in" style="margin-top:10px"><img src="data/reports/v4/levels.png" alt="Curriculum level against environment transitions, one panel per learner, one line per seed"></div>
   <aside class="notes">
     <p>Curriculum level over training, one line per seed, all with the same 786k transitions. DreamerV3 climbs steadily, and all three seeds reach level 6. TD-MPC2's two seeds diverge: seed 1 reaches level 6, while seed 0 sat on level 2 for half a million transitions. SAC reaches levels 4 and 5. PPO passes level 1 and then never meets the promotion bar on small blocks. No run reached level 7.</p>
