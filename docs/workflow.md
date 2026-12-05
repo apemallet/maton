@@ -13,7 +13,7 @@ finished jobs' eval/ + train/ → data/reports/v4/   (`just report`: multi-seed 
 saved episode → render/{evaluation}-seed{seed}.mp4   (episode i uses seed evaluation.seed + i)
 saved episode → trace/{evaluation}-seed{seed}.json   (2D geometry for the talk's replay canvas)
 walker → data/walkers/{walker}/{zero,neutral}.png
-talk/slides.html + referenced data/ media → data/talk/index.html
+talk/slides.html + referenced data/ media → data/talk/index.html   (`--config draft=1`: on-disk media only, placeholders for the rest)
 ```
 
 Evaluations step one walker at a time, so PPO, SAC and Dreamer evaluate on the CPU

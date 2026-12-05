@@ -112,6 +112,13 @@ talk *args:
     @uv run snakemake data/talk {{ args }}
     @{{ open }} data/talk/index.html
 
+# preview the deck from media already on disk; nothing trains or renders, missing media shows as placeholders
+[group("tools")]
+talk-draft *args:
+    @just bprint "🎤 Building a draft of the talk deck..."
+    @uv run snakemake data/talk --config draft=1 --forcerun talk {{ args }}
+    @{{ open }} data/talk/index.html
+
 # pack the repository for LLM context into numbered parts under 75 KB (repomix; skips data/ and lockfiles)
 [group("tools")]
 pack dir="data/repomix":

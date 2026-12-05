@@ -58,3 +58,13 @@ def test_build_embeds_json_media_in_head(tmp_path):
         'label': '</script>', 'frames': [[1, 2]]}
     assert '<source data-src="media/jobs/x/trace/e.json">' in body
     assert not (tmp_path / 'out/media/jobs/x/trace/e.json').exists()
+
+
+def test_draft_skips_missing_media(tmp_path):
+    slides, template = deck(tmp_path, '<img src="data/a.png"><canvas><source data-src="data/jobs/x/trace/e.json"></canvas>')
+    (tmp_path / 'data').mkdir()
+    (tmp_path / 'data/a.png').write_bytes(b'png')
+    missing = build(slides, template, tmp_path / 'out', root=tmp_path, draft=True)
+    assert missing == ['data/jobs/x/trace/e.json']
+    assert (tmp_path / 'out/media/a.png').exists()
+    assert '<source data-src="media/jobs/x/trace/e.json">' in (tmp_path / 'out/index.html').read_text()
