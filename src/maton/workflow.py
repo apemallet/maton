@@ -112,11 +112,19 @@ def share(job: Job) -> None:
 
 def build_train(job: Job, output: Path) -> None:
     """Finish the job's progress (resuming any earlier sessions), then publish it."""
-    log = run_session(job)
+    progress = progress_directory(job)
+    checkpoint = job.checkpoint(progress, Evaluation())
+    log = read_progress(job)
+    if (log is None or not log['complete'] or not checkpoint.is_file()
+            or log['training_fingerprint'] != fingerprint(job.training_spec())):
+        log = run_session(job)
     if not log['complete']:
         raise RuntimeError(f'{job.name}: training paused at {log["steps"]}/{log["total"]}; rerun to resume')
+    with checkpoint.open('rb') as file:
+        if file.readline(64).rstrip() == b'version https://git-lfs.github.com/spec/v1':
+            raise RuntimeError(f'{checkpoint} is a Git LFS pointer; run git lfs pull to fetch the checkpoint')
     with staged_directory(output) as stage:
-        shutil.copytree(progress_directory(job), stage, ignore=shutil.ignore_patterns('resume'))
+        shutil.copytree(progress, stage, ignore=shutil.ignore_patterns('resume'))
         (stage / 'provenance.json').write_text(json.dumps(provenance(job) | dict(sessions=log['sessions']),
                                                           indent=2) + '\n')
 
