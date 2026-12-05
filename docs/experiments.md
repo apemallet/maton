@@ -112,21 +112,88 @@ prior only. Only `s0` renders videos. `just report` tabulates and plots whicheve
 have finished (`data/reports/v4/report.md`, `comparison.png`): suite means, then every
 evaluation, with each OOD physics shift's per-seed change (Δ pp) from nominal `level-2`.
 
-Results (TD-MPC2: s0, s1; others s0–s2). Success % over seeds, 20 courses each:
+## Results
 
-| Learner | L1 | L2 | L3 | L4 | L5 | L6 | L7 | μ ½ | g ×0.8 | g ×1.2 | heavy-weak | pit 0.45 | pit 0.65 | Reached |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Dreamer | 100 | 97 | 93 | 83 | 43 | 7 | 0 | 80 | 92 | 95 | 83 | 2 | 0 | L6 ×3 |
-| TD-MPC2 | 100 | 85 | 92 | 65 | 25 | 12 | 0 | 65 | 88 | 100 | 52 | 10 | 5 | L4, L6 |
-| TD-MPC2 no MPC | 88 | 65 | 75 | 50 | 28 | 2 | 0 | 40 | 62 | 58 | 35 | 5 | 5 | — |
-| SAC | 100 | 92 | 78 | 57 | 23 | 7 | 0 | 55 | 88 | 87 | 62 | 3 | 0 | L5, L4, L5 |
-| PPO | 100 | 3 | 2 | 0 | 0 | 0 | 0 | 5 | 3 | 0 | 3 | 2 | 0 | L2 ×3 |
+Three seeds each. Success % (mean over seeds, 20 courses each). Hours: wall-clock
+training on the RTX 3080, mean over seeds.
+
+| Learner | Hours | L1 | L2 | L3 | L4 | L5 | L6 | L7 | μ ½ | g ×0.8 | g ×1.2 | heavy-weak | pit 0.45 | pit 0.65 | Reached |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Dreamer | 0.82 | 100 | 97 | 93 | 83 | 43 | 7 | 0 | 80 | 92 | 95 | 83 | 2 | 0 | L6 ×3 |
+| TD-MPC2 | 1.83 | 100 | 85 | 95 | 62 | 30 | 13 | 0 | 63 | 88 | 98 | 60 | 10 | 3 | L4, L6, L5 |
+| TD-MPC2 no MPC | same | 92 | 58 | 82 | 57 | 35 | 3 | 0 | 35 | 67 | 55 | 42 | 7 | 3 | — |
+| SAC | 0.42 | 100 | 92 | 78 | 57 | 23 | 7 | 0 | 55 | 88 | 87 | 62 | 3 | 0 | L5, L4, L5 |
+| PPO | 0.28 | 100 | 3 | 2 | 0 | 0 | 0 | 0 | 5 | 3 | 0 | 3 | 2 | 0 | L2 ×3 |
+
+Suite means (seed range): ID L1–7 Dreamer 60% (51–66), TD-MPC2 55% (46–63), no MPC
+47% (31–57), SAC 51% (45–56), PPO 15% (14–16); OOD physics 88 / 77 / 50 / 73 / 3%;
+NML pits 1 / 7 / 5 / 2 / 1%. Full tables: `just report` → `data/reports/v4/`.
+
+**Generalization from nominal L2** (mean Δ pp; each shift is the L2 course with held-out physics):
+
+| Learner | μ ½ | g ×0.8 | g ×1.2 | heavy-weak |
+| --- | --- | --- | --- | --- |
+| Dreamer | −17 | −5 | −2 | −13 |
+| TD-MPC2 | −22 | +3 | +13 | −25 |
+| TD-MPC2 no MPC | −23 | +8 | −3 | −17 |
+| SAC | −37 | −3 | −5 | −30 |
+
+Per seed, successes / 20 as s0 / s1 / s2 (OOD physics: Δ pp from that seed's L2):
+
+| Eval | Dreamer | TD-MPC2 | TD-MPC2 no MPC | SAC | PPO |
+| --- | --- | --- | --- | --- | --- |
+| `level-1` | 20 / 20 / 20 | 20 / 20 / 20 | 15 / 20 / 20 | 20 / 20 / 20 | 20 / 20 / 20 |
+| `level-2` | 20 / 20 / 18 | 16 / 18 / 17 | 9 / 17 / 9 | 18 / 19 / 18 | 1 / 1 / 0 |
+| `level-3` | 20 / 20 / 16 | 17 / 20 / 20 | 13 / 17 / 19 | 19 / 12 / 16 | 0 / 1 / 0 |
+| `level-4` | 17 / 20 / 13 | 9 / 17 / 11 | 5 / 15 / 14 | 14 / 6 / 14 | 0 / 0 / 0 |
+| `level-5` | 13 / 9 / 4 | 1 / 9 / 8 | 0 / 11 / 10 | 6 / 5 / 3 | 0 / 0 / 0 |
+| `level-6` | 2 / 1 / 1 | 1 / 4 / 3 | 1 / 0 / 1 | 1 / 1 / 2 | 0 / 0 / 0 |
+| `level-7` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `ood-low-friction` | 19 / 19 / 10 (−5 / −5 / −40) | 15 / 11 / 12 (−5 / −35 / −25) | 9 / 7 / 5 (+0 / −50 / −20) | 12 / 9 / 12 (−30 / −50 / −30) | 0 / 2 / 1 |
+| `ood-low-gravity` | 20 / 20 / 15 (+0 / +0 / −15) | 16 / 19 / 18 (+0 / +5 / +5) | 8 / 17 / 15 (−5 / +0 / +30) | 20 / 17 / 16 (+10 / −10 / −10) | 1 / 0 / 1 |
+| `ood-high-gravity` | 20 / 20 / 17 (+0 / +0 / −5) | 20 / 20 / 19 (+20 / +10 / +10) | 8 / 15 / 10 (−5 / −10 / +5) | 18 / 19 / 15 (+0 / +0 / −15) | 0 / 0 / 0 |
+| `ood-heavy-weak` | 20 / 20 / 10 (+0 / +0 / −40) | 5 / 16 / 15 (−55 / −10 / −10) | 3 / 11 / 11 (−30 / −30 / +10) | 17 / 11 / 9 (−5 / −40 / −45) | 1 / 1 / 0 |
+| `ood-nml-medium` | 1 / 0 / 0 | 0 / 4 / 2 | 0 / 2 / 2 | 0 / 1 / 1 | 0 / 1 / 0 |
+| `ood-nml-wide` | 0 / 0 / 0 | 0 / 2 / 0 | 1 / 1 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+
+**Promotions**: first transition (k) at each level, s0 / s1 / s2 (— = never reached):
+
+| Learner | L2 | L3 (steps) | L4 (larger blocks) | L5 | L6 |
+| --- | --- | --- | --- | --- | --- |
+| Dreamer | 113 / 104 / 103 | 160 / 198 / 154 | 198 / 247 / 213 | 292 / 273 / 383 | 688 / 704 / 531 |
+| TD-MPC2 | 71 / 16 / 22 | 569 / 155 / 221 | 675 / 167 / 258 | — / 436 / 481 | — / 675 / — |
+| SAC | 30 / 30 / 22 | 296 / 215 / 79 | 311 / 223 / 143 | 655 / — / 438 | — |
+| PPO | 243 / 204 / 221 | — | — | — | — |
+
+**vs v3** (seed 0 there, 10 courses; v4 means over three seeds, nominal physics). Success %,
+by course (v3 put larger blocks at L3 and step-ups at L4):
+
+| Learner | Flat | Small blocks | Step-ups | Larger blocks | L5 | L6 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Dreamer | 100 → 100 | 100 → 97 | 100 → 93 | 80 → 83 | 10 → 43 | 0 → 7 |
+| TD-MPC2 | 90 → 100 | 70 → 85 | 90 → 95 | 40 → 62 | 10 → 30 | 0 → 13 |
+| SAC | 100 → 100 | 80 → 92 | 90 → 78 | 10 → 57 | 20 → 23 | 0 → 7 |
+| PPO | 80 → 100 | 0 → 3 | 0 → 2 | 0 → 0 | 0 | 0 |
 
 - No run reached level 7; its zeros are zero-shot. Dreamer degrades least under physics
-  shifts; only TD-MPC2 s1 crosses pits more than once, with or without MPPI.
+  shifts. Low friction and heavy-weak are the hard shifts; SAC loses most (−37, −30 pp).
+  Higher gravity *helps* TD-MPC2 (+13 pp).
+- TD-MPC2 is best on deep gaps (L6 13%), crosses the medium pit most (10%), and is the only
+  learner to cross the wide pit, with or without MPPI. MPPI adds most under physics shifts
+  (77% vs 50%; ID 55% vs 47%).
+- Step-ups (L3) passed in 8–64k transitions (TD-MPC2 s0: 106k). Larger blocks (L4) remain the
+  wall for SAC (295k+; s1 never left) and TD-MPC2 (223–269k). 15-of-20 promotion slowed
+  Dreamer to L6 (531–704k vs v3's 409k at 7-of-10), but all three Dreamer seeds got there.
+- PPO clears L1 on every seed, then stalls on small blocks for ~560k transitions (L2 0–5%).
 - Failure styles: Dreamer s2 freezes at gaps (12/20 L6 timeouts), TD-MPC2 falls in,
   SAC times out upright, PPO falls on the first block.
-- `biped-tdmpc2-v4-jacobian-s0` (tanh-Jacobian entropy): 4.7 s on L1 vs 8.5 s, but 0/20 on L2 vs 16/20.
+- Seed spread is large: Dreamer s2 and TD-MPC2 s0 are the weak seeds; judge on ≥ 3 seeds.
+- `biped-tdmpc2-v4-jacobian-s0` (tanh-Jacobian entropy, the first s0; [tdmpc2](tdmpc2.md)):
+  same seed, 4.7 s on L1 vs 8.5 s, but 0/20 on L2 vs 16/20, and stuck on L2 for 512k
+  transitions. The official form is now the default; s0 was retrained.
+- Continuations (`biped-dreamer-v4-long-s0`, `biped-tdmpc2-v4-long-s1`): +1.57M transitions
+  from level 6 (`start_level`), to test whether a longer budget reaches level 7. Pending.
+- Highlight videos: `data/highlights/`.
 
 # v2 course
 

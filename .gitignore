@@ -8,6 +8,7 @@
 !/data/jobs/**/render/**
 !/data/jobs/**/plots/**
 !/data/highlights/**
+!/data/reports/**
 /data/jobs/**/progress/checkpoints/
 /data/jobs/**/progress/dreamer-*.pkl
 /data/jobs/**/progress/resume/replay.*
