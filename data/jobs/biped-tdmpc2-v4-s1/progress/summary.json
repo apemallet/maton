@@ -1,0 +1,46 @@
+{
+  "algorithm": "tdmpc2",
+  "steps": 786432,
+  "complete": true,
+  "updates": 786432,
+  "episodes": 5049,
+  "seed_steps": 2560,
+  "seconds": 6532.166067416001,
+  "session_steps_per_second": 120.39375477694483,
+  "last": {
+    "steps": 786432,
+    "updates": 786432,
+    "episodes": 5049,
+    "episode_return": 57.226963867722134,
+    "successes": 4,
+    "steps_per_second": 120.41040094909455,
+    "curriculum": {
+      "level": 5,
+      "name": "dangerous-gaps",
+      "successes": 1,
+      "successes_required": 15,
+      "window": 20,
+      "complete": false,
+      "efficiency_weight": 0.0
+    },
+    "consistency_loss": 0.001099171509849839,
+    "grad_norm": 0.8899739508051425,
+    "pi_loss": -0.27249155298341066,
+    "pi_scale": 87.42592173814774,
+    "pi_scaled_entropy": 18.556832015514374,
+    "reward_loss": 0.5907604598905891,
+    "td_target": 49.203478306531906,
+    "termination_loss": 0.002238963514855641,
+    "total_loss": 0.14060464658541605,
+    "value_loss": 0.5730620578397065
+  },
+  "curriculum": {
+    "level": 5,
+    "name": "dangerous-gaps",
+    "successes": 1,
+    "successes_required": 15,
+    "window": 20,
+    "complete": false,
+    "efficiency_weight": 0.0
+  }
+}
