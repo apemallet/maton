@@ -1,0 +1,24 @@
+{
+  "seed": 1017,
+  "steps": 169,
+  "reward": 185.07124936394393,
+  "level": 3,
+  "level_name": "larger-blocks",
+  "success": true,
+  "distance": 8.032207489013672,
+  "terminated": true,
+  "truncated": false,
+  "dt": 0.04,
+  "lidar_count": 9,
+  "lidar_range": 3.0,
+  "physics": {
+    "friction": 1.0,
+    "mass": 1.0,
+    "strength": 1.0,
+    "gravity": 1.0
+  },
+  "work_joules": 996.4009456634521,
+  "seconds": 6.76,
+  "cost_of_transport": 2.143276456421576,
+  "upright_fraction": 1.0
+}
