@@ -90,8 +90,9 @@ learning_rate = 0.00003
   before child `train/`. Inheritance alone does not build the parent. Source identity
   and checkpoint selection enter the child's training fingerprint.
 - `just job biped-ppo-harder-s0 -n` previews the chain. `just job` builds it.
-  For `just train` sessions, build the source `train/` first. Paused children resume
-  their own exact state; they do not reload source weights.
+  Before `just train`, publish the parent with `just build data/jobs/<parent>/train`.
+  Completed progress can be published without starting the trainer. Fetch shared checkpoints
+  with `git lfs pull`. Paused children resume their own state.
 
 # Build
 

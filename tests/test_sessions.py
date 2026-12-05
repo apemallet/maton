@@ -56,3 +56,28 @@ def test_continued_job_uses_published_source_and_keeps_its_own_progress(project)
     final = run_session(job)
     assert final['steps'] == 24 and final['complete']
     assert [s['steps'] for s in final['sessions']] == [[0, 8], [8, 24]]
+
+
+def test_publish_completed_training_without_restarting_trainer(project, monkeypatch):
+    from maton import workflow
+
+    job = Job.load('configs/jobs/smoke-ppo.toml')
+    log = run_session(job)
+    assert log['complete']
+    progress = workflow.progress_directory(job)
+    source = progress / 'policy.eqx'
+    checkpoint = source.read_bytes()
+
+    def unexpected_session(job):
+        pytest.fail('Completed training should publish without calling the trainer')
+
+    monkeypatch.setattr(workflow, 'run_session', unexpected_session)
+    output = progress.with_name('train')
+    source.write_bytes(b'version https://git-lfs.github.com/spec/v1\n')
+    with pytest.raises(RuntimeError, match='git lfs pull'):
+        workflow.build_train(job, output)
+    assert not output.exists()
+
+    source.write_bytes(checkpoint)
+    workflow.build_train(job, output)
+    assert (output / source.name).read_bytes() == checkpoint
