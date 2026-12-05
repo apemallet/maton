@@ -1,0 +1,269 @@
+algorithm = "tdmpc2"
+# Ablation: v4-s0 with the tanh Jacobian in the policy entropy (trained at 2fc6397e,
+# before the flag existed). The canonical v4 seeds use the official entropy.
+# Walking job; environment and budget match biped-ppo-v4-s0 / biped-dreamer-v4-s0.
+# Official 5M model and planner. Needs a GPU: ~4 transitions/s on an M1 Pro CPU.
+seed = 0
+walker = "../walkers/biped.toml"
+curriculum = "../curricula/walker.toml"
+
+[env]
+timestep = 0.01
+frame_skip = 4
+episode_length = 512
+lidar_count = 9
+lidar_range = 3.0
+reset_noise = 0.01
+progress_scale = 20.0
+progress_mode = "upright"
+control_cost = 0.0001
+control_mode = "position"
+upright_reward = 0.1
+finish_reward = 25.0
+friction = 1.6
+# Per-episode physics randomization, each scale uniform in 1 +/- fraction.
+randomize_friction = 0.25
+randomize_mass = 0.15
+randomize_strength = 0.15
+randomize_gravity = 0.05
+
+[training]
+# Actual environment transitions, summed over parallel environments.
+steps = 786_432  # 768k: divisible by 8, 16, 32, 2048 and 65,536
+learning_rate = 0.0003
+checkpoint_every = 65_536  # 12 crash-recovery snapshots
+
+[tdmpc2]
+num_envs = 8  # planning is batched across environments
+update_ratio = 1.0  # official: one update per transition
+entropy_jacobian = true
+
+# Nominal physics everywhere, so terrain and physics effects are not confounded.
+# In-distribution terrain (walker.toml levels 1-7), then zero-shot OOD on level 2
+# (small-blocks): physics outside the training box, and held-out NML pits.
+
+[evaluations.level-1]
+checkpoint = "final"
+level = 1
+seed = 1000
+episodes = 20
+render = [0]
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.level-2]
+checkpoint = "final"
+level = 2
+seed = 1000
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.level-3]
+checkpoint = "final"
+level = 3
+seed = 1000
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.level-4]
+checkpoint = "final"
+level = 4
+seed = 1000
+episodes = 20
+render = [0]
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.level-5]
+checkpoint = "final"
+level = 5
+seed = 1000
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.level-6]
+checkpoint = "final"
+level = 6
+seed = 1000
+episodes = 20
+render = [0]
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.level-7]
+checkpoint = "final"
+level = 7
+seed = 1000
+episodes = 20
+render = [0]
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.ood-low-friction]
+checkpoint = "final"
+level = 2
+seed = 1000
+episodes = 20
+render = [0]
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0, friction = 0.8 }
+
+[evaluations.ood-low-gravity]
+checkpoint = "final"
+level = 2
+seed = 1000
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0, gravity_scale = 0.8 }
+
+[evaluations.ood-high-gravity]
+checkpoint = "final"
+level = 2
+seed = 1000
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0, gravity_scale = 1.2 }
+
+[evaluations.ood-heavy-weak]
+checkpoint = "final"
+level = 2
+seed = 1000
+episodes = 20
+render = [0]
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0, mass_scale = 1.25, strength_scale = 0.75 }
+
+[evaluations.ood-nml-medium]
+checkpoint = "final"
+level = 2
+seed = 1000
+episodes = 20
+render = []
+curriculum = "../curricula/no-mans-land-v2.toml"
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0, terrain_relative_height = true }
+
+[evaluations.ood-nml-wide]
+checkpoint = "final"
+level = 3
+seed = 1000
+episodes = 20
+render = [0]
+curriculum = "../curricula/no-mans-land-v2.toml"
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0, terrain_relative_height = true }
+
+# Ablation: the same checkpoint and suites, acting with the policy prior (no MPPI).
+[evaluations.nompc-level-1]
+checkpoint = "final"
+level = 1
+seed = 1000
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+mpc = false
+
+[evaluations.nompc-level-2]
+checkpoint = "final"
+level = 2
+seed = 1000
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+mpc = false
+
+[evaluations.nompc-level-3]
+checkpoint = "final"
+level = 3
+seed = 1000
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+mpc = false
+
+[evaluations.nompc-level-4]
+checkpoint = "final"
+level = 4
+seed = 1000
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+mpc = false
+
+[evaluations.nompc-level-5]
+checkpoint = "final"
+level = 5
+seed = 1000
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+mpc = false
+
+[evaluations.nompc-level-6]
+checkpoint = "final"
+level = 6
+seed = 1000
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+mpc = false
+
+[evaluations.nompc-level-7]
+checkpoint = "final"
+level = 7
+seed = 1000
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+mpc = false
+
+[evaluations.nompc-ood-low-friction]
+checkpoint = "final"
+level = 2
+seed = 1000
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0, friction = 0.8 }
+mpc = false
+
+[evaluations.nompc-ood-low-gravity]
+checkpoint = "final"
+level = 2
+seed = 1000
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0, gravity_scale = 0.8 }
+mpc = false
+
+[evaluations.nompc-ood-high-gravity]
+checkpoint = "final"
+level = 2
+seed = 1000
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0, gravity_scale = 1.2 }
+mpc = false
+
+[evaluations.nompc-ood-heavy-weak]
+checkpoint = "final"
+level = 2
+seed = 1000
+episodes = 20
+render = []
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0, mass_scale = 1.25, strength_scale = 0.75 }
+mpc = false
+
+[evaluations.nompc-ood-nml-medium]
+checkpoint = "final"
+level = 2
+seed = 1000
+episodes = 20
+render = []
+curriculum = "../curricula/no-mans-land-v2.toml"
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0, terrain_relative_height = true }
+mpc = false
+
+[evaluations.nompc-ood-nml-wide]
+checkpoint = "final"
+level = 3
+seed = 1000
+episodes = 20
+render = []
+curriculum = "../curricula/no-mans-land-v2.toml"
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0, terrain_relative_height = true }
+mpc = false

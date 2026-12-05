@@ -1,7 +1,7 @@
 {
-  "job": "biped-tdmpc2-v4-s0",
+  "job": "biped-tdmpc2-v4-jacobian-s0",
   "algorithm": "tdmpc2",
-  "training_fingerprint": "3e6452894727fa6c0f29f118bdc682e0ad98cca26c092c4aa10eb3231727a522",
+  "training_fingerprint": "895cb1d7b491d97810b73d88fcdd3931dd905a977038aa61aa1530bb9a44d8d9",
   "total": 786432,
   "steps": 786432,
   "complete": true,
