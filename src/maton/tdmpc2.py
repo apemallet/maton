@@ -54,6 +54,7 @@ class TDMPC2Config(OffPolicyConfig):
     value_coef: float = 0.1
     termination_coef: float = 1.0
     entropy_coef: float = 1e-4
+    entropy_jacobian: bool = False  # include the tanh Jacobian in the entropy (not official; v4 ablation)
     log_std_min: float = -10.0
     log_std_max: float = 2.0
     enc_lr_scale: float = 0.3
@@ -171,18 +172,19 @@ class TDMPC2:
         return -jnp.sum(self.two_hot(target) * jax.nn.log_softmax(logits, -1), -1)
 
     def pi(self, policy: MLP, z: Array, key: Array) -> tuple[Array, Array]:
-        """Reparameterized tanh-Gaussian action and scaled entropy `-action_size * log pi(a)`.
-        `log pi` includes the tanh Jacobian, so saturating the mean costs entropy; the
-        official ratio form cancels that term and leaves the mean free to go bang-bang."""
+        """Reparameterized tanh-Gaussian action and scaled entropy. Official form:
+        `-action_size * log N(eps)` (the ratio form reduces to this; no tanh Jacobian).
+        `entropy_jacobian` uses `-action_size * log pi(a)`, so saturating the mean costs entropy."""
         c = self.config
         mean, raw = jnp.split(policy(z), 2, -1)
         log_std = c.log_std_min + 0.5 * (c.log_std_max - c.log_std_min) * (jnp.tanh(raw) + 1)
         noise = jax.random.normal(key, mean.shape)
         pre = mean + noise * jnp.exp(log_std)
-        gaussian = jnp.sum(-0.5 * noise ** 2 - log_std, -1) - 0.5 * jnp.log(2 * jnp.pi) * self.action_size
-        # Stable log(1 - tanh(pre)^2), as in sac.py.
-        squash = jnp.sum(2 * (jnp.log(2.0) - pre - jax.nn.softplus(-2 * pre)), -1)
-        return jnp.tanh(pre), -self.action_size * (gaussian - squash)
+        log_prob = jnp.sum(-0.5 * noise ** 2 - log_std, -1) - 0.5 * jnp.log(2 * jnp.pi) * self.action_size
+        if c.entropy_jacobian:
+            # Stable log(1 - tanh(pre)^2), as in sac.py.
+            log_prob -= jnp.sum(2 * (jnp.log(2.0) - pre - jax.nn.softplus(-2 * pre)), -1)
+        return jnp.tanh(pre), -self.action_size * log_prob
 
     def q(self, qs: MLP, z: Array, action: Array, key: Array, reduce: str, dropout: Array | None = None) -> Array:
         """Min or mean of two random heads; evaluates only those two members."""

@@ -43,17 +43,22 @@ def test_planner_shapes_bounds_and_warm_start():
     assert action.shape == (3, 2)
 
 
-def test_policy_entropy_penalizes_saturating_mean():
-    model = learner()
+def policy_entropy(model, mean):
     z = jnp.zeros((512, 1))
+    prior = lambda latent: jnp.concatenate((jnp.full((*latent.shape[:-1], 2), mean),  # noqa: E731
+                                            jnp.zeros((*latent.shape[:-1], 2))), -1)
+    return jnp.mean(model.pi(prior, z, jax.random.key(0))[1])  # pyright: ignore[reportArgumentType]
 
-    def entropy(mean):
-        prior = lambda latent: jnp.concatenate((jnp.full((*latent.shape[:-1], 2), mean),  # noqa: E731
-                                                jnp.zeros((*latent.shape[:-1], 2))), -1)
-        return jnp.mean(model.pi(prior, z, jax.random.key(0))[1])  # pyright: ignore[reportArgumentType]
 
-    assert abs(float(jax.grad(entropy)(0.5))) > 1e-3
-    values = [float(entropy(mean)) for mean in (0.0, 1.0, 2.0, 4.0)]
+def test_official_policy_entropy_ignores_the_mean():
+    model = learner()
+    assert float(jax.grad(lambda mean: policy_entropy(model, mean))(0.5)) == 0.0
+
+
+def test_jacobian_policy_entropy_penalizes_saturating_mean():
+    model = learner(entropy_jacobian=True)
+    assert abs(float(jax.grad(lambda mean: policy_entropy(model, mean))(0.5))) > 1e-3
+    values = [float(policy_entropy(model, mean)) for mean in (0.0, 1.0, 2.0, 4.0)]
     assert values == sorted(values, reverse=True) and values[0] - values[-1] > 1.0
 
 

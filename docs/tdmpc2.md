@@ -22,7 +22,8 @@ shared [off-policy driver](offpolicy.md). Defaults are the official single-task 
 | Replay windows may span episode ends; later steps are masked | Fixed-shape device buffer; same losses as sampling within episodes |
 | Stored `next_observation` for every transition | Time limits bootstrap from the true final state |
 | Min/avg Q evaluates only the two sampled heads | Same estimator, fewer FLOPs in planning and targets |
-| Scaled entropy `-action_size · log π(a)` keeps the tanh Jacobian | The official ratio form cancels it, so the mean gets no entropy gradient and saturates to ±1 while `log_std` inflates |
+| Scaled entropy as `-action_size · log N(ε)` | Equals the official ratio form without its division |
+| Optional `entropy_jacobian = true`: `-action_size · log π(a)` | Penalizes a saturating mean. Off by default: v4 s0 with it fell from v3's 7/10 to 0/20 on level 2 ([experiments](experiments.md)) |
 
 ## Cost (M1 Pro CPU, biped observation)
 
