@@ -1,0 +1,37 @@
+{
+  "job": "biped-sac-v4-s1",
+  "algorithm": "sac",
+  "training_fingerprint": "719217b2c52dfa40dd8d8ed34fc4e9a7ce6cebd8de20eda61ad60fd375db6d31",
+  "total": 786432,
+  "steps": 786432,
+  "complete": true,
+  "hours": 0.424,
+  "sessions": [
+    {
+      "started": "2026-12-05T05:09:36+00:00",
+      "hours": 0.424,
+      "steps": [
+        0,
+        786432
+      ],
+      "machine": "wslOnix",
+      "device": "gpu",
+      "revision": "d85100aca98cc49b904b0b103eb9873262d626bb",
+      "dirty": true
+    }
+  ],
+  "curriculum": {
+    "level": 3,
+    "name": "larger-blocks",
+    "successes": 9,
+    "successes_required": 15,
+    "window": 20,
+    "complete": false,
+    "efficiency_weight": 0.0
+  },
+  "latest": {
+    "steps": 786432,
+    "episode_return": 137.54443132661186,
+    "successes": 4
+  }
+}
