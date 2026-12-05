@@ -1,0 +1,24 @@
+{
+  "seed": 1008,
+  "steps": 190,
+  "reward": 0.4590205901221225,
+  "level": 6,
+  "level_name": "treacherous-terrain",
+  "success": false,
+  "distance": 2.2351431846618652,
+  "terminated": true,
+  "truncated": false,
+  "dt": 0.04,
+  "lidar_count": 9,
+  "lidar_range": 3.0,
+  "physics": {
+    "friction": 1.0,
+    "mass": 1.0,
+    "strength": 1.0,
+    "gravity": 1.0
+  },
+  "work_joules": 767.2744991779327,
+  "seconds": 7.6000000000000005,
+  "cost_of_transport": null,
+  "upright_fraction": 0.8691099476439791
+}
