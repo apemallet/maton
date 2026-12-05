@@ -1,0 +1,20 @@
+{
+  "algorithm": "tdmpc2",
+  "steps": 1572864,
+  "complete": true,
+  "updates": 1570312,
+  "episodes": 9762,
+  "seed_steps": 2560,
+  "seconds": 13067.229917202989,
+  "session_steps_per_second": 0.0,
+  "last": {},
+  "curriculum": {
+    "level": 6,
+    "name": "treacherous-terrain",
+    "successes": 0,
+    "successes_required": 15,
+    "window": 20,
+    "complete": false,
+    "efficiency_weight": 0.0
+  }
+}

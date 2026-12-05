@@ -1,0 +1,45 @@
+{
+  "job": "biped-tdmpc2-v4-long-s1",
+  "algorithm": "tdmpc2",
+  "training_fingerprint": "3a2df634de7c94aa5fe3500c6e8ff1ad4599db8efed93efde104801978da15c8",
+  "total": 1572864,
+  "steps": 1572864,
+  "complete": true,
+  "hours": 3.64,
+  "sessions": [
+    {
+      "started": "2026-12-05T18:16:36+00:00",
+      "hours": 2.0017,
+      "steps": [
+        0,
+        859328
+      ],
+      "machine": "wslOnix",
+      "device": "gpu",
+      "revision": "0a39da785f71d70cfa8f8821fd5edcfa2237d907",
+      "dirty": true
+    },
+    {
+      "started": "2026-12-05T20:17:20+00:00",
+      "hours": 1.6383,
+      "steps": [
+        859328,
+        1572864
+      ],
+      "machine": "wslOnix",
+      "device": "gpu",
+      "revision": "3040945f2c529e433bce36ecb8ce986e75c13736",
+      "dirty": true
+    }
+  ],
+  "curriculum": {
+    "level": 6,
+    "name": "treacherous-terrain",
+    "successes": 0,
+    "successes_required": 15,
+    "window": 20,
+    "complete": false,
+    "efficiency_weight": 0.0
+  },
+  "latest": {}
+}
