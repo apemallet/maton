@@ -149,12 +149,12 @@
       </div>
       <hr class="rule in">
       <div class="in row" style="gap:10px; flex-wrap:wrap">
-        <span class="chip">JAX-batched envs</span><span class="chip">no height or x in the observation</span>
+        <span class="chip">no height or x in the observation</span>
       </div>
     </div>
   </div>
   <aside class="notes">
-    <p>So here is an overview of the agent itself. We simulate it in MuJoCo, a physics engine whose name stands for Multi-Joint dynamics with Contact, using MJX, its JAX version, which steps a whole batch of walkers in parallel. The walker is a simple biped we built ourselves: a torso, two thighs and two shins, about 1.16 m tall. It's planar, so it can only move forward, move up and down, and pitch; it can't fall over sideways.</p>
+    <p>So here is an overview of the agent itself. We simulate it in MuJoCo, a physics engine whose name stands for Multi-Joint dynamics with Contact, using MJX, its JAX version, which steps a whole batch of walkers in parallel. The walker is a simple biped we built ourselves: a torso, two thighs and two shins, about 1.16 m tall. It's planar: it moves forward and back, up and down, and tilts, all in one plane. So it can still fall forward or backward, just never sideways.</p>
     <p>Every step the agent observes 53 numbers. 40 of them describe its body: the angle of the torso and of each hip and knee, plus how fast each is changing, all written as sines and cosines so nothing jumps when an angle wraps around. Then 2 for the torso's forward and vertical velocity, 2 for whether each foot is on the ground, and 9 lidar rays that measure the distance to the terrain, from straight down to just above forward, out to 3 m.</p>
     <p>What it never sees is its height or how far along the course it is. The reward still uses both, as we'll see on the next slide, but the policy has to work out where the ground is from the lidar. That's deliberate: it can't memorise a course by position, so it has to actually read the terrain, which is exactly what an unseen course demands.</p>
     <p>To act, the policy outputs 4 numbers, 25 times a second: a target angle for each hip and knee. A PD controller, proportional–derivative, turns each target into a torque, like a spring pulling the joint toward its target with a damper so it doesn't overshoot, while the physics runs underneath at 100 Hz.</p>
