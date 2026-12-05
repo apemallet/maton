@@ -1,0 +1,24 @@
+{
+  "seed": 1013,
+  "steps": 428,
+  "reward": 185.72343536198605,
+  "level": 5,
+  "level_name": "dangerous-gaps",
+  "success": true,
+  "distance": 8.030274391174316,
+  "terminated": true,
+  "truncated": false,
+  "dt": 0.04,
+  "lidar_count": 9,
+  "lidar_range": 3.0,
+  "physics": {
+    "friction": 1.0,
+    "mass": 1.0,
+    "strength": 1.0,
+    "gravity": 1.0
+  },
+  "work_joules": 1231.7290983349085,
+  "seconds": 17.12,
+  "cost_of_transport": 2.650109366646532,
+  "upright_fraction": 1.0
+}
