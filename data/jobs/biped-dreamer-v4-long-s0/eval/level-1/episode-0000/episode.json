@@ -1,0 +1,24 @@
+{
+  "seed": 1000,
+  "steps": 236,
+  "reward": 185.419366938062,
+  "level": 0,
+  "level_name": "flat-walking",
+  "success": true,
+  "distance": 8.050889015197754,
+  "terminated": true,
+  "truncated": false,
+  "dt": 0.04,
+  "lidar_count": 9,
+  "lidar_range": 3.0,
+  "physics": {
+    "friction": 1.0,
+    "mass": 1.0,
+    "strength": 1.0,
+    "gravity": 1.0
+  },
+  "work_joules": 960.8927473742515,
+  "seconds": 9.44,
+  "cost_of_transport": 2.0621015878091753,
+  "upright_fraction": 1.0
+}
