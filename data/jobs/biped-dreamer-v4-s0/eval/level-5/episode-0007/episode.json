@@ -1,0 +1,24 @@
+{
+  "seed": 1007,
+  "steps": 267,
+  "reward": 179.96546842344105,
+  "level": 4,
+  "level_name": "shallow-trenches",
+  "success": true,
+  "distance": 8.039331436157227,
+  "terminated": true,
+  "truncated": false,
+  "dt": 0.04,
+  "lidar_count": 9,
+  "lidar_range": 3.0,
+  "physics": {
+    "friction": 1.0,
+    "mass": 1.0,
+    "strength": 1.0,
+    "gravity": 1.0
+  },
+  "work_joules": 1053.0400845333934,
+  "seconds": 10.68,
+  "cost_of_transport": 2.2631010728741785,
+  "upright_fraction": 1.0
+}
