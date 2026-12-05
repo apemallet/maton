@@ -23,7 +23,7 @@
   /* DreamerV3 diagram, as in our earlier DreamerV3 talk */
   --wm-act: #d6343f; --wm-h: #1f9e86; --wm-enc: #2f6fde; --wm-dec: #8636e0; --wm-rew: #e2801d; --wm-cont: #d4a514;
   /* reward terms */
-  --t-progress: #1c6f8c; --t-posture: var(--walker); --t-effort: var(--muted); --t-finish: var(--accent); --t-work: var(--bad);
+  --t-progress: #1c6f8c; --t-posture: var(--walker); --t-effort: var(--muted); --t-finish: var(--accent);
   --head: "Montserrat", "Helvetica Neue", Arial, sans-serif;
   --serif: "Merriweather", Georgia, serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
@@ -81,7 +81,7 @@ body::before {
 .reveal .c-accent { color: var(--accent); } .reveal .c-lidar { color: var(--lidar); } .reveal .c-walker { color: var(--walker); } .reveal .c-good { color: var(--good); } .reveal .c-bad { color: var(--bad); }
 /* KaTeX: \htmlClass{t-progress}{…} colours a term from the theme */
 .t-progress { color: var(--t-progress); } .t-posture { color: var(--t-posture); } .t-effort { color: var(--t-effort); }
-.t-finish { color: var(--t-finish); } .t-work { color: var(--t-work); }
+.t-finish { color: var(--t-finish); }
 
 /* ---------- layout ---------- */
 .row { display: flex; gap: 28px; align-items: stretch; }
@@ -174,7 +174,7 @@ html.print-pdf .in, html.reveal-print .in { opacity: 1 !important; animation: no
 /* ---------- equations ---------- */
 .eq { font-size: 31px; }
 .eq .katex { font-size: 1em; }
-.eq-terms { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 18px; }
+.eq-terms { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 12px; margin-top: 18px; }
 .eq-terms div { border-top: 3px solid currentColor; padding-top: 10px; font-size: 16px; }
 .eq-terms b { display: block; font-family: var(--mono); font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 4px; }
 .eq-terms span { color: var(--muted); }
