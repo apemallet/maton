@@ -1,0 +1,35 @@
+{
+  "algorithm": "ppo",
+  "step": 786432,
+  "observation_size": 53,
+  "action_size": 4,
+  "hidden_size": 256,
+  "ppo": {
+    "num_envs": 16,
+    "rollout_steps": 128,
+    "epochs": 4,
+    "minibatch_size": 256,
+    "hidden_size": 256,
+    "initial_std": 0.2,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip_ratio": 0.2,
+    "value_coefficient": 0.5,
+    "entropy_coefficient": 0.001,
+    "max_grad_norm": 0.5
+  },
+  "training": {
+    "steps": 786432,
+    "learning_rate": 0.0003,
+    "checkpoint_every": 65536
+  },
+  "curriculum": {
+    "level": 1,
+    "name": "small-blocks",
+    "successes": 1,
+    "successes_required": 15,
+    "window": 20,
+    "complete": false,
+    "efficiency_weight": 0.0
+  }
+}
