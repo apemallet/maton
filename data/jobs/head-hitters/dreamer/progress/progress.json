@@ -1,0 +1,33 @@
+{
+  "job": "head-hitters/dreamer",
+  "algorithm": "dreamer",
+  "training_fingerprint": "14ee965b35c8fdea200bab9c60fc7147f9f846a0bf1a9f083eaadde628ea1eb3",
+  "total": 2097152,
+  "steps": 2097152,
+  "complete": true,
+  "hours": 1.3563,
+  "sessions": [
+    {
+      "started": "2026-12-06T18:59:13+00:00",
+      "hours": 1.3563,
+      "steps": [
+        0,
+        2097152
+      ],
+      "machine": "bgpu-f9-u21",
+      "device": "gpu",
+      "revision": "3804825fe1b19652588b20b1b79f655fe816711c",
+      "dirty": true
+    }
+  ],
+  "curriculum": {
+    "level": 6,
+    "name": "dangerous-gaps",
+    "successes": 2,
+    "successes_required": 15,
+    "window": 20,
+    "complete": false,
+    "efficiency_weight": 2.0
+  },
+  "latest": {}
+}

@@ -1,0 +1,18 @@
+{
+  "steps": 2097152,
+  "complete": true,
+  "updates": 65504,
+  "episodes": 8423,
+  "seconds": 5418.686431334936,
+  "checkpoint": "data/jobs/head-hitters/dreamer/progress/dreamer.pkl",
+  "upstream_commit": "e01491fad6434b2245a3b8ca201dd7faedcc458c",
+  "curriculum": {
+    "level": 6,
+    "name": "dangerous-gaps",
+    "successes": 2,
+    "successes_required": 15,
+    "window": 20,
+    "complete": false,
+    "efficiency_weight": 2.0
+  }
+}
