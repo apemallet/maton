@@ -17,5 +17,7 @@
 __pycache__/
 .pytest_cache/
 
+job.sbatch
+
 /.snakemake/
 /.venv/
