@@ -1,6 +1,6 @@
 {
   "algorithm": "tdmpc2",
-  "step": 1572864,
+  "step": 851968,
   "observation_size": 53,
   "action_size": 4,
   "episode_length": 512,
