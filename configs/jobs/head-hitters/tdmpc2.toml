@@ -1,0 +1,6 @@
+extends = "head-hitters/ppo"
+algorithm = "tdmpc2"
+
+[tdmpc2]
+num_envs = 8  # planning is batched across environments
+update_ratio = 1.0  # official: one update per transition

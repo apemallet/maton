@@ -163,9 +163,16 @@ def test_standing_in_no_mans_land_hole_is_recoverable():
     assert env._floor_bottom < -0.8
 
 
-def test_global_efficiency_penalty_is_rejected():
-    with pytest.raises(ValueError, match='Unknown curriculum settings'):
-        CurriculumConfig.from_dict(dict(efficiency_penalty=2, levels=[dict(name='hard')]))
+def test_shared_efficiency_penalty_is_a_level_default():
+    values = dict(efficiency_penalty=2, pain_penalty=0.5,
+                  levels=[dict(name='regular'), dict(name='hard', efficiency_penalty=3)])
+    course = CurriculumConfig.from_dict(values)
+    assert [level.efficiency_penalty for level in course.levels] == [2, 3]
+    assert CurriculumConfig.from_dict(course.to_dict()) == course
+    with pytest.raises(ValueError, match='efficiency_penalty'):
+        CurriculumConfig.from_dict(values | dict(replay=0.25))
+    with pytest.raises(ValueError, match='pain_penalty'):
+        CurriculumConfig.from_dict(values | dict(pain_penalty=-1))
 
 
 def test_replay_revisits_earlier_levels_only_in_training_resets():

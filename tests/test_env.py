@@ -1,4 +1,6 @@
 import dataclasses
+from pathlib import Path
+
 import jax
 import equinox as eqx
 import jax.numpy as jnp
@@ -6,6 +8,7 @@ import mujoco
 import numpy as np
 import pytest
 
+from maton.curriculum import CurriculumConfig, Level
 from maton.env import EnvConfig, WalkerEnv
 from maton.terrain import TerrainConfig
 from maton.walker import WalkerConfig
@@ -278,3 +281,41 @@ def test_fixed_physics_scales_multiply_the_randomized_ones():
     np.testing.assert_allclose(env.reset(jax.random.key(0)).physics, [1.0, 1.25, 0.75, 0.8], rtol=1e-6)
     with pytest.raises(ValueError, match='gravity_scale'):
         EnvConfig(gravity_scale=0.0)
+
+
+def test_head_hitters_are_visible_and_penalize_side_and_torso_contacts():
+    flat = TerrainConfig(slots=1, spacing=1, start_length=1, jitter=False,
+                         block_frequency=0, gap_frequency=0, block_width=(0.35, 0.35))
+    ground = dataclasses.replace(flat, block_frequency=1, block_height=0.2)
+    overhead = dataclasses.replace(flat, head_hitter_frequency=1, head_hitter_clearance=(1, 1))
+    curriculum = CurriculumConfig((Level('flat', 1, flat), Level('ground-block', 1, ground),
+                                   Level('head-hitter', 1, overhead)), pain_penalty=0.5)
+    env = WalkerEnv(EnvConfig(reset_noise=0, control_cost=0, timestep=0.005, frame_skip=2,
+                              fall_penalty=5, upright_reward=0.5),
+                    curriculum=curriculum, walker=WalkerConfig.load(Path('configs/walkers/biped.toml')))
+    reset, step = jax.jit(env.reset), jax.jit(env.step)
+    flat_state, ground_state, overhead_state = (reset(jax.random.key(0), level) for level in range(3))
+
+    assert flat_state.terrain.shape == overhead_state.terrain.shape
+    assert np.any(np.asarray(env.lidar(overhead_state)) < np.asarray(env.lidar(flat_state)))
+    cpu = env.cpu_model(overhead_state)
+    assert env.cpu_model(flat_state).ngeom + 1 == cpu.ngeom
+    suspended = cpu.geom('head-hitter0')
+    np.testing.assert_allclose(suspended.pos - suspended.size, [1.325, -0.6, 1.0], atol=1e-6)
+    # Its footprint is still walkable ground for height checks.
+    assert float(env.height(overhead_state.data.replace(qpos=overhead_state.data.qpos.at[0].set(1.5)),
+                            overhead_state.terrain, relative=True)) == pytest.approx(1.0)
+
+    def reward_delta(state, x, z):
+        pose = state.data.qpos.at[:2].set(jnp.array([x, z]))
+        state = eqx.tree_at(lambda s: s.data.qpos, state, pose)
+        result = step(state, jnp.zeros(env.action_size))
+        progress = env.potential(result.data, result.terrain) - env.potential(state.data, state.terrain)
+        upright_bonus = 0.005 * env.posture_score(result.data, result.terrain)
+        return float(result.reward - progress - upright_bonus)
+
+    block_top = float(ground_state.terrain[0, 1])
+    assert reward_delta(ground_state, 1.5, block_top - 0.08) == pytest.approx(0, abs=1e-6)  # soles
+    assert reward_delta(ground_state, 1.18, block_top - 0.16) == pytest.approx(-0.5)  # toes
+    assert reward_delta(overhead_state, 1.5, 0) == pytest.approx(-0.5)  # torso
+    assert reward_delta(flat_state, 0, -0.7) == pytest.approx(-0.05)  # one fallen action

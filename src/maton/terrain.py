@@ -1,4 +1,4 @@
-"""Fixed-topology, randomly sampled courses: raised sections, blocks, and trenches."""
+"""Fixed-topology, randomly sampled courses with floor and suspended obstacles."""
 from dataclasses import dataclass
 import math
 from typing import cast
@@ -38,9 +38,12 @@ class TerrainConfig:
     run_out: float = 1.0  # clear floor between the last obstacle slot and the finish line
     jitter: bool = True  # place each obstacle randomly within its slot, not centred
     jitter_margin: float = 0.15  # jittered obstacles keep this much floor at each slot edge
+    head_hitter_frequency: float = 0.0  # chance per slot of a suspended block
+    head_hitter_clearance: Range = (1.04, 1.12)  # underside height above the base floor
+    head_hitter_thickness: float = 0.22
 
     def __post_init__(self):
-        for name in ("block_width", "gap_width", "step_height"):
+        for name in ("block_width", "gap_width", "step_height", "head_hitter_clearance"):
             object.__setattr__(self, name, _range(getattr(self, name)))
         low, high = self.elevation
         if not (math.isfinite(low) and math.isfinite(high) and low <= 0 <= high):
@@ -59,9 +62,12 @@ class TerrainConfig:
             raise ValueError("jitter_margin must be nonnegative and below half the spacing")
         if not (math.isfinite(self.run_out) and self.run_out >= 0):
             raise ValueError("run_out must be finite and nonnegative")
-        if not (0 <= self.block_frequency <= 1 and 0 <= self.gap_frequency <= 1
-                and self.block_frequency + self.gap_frequency <= 1 and 0 <= self.step_frequency <= 1):
-            raise ValueError("Block and gap frequencies must be probabilities with sum <= 1")
+        frequencies = (self.block_frequency, self.gap_frequency, self.head_hitter_frequency)
+        if not (all(0 <= x <= 1 for x in frequencies) and sum(frequencies) <= 1 and 0 <= self.step_frequency <= 1):
+            raise ValueError("Obstacle frequencies must be probabilities with sum <= 1; step frequency must be in [0, 1]")
+        if not (self.head_hitter_clearance[0] > 0 and math.isfinite(self.head_hitter_thickness)
+                and self.head_hitter_thickness > 0):
+            raise ValueError("Head hitters need positive clearance and finite positive thickness")
         if not (0 < self.block_width[0] and self.block_width[1] <= self.spacing
                 and 0 < self.gap_width[0] and self.gap_width[1] <= self.spacing):
             raise ValueError("Obstacle widths must be positive and at most the slot spacing")
@@ -94,18 +100,25 @@ def _elevation(key: Array, config: TerrainConfig) -> Array:
     return jax.lax.scan(walk, jnp.float32(0), (change, up, size))[1]
 
 
-def sample_terrain(key: Array, config: TerrainConfig) -> Array:
-    """Return [slot, (floor elevation, signed obstacle height, width, centre offset)];
-    a negative height is a trench."""
+def sample_terrain(key: Array, config: TerrainConfig, *, head_hitters: bool = False) -> Array:
+    """Sample each slot's floor elevation, signed obstacle height, width, and centre offset.
+
+    Curricula with suspended blocks also store the clearance and thickness, with zero
+    thickness for empty slots. Keep those columns even on levels without head hitters.
+    """
     kind_key, height_key, block_key, gap_key, step_key, place_key = jax.random.split(key, 6)
     kind = jax.random.uniform(kind_key, (config.slots,))
     scale = jax.random.uniform(height_key, (config.slots,), minval=0.5, maxval=1.0)
     block = kind < config.block_frequency
-    gap = (kind >= config.block_frequency) & (kind < config.block_frequency + config.gap_frequency)
+    gap_end = config.block_frequency + config.gap_frequency
+    gap = (kind >= config.block_frequency) & (kind < gap_end)
+    suspended = (kind >= gap_end) & (kind < gap_end + config.head_hitter_frequency)
+    if config.central_gap_width:
+        suspended = suspended.at[config.slots // 2].set(False)
     height = jnp.where(block, config.block_height, jnp.where(gap, -config.gap_height, 0.0)) * scale
     block_width = jax.random.uniform(block_key, (config.slots,), minval=config.block_width[0], maxval=config.block_width[1])
     gap_width = jax.random.uniform(gap_key, (config.slots,), minval=config.gap_width[0], maxval=config.gap_width[1])
-    width = jnp.where(block, block_width, gap_width)
+    width = jnp.where(block | suspended, block_width, gap_width)
     elevation = _elevation(step_key, config) if config.step_frequency else jnp.zeros(config.slots)
     free = jnp.maximum((config.spacing - width) / 2 - config.jitter_margin, 0.0) * config.jitter
     offset = jax.random.uniform(place_key, (config.slots,), minval=-1.0, maxval=1.0) * free
@@ -113,6 +126,11 @@ def sample_terrain(key: Array, config: TerrainConfig) -> Array:
     if config.central_gap_width:
         middle = config.slots // 2
         terrain = terrain.at[middle, 1:].set(jnp.array([-config.central_gap_depth, config.central_gap_width, 0.0]))
+    if head_hitters or config.head_hitter_frequency:
+        clearance = jax.random.uniform(jax.random.fold_in(key, 1), (config.slots,),
+                                       minval=config.head_hitter_clearance[0], maxval=config.head_hitter_clearance[1])
+        thickness = jnp.where(suspended, config.head_hitter_thickness, 0.0)
+        terrain = jnp.column_stack((terrain, clearance, thickness))
     return terrain
 
 
@@ -124,7 +142,7 @@ def rectangle_count(config: TerrainConfig) -> int:
 
 
 def rectangles(terrain: Array, config: TerrainConfig) -> Array:
-    """Return [rectangle, (left, right, top)] for collision and lidar alike: the start strip,
+    """Return [rectangle, (left, right, top)] for the floor: the start strip,
     three tiles per slot (floor, obstacle, floor), then run-out floor at the last slot's elevation."""
     middle = config.start_length + (jnp.arange(config.slots) + 0.5) * config.spacing
     start = middle - config.spacing / 2
@@ -146,3 +164,17 @@ def floor_elevation(x: Array, terrain: Array, config: TerrainConfig) -> Array:
     slot's elevation through the run-out."""
     slot = jnp.clip(jnp.floor((x - config.start_length) / config.spacing), -1, config.slots - 1).astype(jnp.int32)
     return jnp.where(slot < 0, 0.0, terrain[jnp.maximum(slot, 0), 0])
+
+
+def course_boxes(terrain: Array, config: TerrainConfig, floor_bottom: float) -> Array:
+    """Return (left, right, bottom, top) bounds for physics, inspection, and lidar."""
+    floor = rectangles(terrain, config)
+    ground = jnp.column_stack((floor[:, :2], jnp.full(len(floor), floor_bottom), floor[:, 2]))
+    if terrain.shape[1] == 4:
+        return ground
+    active = terrain[:, 5] > 0
+    # Keep unused colliders below the course, with valid positive box dimensions.
+    bottom = jnp.where(active, terrain[:, 0] + terrain[:, 4], floor_bottom - 2.0)
+    top = bottom + jnp.where(active, terrain[:, 5], 0.1)
+    suspended = jnp.column_stack((floor[2:-1:3, :2], bottom, top))
+    return jnp.concatenate((ground, suspended))

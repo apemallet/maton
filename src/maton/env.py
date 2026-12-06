@@ -14,7 +14,7 @@ import numpy as np
 from jaxtyping import Array
 
 from maton.walker import WalkerConfig, default_walker
-from maton.terrain import TerrainConfig, floor_elevation, rectangle_count, rectangles, sample_terrain
+from maton.terrain import TerrainConfig, course_boxes, floor_elevation, rectangle_count, rectangles, sample_terrain
 from maton.curriculum import CurriculumConfig, Level
 
 
@@ -46,6 +46,7 @@ class EnvConfig:
     mass_scale: float = 1.0
     strength_scale: float = 1.0
     gravity_scale: float = 1.0
+    fall_penalty: float = 0.0  # reward deducted per simulated second spent fallen
 
     @property
     def randomization(self) -> tuple[float, float, float, float]:
@@ -82,8 +83,10 @@ class EnvConfig:
             raise ValueError("finish_reward must be nonnegative")
         if self.control_mode not in ("torque", "position"):
             raise ValueError("control_mode must be torque or position")
-        if self.upright_reward < 0:
-            raise ValueError("upright_reward must be nonnegative")
+        for name in ("upright_reward", "fall_penalty"):
+            value = getattr(self, name)
+            if not math.isfinite(value) or value < 0:
+                raise ValueError(f"{name} must be finite and nonnegative")
 
 
 class State(eqx.Module):
@@ -104,22 +107,22 @@ class State(eqx.Module):
         return self.terminated | self.truncated
 
 
-def _xml(config: EnvConfig, terrain: TerrainConfig, walker: WalkerConfig, rect: np.ndarray | None = None, bottom: float = -1.0) -> str:
-    floor = ''.join(f'<geom name="ground{i}" type="box" pos="0 0 -0.5" size="0.1 0.6 0.5" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>'
-                    for i in range(rectangle_count(terrain)))
-    if rect is not None:
-        floor = ''.join(f'<geom name="ground{i}" type="box" pos="{(left+right)/2} 0 {(top+bottom)/2}" '
-                        f'size="{(right-left)/2} 0.6 {(top-bottom)/2}" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>'
-                        for i, (left, right, top) in enumerate(rect))
+def _xml(config: EnvConfig, walker: WalkerConfig, boxes: np.ndarray, ground_count: int) -> str:
     xml = ET.fromstring(f'''<mujoco model="{walker.name}">
     <compiler angle="radian"/>
     <option timestep="{config.timestep}" gravity="0 0 -9.81" solver="CG" iterations="6" ls_iterations="4" integrator="Euler"/>
     <default><geom friction="{config.friction} 0.01 0.001" contype="2" conaffinity="1" condim="3" solref="0.02 1"/></default>
     <visual><global offwidth="960" offheight="540"/></visual>
-    <worldbody><light pos="0 -3 6"/>{floor}</worldbody>
+    <worldbody><light pos="0 -3 6"/></worldbody>
     </mujoco>''')
     world = xml.find("worldbody")
     assert world is not None
+    for i, (left, right, bottom, top) in enumerate(boxes):
+        ground = i < ground_count
+        ET.SubElement(world, "geom", name=f"ground{i}" if ground else f"head-hitter{i - ground_count}",
+                      type="box", pos=f"{(left + right) / 2} 0 {(top + bottom) / 2}",
+                      size=f"{(right - left) / 2} 0.6 {(top - bottom) / 2}", contype="1", conaffinity="2",
+                      rgba="0.5 0.6 0.5 1" if ground else "0.74 0.38 0.21 1")
     walker.assemble(world, ET.SubElement(xml, "actuator"), ET.SubElement(xml, "sensor"))
     return ET.tostring(xml, encoding="unicode")
 
@@ -133,7 +136,14 @@ class WalkerEnv:
         self.terrain_config = terrain = self.curriculum.levels[0].terrain
         self._floor_bottom = -max(1.0, max(max(x.terrain.gap_height, x.terrain.central_gap_depth) - x.terrain.elevation[0]
                                            for x in self.curriculum.levels) + 0.5)
-        self.model = mujoco.MjModel.from_xml_string(_xml(config, terrain, self.walker))  # pyright: ignore[reportAttributeAccessIssue]
+        self._head_hitters = any(level.terrain.head_hitter_frequency > 0 for level in self.curriculum.levels)
+        self._ground_count = rectangle_count(terrain)
+        box_count = self._ground_count + (terrain.slots if self._head_hitters else 0)
+        placeholder = np.tile([-0.1, 0.1, -1.0, 0.0], (box_count, 1))
+        self.model = mujoco.MjModel.from_xml_string(_xml(config, self.walker, placeholder, self._ground_count))  # pyright: ignore[reportAttributeAccessIssue]
+        self._foot_geoms = jnp.array([False] * box_count + [geom.contact for body in self.walker.ordered_bodies
+                                                          for geom in body.geoms])
+        self._geom_bodies = jnp.asarray(self.model.geom_bodyid)
         self.weight = float(self.model.body_mass.sum()) * 9.81
         self.action_size = self.model.nu
         self.observation_size = 4 * (self.model.nq - 2) * config.angle_harmonics + 2 + self.model.nsensordata + config.lidar_count
@@ -149,7 +159,6 @@ class WalkerEnv:
         self._torque_limit = jnp.array([m.torque_limit for m in motors if m])
         self.mjx_model = mjx.put_model(self.model)
         self._data = mjx.make_data(self.mjx_model)
-        self._ground_count = rectangle_count(terrain)
         self._fall_steps = max(1, math.ceil(config.fall_timeout / (config.timestep * config.frame_skip) - 1e-9))
 
     def with_sharding(self, sharding: jax.sharding.NamedSharding) -> "WalkerEnv":
@@ -167,12 +176,13 @@ class WalkerEnv:
                               body_mass=model.body_mass * mass, body_inertia=model.body_inertia * mass,
                               actuator_gear=model.actuator_gear.at[:, 0].multiply(strength),
                               opt=model.opt.replace(gravity=model.opt.gravity * gravity))
-        rect = rectangles(terrain, self.terrain_config)
-        pos = jnp.stack(((rect[:, 0] + rect[:, 1]) / 2, jnp.zeros(len(rect)), (rect[:, 2] + self._floor_bottom) / 2), -1)
-        size = jnp.stack(((rect[:, 1] - rect[:, 0]) / 2, jnp.full(len(rect), 0.6), (rect[:, 2] - self._floor_bottom) / 2), -1)
-        return model.replace(geom_pos=model.geom_pos.at[:self._ground_count].set(pos),
-                             geom_size=model.geom_size.at[:self._ground_count].set(size),
-                             geom_rbound=model.geom_rbound.at[:self._ground_count].set(jnp.linalg.norm(size, axis=-1)))
+        boxes = course_boxes(terrain, self.terrain_config, self._floor_bottom)
+        left, right, bottom, top = boxes.T
+        pos = jnp.stack(((left + right) / 2, jnp.zeros(len(boxes)), (top + bottom) / 2), -1)
+        size = jnp.stack(((right - left) / 2, jnp.full(len(boxes), 0.6), (top - bottom) / 2), -1)
+        return model.replace(geom_pos=model.geom_pos.at[:len(boxes)].set(pos),
+                             geom_size=model.geom_size.at[:len(boxes)].set(size),
+                             geom_rbound=model.geom_rbound.at[:len(boxes)].set(jnp.linalg.norm(size, axis=-1)))
 
     def reset(self, key: Array, level=0, replay: bool = True) -> State:
         """Start an episode at `level`. Training resets may instead replay an earlier level
@@ -185,7 +195,8 @@ class WalkerEnv:
         terrain_key, pose_key, physics_key = jax.random.split(key, 3)
         spread = jnp.array(self.config.randomization)
         physics = jnp.array(self.config.scales) * (1 + spread * jax.random.uniform(physics_key, (4,), minval=-1.0, maxval=1.0))
-        terrain = jnp.stack([sample_terrain(terrain_key, x.terrain) for x in self.curriculum.levels])[level]
+        terrain = jnp.stack([sample_terrain(terrain_key, x.terrain, head_hitters=self._head_hitters)
+                             for x in self.curriculum.levels])[level]
         pose = jax.random.uniform(pose_key, (self.model.nq,), minval=-self.config.reset_noise, maxval=self.config.reset_noise)
         data = self._data.replace(qpos=pose, qvel=jnp.zeros(self.model.nv), ctrl=jnp.zeros(self.action_size))
         data = mjx.forward(self._model(terrain, physics), data)
@@ -239,32 +250,60 @@ class WalkerEnv:
     def step_with_efficiency(self, state: State, action: Array, efficiency_weight: Array) -> State:
         return self.transition(state, action, efficiency_weight)[0]
 
+    def _painful_contact(self, data: mjx.Data, blocks: Array) -> Array:
+        """Check penetrating block contacts, allowing support from below a foot sole."""
+        contact = data._impl.contact  # pyright: ignore[reportPrivateUsage, reportAttributeAccessIssue]
+        first, second = jnp.maximum(contact.geom.T, 0)
+        block_first = blocks[first]
+        walker_geom = jnp.where(block_first, second, first)
+        body = self._geom_bodies[walker_geom]
+        up = data.xmat[body, :, 2]
+        normal = jnp.where(block_first[:, None], contact.frame[:, 0, :], -contact.frame[:, 0, :])
+        contact_offset = contact.pos - data.geom_xpos[walker_geom]
+        sole = (self._foot_geoms[walker_geom] & (jnp.sum(contact_offset * up, axis=-1) < 0)
+                & (jnp.sum(normal * up, axis=-1) > math.sqrt(0.5)) & (normal[:, 2] > 0))
+        return jnp.any((block_first | blocks[second]) & (body != 0) & (contact.dist <= 0) & ~sole)
+
     def transition(self, state: State, action: Array, efficiency_weight: Array | float = 0.0) -> tuple[State, Array]:
         """Step physics and integrate absolute actuator work (J), including braking work."""
         action = jnp.clip(jnp.nan_to_num(action), -1.0, 1.0)
         model = self._model(state.terrain, state.physics)
+        pain_penalty = self.curriculum.pain_penalty
+        if pain_penalty:
+            blocks = jnp.zeros(self.model.ngeom, dtype=bool)
+            blocks = blocks.at[2:self._ground_count - 1:3].set(state.terrain[:, 1] > 0)
+            if self._head_hitters:
+                blocks = blocks.at[self._ground_count:self._ground_count + self.terrain_config.slots].set(state.terrain[:, 5] > 0)
+
         def physics_step(_, carry):
-            data, work = carry
+            data, work, hit = carry
             ctrl = self.motor_control(data, action)
             following = mjx.step(model, data.replace(ctrl=ctrl))
             velocity = (data.qvel[self._motor_qvel] + following.qvel[self._motor_qvel]) / 2
             power = jnp.abs(following.qfrc_actuator[self._motor_qvel] * velocity)
             work += einx.sum("motor ->", power) * self.config.timestep  # pyright: ignore[reportPrivateImportUsage]
-            return following, work
-        data, work = jax.lax.fori_loop(0, self.config.frame_skip, physics_step, (state.data, jnp.float32(0)))
+            if pain_penalty:
+                hit |= self._painful_contact(following, blocks)
+            return following, work, hit
+
+        data, work, hit = jax.lax.fori_loop(0, self.config.frame_skip, physics_step,
+                                           (state.data, jnp.float32(0), jnp.array(False)))
         work = jnp.where(jnp.isfinite(work), work, 0.0)
         finite = jnp.all(jnp.isfinite(data.qpos)) & jnp.all(jnp.isfinite(data.qvel))
         # The progress field saturates at the goal: running off the course earns no extra reward.
         reward = self.potential(data, state.terrain) - self.potential(state.data, state.terrain)
         reward -= self.config.control_cost * jnp.mean(data.ctrl ** 2)
+        duration = self.config.timestep * self.config.frame_skip
         if self.config.upright_reward:
-            reward += self.config.upright_reward * self.config.timestep * self.config.frame_skip * self.posture_score(data, state.terrain)
+            reward += self.config.upright_reward * duration * self.posture_score(data, state.terrain)
         reward -= efficiency_weight * work / self.episode_weight(state.physics)
+        reward -= pain_penalty * hit
         reward = jnp.where(finite, reward, -1.0)
         # Preserve a finite terminal observation so a failed simulation cannot poison replay.
         data = jax.lax.cond(finite, lambda: data, lambda: state.data)
         height = self.height(data, state.terrain)
         fallen = (height < 0.5 * self.walker.spawn_height) | (jnp.cos(data.qpos[2]) < jnp.cos(1.4))
+        reward -= jnp.where(fallen & finite, self.config.fall_penalty * duration, 0.0)
         fallen_steps = jnp.where(fallen, state.fallen_steps + 1, 0)
         # Hopeless states end the episode: fallen for too long, or sunk into a pit.
         stuck = fallen_steps >= self._fall_steps
@@ -281,9 +320,9 @@ class WalkerEnv:
 
     def lidar(self, state: State) -> Array:
         """Exact planar ray intersections with the same boxes used by physics."""
-        rect = rectangles(state.terrain, self.terrain_config)
-        low = jnp.stack((rect[:, 0], jnp.full(len(rect), self._floor_bottom)), -1)
-        high = jnp.stack((rect[:, 1], rect[:, 2]), -1)
+        boxes = course_boxes(state.terrain, self.terrain_config, self._floor_bottom)
+        low = boxes[:, (0, 2)]
+        high = boxes[:, (1, 3)]
         angle = jnp.linspace(-jnp.pi / 2, jnp.pi / 12, self.config.lidar_count) - state.data.qpos[2]
         direction = jnp.stack((jnp.cos(angle), jnp.sin(angle)), -1)
         origin = jnp.stack((state.data.qpos[0], self.walker.spawn_height + state.data.qpos[1]))
@@ -292,7 +331,11 @@ class WalkerEnv:
         t2 = (high[None, :, :] - origin) / direction[:, None, :]
         near = jnp.maximum(jnp.min(jnp.stack((t1, t2)), axis=0).max(-1), 0)
         far = jnp.max(jnp.stack((t1, t2)), axis=0).min(-1)
-        distances = jnp.where(far >= near, near, self.config.lidar_range)
+        visible = far >= near
+        if self._head_hitters:
+            active = state.terrain[:, 5] > 0
+            visible = visible.at[:, self._ground_count:].set(visible[:, self._ground_count:] & active)
+        distances = jnp.where(visible, near, self.config.lidar_range)
         return jnp.clip(distances.min(-1), 0, self.config.lidar_range) / self.config.lidar_range
 
     def fourier(self, angle: Array) -> Array:
@@ -315,8 +358,11 @@ class WalkerEnv:
     def cpu_model(self, state: State) -> mujoco.MjModel:  # pyright: ignore[reportAttributeAccessIssue]
         """Build the corresponding CPU model, terrain and randomized physics included, for
         saved-episode inspection."""
-        rect = np.asarray(rectangles(state.terrain, self.terrain_config))
-        model = mujoco.MjModel.from_xml_string(_xml(self.config, self.terrain_config, self.walker, rect, self._floor_bottom))  # pyright: ignore[reportAttributeAccessIssue]
+        boxes = np.asarray(course_boxes(state.terrain, self.terrain_config, self._floor_bottom))
+        if self._head_hitters:
+            active = np.asarray(state.terrain[:, 5]) > 0
+            boxes = np.concatenate((boxes[:self._ground_count], boxes[self._ground_count:][active]))
+        model = mujoco.MjModel.from_xml_string(_xml(self.config, self.walker, boxes, self._ground_count))  # pyright: ignore[reportAttributeAccessIssue]
         friction, mass, strength, gravity = np.asarray(state.physics, float)
         model.geom_friction[:, 0] *= friction
         model.body_mass[:] *= mass

@@ -82,6 +82,8 @@ learning_rate = 0.00003
 - Inheritance alone reuses settings. `continue_from` independently selects source
   weights; omit `checkpoint` for `final`, or select `step-XXXXXXXX` at a saved count.
   `final` is the completed source job's latest checkpoint, published under `train/`.
+- A child can set its own `algorithm` and trainer table. It inherits the parent’s
+  common settings and uses the new algorithm’s trainer settings.
 - PPO, SAC, TD-MPC2, and Dreamer load model weights. Optimizers, replay, counters,
   environment state, and curriculum progress start fresh; the child starts at level 1,
   or at `[training] start_level` (e.g. the level its source reached; see `biped-*-v4-long-*`).
@@ -108,6 +110,11 @@ just view-walker biped neutral
 
 Equivalent: `uv run snakemake --config job=biped-ppo-v4-s0` builds all configured job
 outputs. A concrete path builds only that artifact and its dependencies.
+
+`just job head-hitters/ppo -n` previews the [head-hitters curriculum](curriculum.md#head-hitters).
+The four jobs (`ppo`, `sac`, `tdmpc2`, `dreamer`) train from scratch with the same
+environment and budget. Each evaluates 20 episodes per level under nominal
+physics. Artifacts go under `data/jobs/head-hitters/`.
 
 # Sessions: pause, resume, share
 
