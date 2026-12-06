@@ -9,3 +9,5 @@
 - let's give him a mouth and patch in either the critic surprisal or reward higher derivative
 - give him pain so he uses his eyes instead of tactical toe stubbing
 - level where he has to duck
+- let's add a work BONUS so that it goes berserk
+- add a ton of agents with a hivemind where it can spend an agent off a cliff and the second agent could jump over it with foresight
