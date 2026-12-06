@@ -1,0 +1,33 @@
+{
+  "job": "advanced/biped-dreamer-NML-v3-s0",
+  "algorithm": "dreamer",
+  "training_fingerprint": "9d44e16bc87b237029343702b816edc9aeeb8efa28b92d45f60401f0c7d1805f",
+  "total": 16800000,
+  "steps": 16800000,
+  "complete": true,
+  "hours": 5.8968,
+  "sessions": [
+    {
+      "started": "2026-12-06T01:18:47+00:00",
+      "hours": 5.8968,
+      "steps": [
+        0,
+        16800000
+      ],
+      "machine": "bgpu-f9-u21",
+      "device": "gpu",
+      "revision": "3804825fe1b19652588b20b1b79f655fe816711c",
+      "dirty": true
+    }
+  ],
+  "curriculum": {
+    "level": 4,
+    "name": "no-mans-land-hard-efficient",
+    "successes": 15,
+    "successes_required": 15,
+    "window": 20,
+    "complete": true,
+    "efficiency_weight": 2.0
+  },
+  "latest": {}
+}

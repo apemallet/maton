@@ -1,0 +1,24 @@
+{
+  "seed": 1003,
+  "steps": 166,
+  "reward": 190.09153770282865,
+  "level": 3,
+  "level_name": "no-mans-land-hard",
+  "success": true,
+  "distance": 8.284092903137207,
+  "terminated": true,
+  "truncated": false,
+  "dt": 0.04,
+  "lidar_count": 9,
+  "lidar_range": 3.0,
+  "physics": {
+    "friction": 0.9206115007400513,
+    "mass": 0.915240466594696,
+    "strength": 0.8741840720176697,
+    "gravity": 0.9705191850662231
+  },
+  "work_joules": 617.508054792881,
+  "seconds": 6.640000000000001,
+  "cost_of_transport": 1.4498975248829242,
+  "upright_fraction": 0.9820359281437125
+}

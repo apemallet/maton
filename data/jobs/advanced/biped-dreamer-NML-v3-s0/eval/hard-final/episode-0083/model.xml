@@ -1,0 +1,77 @@
+<mujoco model="biped">
+  <compiler angle="radian"/>
+
+  <option timestep="0.01" gravity="0 0 -10.2637" solver="CG" iterations="6" ls_iterations="4"/>
+
+  <visual>
+    <global offwidth="960" offheight="540"/>
+  </visual>
+
+  <default>
+    <geom contype="2" friction="1.6 0.01 0.001"/>
+  </default>
+
+  <worldbody>
+    <geom name="ground0" size="1.5 0.6 0.65" pos="-0.5 0 -0.65" type="box" contype="1" conaffinity="2" friction="1.95594" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground1" size="0.133612 0.6 0.65" pos="1.13361 0 -0.65" type="box" contype="1" conaffinity="2" friction="1.95594" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground2" size="0.261351 0.6 0.65" pos="1.52858 0 -0.65" type="box" contype="1" conaffinity="2" friction="1.95594" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground3" size="0.230037 0.6 0.65" pos="2.01996 0 -0.65" type="box" contype="1" conaffinity="2" friction="1.95594" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground4" size="0.0970738 0.6 0.65" pos="2.34707 0 -0.65" type="box" contype="1" conaffinity="2" friction="1.95594" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground5" size="0.0920892 0.6 0.733899" pos="2.53624 0 -0.566101" type="box" contype="1" conaffinity="2" friction="1.95594" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground6" size="0.435837 0.6 0.65" pos="3.06416 0 -0.65" type="box" contype="1" conaffinity="2" friction="1.95594" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground7" size="0.1 0.6 0.65" pos="3.6 0 -0.65" type="box" contype="1" conaffinity="2" friction="1.95594" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground8" size="0.425 0.6 0.25" pos="4.125 0 -1.05" type="box" contype="1" conaffinity="2" friction="1.95594" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground9" size="0.0999999 0.6 0.65" pos="4.65 0 -0.65" type="box" contype="1" conaffinity="2" friction="1.95594" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground10" size="0.2468 0.6 0.65" pos="4.9968 0 -0.65" type="box" contype="1" conaffinity="2" friction="1.95594" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground11" size="0.170359 0.6 0.65" pos="5.41396 0 -0.65" type="box" contype="1" conaffinity="2" friction="1.95594" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground12" size="0.207841 0.6 0.65" pos="5.79216 0 -0.65" type="box" contype="1" conaffinity="2" friction="1.95594" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground13" size="0.342448 0.6 0.65" pos="6.34245 0 -0.65" type="box" contype="1" conaffinity="2" friction="1.95594" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground14" size="0.199995 0.6 0.65" pos="6.88489 0 -0.65" type="box" contype="1" conaffinity="2" friction="1.95594" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground15" size="0.0825574 0.6 0.65" pos="7.16744 0 -0.65" type="box" contype="1" conaffinity="2" friction="1.95594" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground16" size="1.5 0.6 0.65" pos="8.75 0 -0.65" type="box" contype="1" conaffinity="2" friction="1.95594" rgba="0.5 0.6 0.5 1"/>
+    <light pos="0 -3 6"/>
+    <body name="torso" pos="0 0 1">
+      <inertial pos="0 0 0" quat="0 1 0 0" mass="2.59518" diaginertia="0.0442497 0.0442497 0.00990988"/>
+      <joint name="root_x" type="slide" armature="0.02" axis="1 0 0" limited="false"/>
+      <joint name="root_z" type="slide" armature="0.02" limited="false"/>
+      <joint name="root_pitch" armature="0.02" damping="0.1" axis="0 1 0" limited="false"/>
+      <geom size="0.09 0.15" quat="0 1 0 0" type="capsule" friction="1.95594" rgba="0.2 0.35 0.8 1" mass="3"/>
+      <body name="thigh_left" pos="0 -0.11 -0.15">
+        <inertial pos="0 0 -0.175" mass="0.692048" diaginertia="0.0101116 0.0101116 0.00068019"/>
+        <joint name="hip_left" range="-1.39626 1.39626" armature="0.02" damping="0.5" axis="0 1 0"/>
+        <geom size="0.045 0.175" pos="0 0 -0.175" type="capsule" friction="1.95594" rgba="0.2 0.35 0.8 1" mass="0.8"/>
+        <body name="shin_left" pos="0 0 -0.35">
+          <inertial pos="0 0 -0.215385" quat="0.707107 0 0 0.707107" mass="0.562289" diaginertia="0.00982564 0.0092236 0.00119761"/>
+          <joint name="knee_left" range="-0.0872665 2.18166" armature="0.02" damping="0.5" axis="0 1 0"/>
+          <geom size="0.035 0.175" pos="0 0 -0.175" type="capsule" friction="1.95594" rgba="0.2 0.35 0.8 1" mass="0.5"/>
+          <geom size="0.075 0.08" pos="0 0 -0.35" quat="0.707107 0 -0.707107 0" type="capsule" friction="1.95594" rgba="0.2 0.35 0.8 1" mass="0.15"/>
+          <site name="touch_shin_left_1" size="0.08475 0.08" pos="0 0 -0.35" quat="0.707107 0 -0.707107 0" type="capsule"/>
+        </body>
+      </body>
+      <body name="thigh_right" pos="0 0.11 -0.15">
+        <inertial pos="0 0 -0.175" mass="0.692048" diaginertia="0.0101116 0.0101116 0.00068019"/>
+        <joint name="hip_right" range="-1.39626 1.39626" armature="0.02" damping="0.5" axis="0 1 0"/>
+        <geom size="0.045 0.175" pos="0 0 -0.175" type="capsule" friction="1.95594" rgba="0.2 0.35 0.8 1" mass="0.8"/>
+        <body name="shin_right" pos="0 0 -0.35">
+          <inertial pos="0 0 -0.215385" quat="0.707107 0 0 0.707107" mass="0.562289" diaginertia="0.00982564 0.0092236 0.00119761"/>
+          <joint name="knee_right" range="-0.0872665 2.18166" armature="0.02" damping="0.5" axis="0 1 0"/>
+          <geom size="0.035 0.175" pos="0 0 -0.175" type="capsule" friction="1.95594" rgba="0.2 0.35 0.8 1" mass="0.5"/>
+          <geom size="0.075 0.08" pos="0 0 -0.35" quat="0.707107 0 -0.707107 0" type="capsule" friction="1.95594" rgba="0.2 0.35 0.8 1" mass="0.15"/>
+          <site name="touch_shin_right_1" size="0.08475 0.08" pos="0 0 -0.35" quat="0.707107 0 -0.707107 0" type="capsule"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <general joint="hip_left" ctrlrange="-1 1" ctrllimited="true" gear="21.3409"/>
+    <general joint="knee_left" ctrlrange="-1 1" ctrllimited="true" gear="21.3409"/>
+    <general joint="hip_right" ctrlrange="-1 1" ctrllimited="true" gear="21.3409"/>
+    <general joint="knee_right" ctrlrange="-1 1" ctrllimited="true" gear="21.3409"/>
+  </actuator>
+
+  <sensor>
+    <touch site="touch_shin_left_1" name="contact_shin_left_1"/>
+    <touch site="touch_shin_right_1" name="contact_shin_right_1"/>
+  </sensor>
+</mujoco>

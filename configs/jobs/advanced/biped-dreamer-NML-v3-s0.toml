@@ -1,0 +1,10 @@
+extends = "advanced/biped-dreamer-NML-v2-s0"
+continue_from = { job = "biped-dreamer-v4-long-s0", checkpoint = "final" }
+
+[env]
+# Forward progress is independent of posture, so a fall cannot erase it.
+progress_mode = "distance"
+upright_reward = 0.0
+
+[training]
+start_level = 4

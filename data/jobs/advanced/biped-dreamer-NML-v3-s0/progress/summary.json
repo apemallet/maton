@@ -1,0 +1,18 @@
+{
+  "steps": 16800000,
+  "complete": true,
+  "updates": 174978,
+  "episodes": 52262,
+  "seconds": 21178.57009866298,
+  "checkpoint": "data/jobs/advanced/biped-dreamer-NML-v3-s0/progress/dreamer.pkl",
+  "upstream_commit": "e01491fad6434b2245a3b8ca201dd7faedcc458c",
+  "curriculum": {
+    "level": 4,
+    "name": "no-mans-land-hard-efficient",
+    "successes": 15,
+    "successes_required": 15,
+    "window": 20,
+    "complete": true,
+    "efficiency_weight": 2.0
+  }
+}
