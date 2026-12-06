@@ -121,6 +121,9 @@ def inherited(path: Path, stack: tuple[Path, ...]) -> tuple[dict[str, Any], tupl
     if parent is not None:
         parent_path = job_reference(path, parent)
         base, inputs = inherited(parent_path, (*stack, path.resolve()))
+        parent_algorithm = base.get('algorithm')
+        if isinstance(parent_algorithm, str) and values.get('algorithm', parent_algorithm) != parent_algorithm:
+            base.pop(parent_algorithm, None)
         # Rebase inherited references; child overrides stay relative to the child.
         for name in ('walker', 'curriculum'):
             if isinstance(base.get(name), str):

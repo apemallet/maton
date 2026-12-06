@@ -1,0 +1,54 @@
+# Shared environment, budget, and evaluations for all head-hitters jobs.
+extends = "biped-ppo-v4-s0"
+inherit_evaluations = false
+curriculum = "../../curricula/head-hitters.toml"
+
+[env]
+fall_penalty = 5.0
+upright_reward = 0.5
+
+[training]
+steps = 1_572_864
+
+[evaluations.level-1]
+level = 1
+episodes = 20
+render = [0]
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.level-2]
+level = 2
+episodes = 20
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.level-3]
+level = 3
+episodes = 20
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.level-4]
+level = 4
+episodes = 20
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.level-5]
+level = 5
+episodes = 20
+render = [0]
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.level-6]
+level = 6
+episodes = 20
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.level-7]
+level = 7
+episodes = 20
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.level-8]
+level = 8
+episodes = 20
+render = [0]
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }

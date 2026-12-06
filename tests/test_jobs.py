@@ -26,6 +26,24 @@ def test_all_jobs_resolve_with_only_their_selected_trainer():
         assert (set(ALGORITHMS) - {job.algorithm}).isdisjoint(job.settings)
 
 
+def test_head_hitters_jobs_share_the_course_rewards_and_budget():
+    folder = Path('configs/jobs/head-hitters')
+    shared = Job.load(folder / 'ppo.toml')
+    for algorithm in ALGORITHMS:
+        job = Job.load(folder / f'{algorithm}.toml')
+        config = job.config().resolved()
+        assert job.algorithm == algorithm
+        assert job.source is None
+        assert job.evaluations == shared.evaluations
+        assert config['training']['steps'] == 1_572_864
+        assert config['env']['fall_penalty'] == 5.0
+        assert config['env']['upright_reward'] == 0.5
+        course = config['curriculum']
+        assert course['pain_penalty'] == 0.5
+        assert {level['efficiency_penalty'] for level in course['levels']} == {2.0}
+        assert course['levels'][4]['terrain']['head_hitter_frequency'] > 0
+
+
 def test_stage_fingerprints_and_immutable_training(tmp_path):
     path = copy_job(tmp_path)
     original = Job.load(path)

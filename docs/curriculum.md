@@ -53,6 +53,20 @@ A job's `[curve]` evaluates snapshots on every level: see [workflow](workflow.md
 Omit `--level` to evaluate the checkpoint's current level. Episode metadata
 records the level and successful completion.
 
+# Head hitters
+
+[Head hitters](../configs/curricula/head-hitters.toml) adds a fifth level to
+Walker. Suspended blocks span the lane with 1.04–1.12 m of clearance above
+the local floor. The walker can see them with its existing lidar and duck underneath.
+
+- `head_hitter_frequency` is the per-slot probability of a suspended block, sharing
+  slots with floor blocks and gaps. `block_width` controls both kinds of block.
+  `head_hitter_clearance` and `head_hitter_thickness` set the vertical bounds.
+- The curriculum's `pain_penalty = 0.5` applies once per action with a block
+  contact during any physics substep. Foot soles can bear weight on blocks freely.
+- All levels use `efficiency_penalty = 2.0` as a shared default. The jobs add
+  `fall_penalty = 5.0` per second fallen and up to `upright_reward = 0.5` per second.
+
 # No Man’s Land
 
 [NML v2](../configs/curricula/no-mans-land-v2.toml) keeps the 8.25 m course and

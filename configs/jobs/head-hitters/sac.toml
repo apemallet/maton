@@ -1,0 +1,6 @@
+extends = "head-hitters/ppo"
+algorithm = "sac"
+
+[sac]
+num_envs = 8
+update_ratio = 1.0
