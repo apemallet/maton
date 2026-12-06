@@ -22,7 +22,7 @@ import numpy as np
 
 from maton import sessions
 from maton.curriculum import CurriculumProgress
-from maton.training import TrainingConfig, environment_step, select_environments
+from maton.training import TrainingConfig, environment_step, select_environments, training_devices
 
 
 @dataclass(frozen=True)
@@ -33,6 +33,7 @@ class OffPolicyConfig:
     seed_steps: int | None = None  # None: max(1000, 5 × episode_length), as in TD-MPC2
     update_ratio: float = 1.0  # gradient updates per environment transition
     log_every: int = 2048
+    multi_device: bool | None = None
 
     def __post_init__(self):
         for name in ("num_envs", "batch_size", "buffer_size", "log_every"):
@@ -146,7 +147,7 @@ def _save(path: Path, name: str, model, metadata: dict[str, Any]) -> None:
 
 def train(env: Any, name: str, make: MakeLearner, config: OffPolicyConfig, training: TrainingConfig,
           output: str | Path, seed: int = 0, pause: Callable[[int], bool] = sessions.never,
-          checkpoint: Path | None = None, *, multi_device: bool = False) -> dict[str, Any]:
+          checkpoint: Path | None = None) -> dict[str, Any]:
     """Train to `training.steps`, resuming from `output/resume` when present; `pause(steps)`
     ends the session early with resumable state saved."""
     output = Path(output)
@@ -154,9 +155,7 @@ def train(env: Any, name: str, make: MakeLearner, config: OffPolicyConfig, train
     envs = config.num_envs
     if training.steps % envs:
         raise ValueError("training.steps must be divisible by num_envs")
-    devices = jax.local_devices() if multi_device else []
-    if devices and (envs % len(devices) or config.batch_size % len(devices)):
-        raise ValueError("num_envs and batch_size must be divisible by the visible device count")
+    devices = training_devices(config.multi_device, envs, config.batch_size)
     mesh = Mesh(np.asarray(devices), ("data",)) if len(devices) > 1 else None
 
     def sharding(spec):

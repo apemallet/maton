@@ -17,7 +17,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from maton import sessions
-from maton.training import TrainingConfig, environment_step, select_environments
+from maton.training import TrainingConfig, environment_step, select_environments, training_devices
 from maton.curriculum import CurriculumProgress
 
 UPSTREAM_COMMIT = "e01491fad6434b2245a3b8ca201dd7faedcc458c"
@@ -43,7 +43,7 @@ class DreamerConfig:
     optimizer_warmup: int = 0
     learning_rate: float | None = None  # None shares training.learning_rate
     num_envs: int = 1
-    multi_device: bool = False  # data parallel learner; policy and MJX use the first device
+    multi_device: bool | None = None  # automatic GPU selection; policy and MJX use the first device
 
     def __post_init__(self):
         for name in ("batch_size", "batch_length", "train_every", "replay_size", "hidden", "deter", "stoch", "classes", "imag_length", "layers", "blocks", "num_envs"):
@@ -108,10 +108,8 @@ def agent_config(config: DreamerConfig, training: TrainingConfig, output: Path, 
     from ruamel.yaml import YAML
     defaults = YAML(typ="safe").load(files("maton").joinpath("assets/dreamer_defaults.yaml").read_text(encoding="utf-8"))["defaults"]
     defaults["jax"].update(transfer_guard=False, precompile=False, profiler=False)
-    if config.multi_device:
-        devices = jax.local_devices(backend=config.platform)
-        if config.batch_size % len(devices):
-            raise ValueError("dreamer.batch_size must be divisible by the visible device count")
+    devices = training_devices(config.multi_device, config.batch_size, backend=config.platform)
+    if devices:
         defaults["jax"]["train_devices"] = list(range(len(devices)))
     cfg = elements.Config(defaults).update({
         "logdir": str(output), "seed": seed, "batch_size": config.batch_size,

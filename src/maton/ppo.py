@@ -13,10 +13,11 @@ import einx
 import equinox as eqx
 import jax
 import jax.numpy as jnp
+from jax.sharding import Mesh, NamedSharding, PartitionSpec as P
 import numpy as np
 import optax
 
-from maton.training import TrainingConfig, environment_step
+from maton.training import TrainingConfig, environment_step, training_devices
 from maton import sessions
 from maton.curriculum import CurriculumProgress
 
@@ -35,6 +36,7 @@ class PPOConfig:
     value_coefficient: float = 0.5
     entropy_coefficient: float = 0.001
     max_grad_norm: float = 0.5
+    multi_device: bool | None = None
 
     def __post_init__(self):
         for name in ("num_envs", "rollout_steps", "epochs", "minibatch_size", "hidden_size"):
@@ -166,6 +168,11 @@ def make_update(config: PPOConfig, learning_rate: float):
     return init, update
 
 
+def _place_arrays(tree, placement):
+    arrays, static = eqx.partition(tree, eqx.is_array)
+    return eqx.combine(jax.device_put(arrays, placement), static)
+
+
 def _save(policy: Policy, path: Path, step: int, config: PPOConfig, training: TrainingConfig,
           curriculum: CurriculumProgress):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -212,6 +219,12 @@ def train(env: Any, config: PPOConfig, training: TrainingConfig, output: str | P
     session after an update with resumable state saved."""
     if training.steps % config.num_envs:
         raise ValueError("training.steps must be divisible by ppo.num_envs")
+    devices = training_devices(config.multi_device, config.minibatch_size)
+    mesh = Mesh(np.asarray(devices), ("data",)) if len(devices) > 1 else None
+    if mesh is not None:
+        replicated = NamedSharding(mesh, P())
+        sharded_batch = NamedSharding(mesh, P("data"))
+        print(f"PPO training devices: {devices}", flush=True)
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     key = jax.random.PRNGKey(seed)
@@ -296,14 +309,25 @@ def train(env: Any, config: PPOConfig, training: TrainingConfig, output: str | P
             batch = tuple(einx.id("t n ... -> (t n) ...", x)  # pyright: ignore[reportPrivateImportUsage]
                           for x in (obs, raw, old_logprob, targets, advantage))
             update_metrics = []
+            learner_policy = policy
             for _ in range(config.epochs):
                 key, shuffle_key = jax.random.split(key)
                 order = jax.random.permutation(shuffle_key, config.num_envs * rollout_steps)
                 for offset in range(0, len(order), config.minibatch_size):
                     indices = order[offset:offset + config.minibatch_size]
-                    policy, optimizer_state, metrics = update(policy, optimizer_state,
-                                                               tuple(x[indices] for x in batch))
+                    minibatch = tuple(x[indices] for x in batch)
+                    if mesh is not None:
+                        if len(indices) % len(devices) == 0:
+                            learner_policy, optimizer_state = _place_arrays(
+                                (learner_policy, optimizer_state), replicated)
+                            minibatch = jax.device_put(minibatch, sharded_batch)
+                        else:
+                            # The last rollout can end with a short, indivisible minibatch.
+                            learner_policy, optimizer_state = _place_arrays(
+                                (learner_policy, optimizer_state), devices[0])
+                    learner_policy, optimizer_state, metrics = update(learner_policy, optimizer_state, minibatch)
                     update_metrics.append(np.asarray(metrics))
+            policy = learner_policy if mesh is None else _place_arrays(learner_policy, devices[0])
             metrics = np.mean(update_metrics, axis=0)
             if not np.isfinite(metrics).all():
                 raise FloatingPointError(f"Nonfinite PPO update {iteration}: {metrics}")

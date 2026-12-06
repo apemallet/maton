@@ -4,6 +4,28 @@ from dataclasses import dataclass
 import math
 
 
+def training_devices(multi_device: bool | None, *batch_sizes: int, backend: str | None = None):
+    """Auto-select the largest compatible local GPU group; explicit opt-in requires all devices."""
+    import jax
+
+    if multi_device is False:
+        return []
+    devices = jax.local_devices(backend=backend)
+
+    def compatible(count: int) -> bool:
+        return all(size % count == 0 for size in batch_sizes)
+
+    if multi_device is True:
+        if not compatible(len(devices)):
+            raise ValueError(f"Training batch dimensions {batch_sizes} must be divisible by the "
+                             f"visible device count ({len(devices)})")
+        return devices
+    if devices[0].platform not in ("gpu", "cuda", "rocm"):
+        return devices[:1]
+    count = next(count for count in range(len(devices), 0, -1) if compatible(count))
+    return devices[:count]
+
+
 @dataclass(frozen=True)
 class TrainingConfig:
     steps: int = 256

@@ -1,4 +1,5 @@
 import csv
+from dataclasses import replace
 import json
 
 import equinox as eqx
@@ -86,6 +87,22 @@ def test_exact_partial_rollout_budget_and_crossed_checkpoint_thresholds(tmp_path
     assert sorted(p.name for p in (tmp_path / 'checkpoints').glob('*.eqx')) == [
         'step-00000008.eqx', 'step-00000016.eqx', 'step-00000018.eqx']
     assert json.loads((tmp_path / 'policy.json').read_text())['training']['steps'] == 18
+
+
+def test_data_parallel_ppo_resumes_and_handles_a_short_final_minibatch(tmp_path):
+    devices = jax.local_device_count()
+    if devices < 2:
+        pytest.skip('requires multiple JAX devices')
+    config = PPOConfig(num_envs=1, rollout_steps=2 * devices, epochs=2,
+                       minibatch_size=devices, hidden_size=8, multi_device=False)
+    training = TrainingConfig(steps=3 * devices + 1)
+    full, resumed = tmp_path / 'full', tmp_path / 'resumed'
+    train(ToyEnv(), config, training, full)
+    train(ToyEnv(), config, training, resumed, pause=lambda step: step >= 2 * devices)
+    result = train(ToyEnv(), replace(config, multi_device=True), training, resumed)
+    assert result['complete'] and result['steps'] == training.steps
+    np.testing.assert_allclose(action(load_policy(full), jnp.ones(2)),
+                               action(load_policy(resumed), jnp.ones(2)), rtol=1e-5, atol=1e-6)
 
 
 def test_budget_must_fit_parallel_environment_count(tmp_path):

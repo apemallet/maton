@@ -121,6 +121,16 @@ def test_data_parallel_tdmpc2_places_mjx_constants_on_mesh(tmp_path):
     assert result["complete"] and result["updates"] > 0
 
 
+def test_data_parallel_sac_updates(tmp_path):
+    devices = jax.local_device_count()
+    if devices < 2:
+        pytest.skip('requires multiple JAX devices')
+    config = sac.Config(num_envs=devices, batch_size=2 * devices, hidden_size=8,
+                        seed_steps=2 * devices, multi_device=True)
+    result = sac.train(ToyEnv(), config, TrainingConfig(steps=4 * devices), tmp_path)
+    assert result['complete'] and result['updates'] == 4 * devices
+
+
 def test_update_ratio_scales_gradient_steps_and_budget_must_divide(tmp_path):
     config = tdmpc2.TDMPC2Config(**TINY | dict(update_ratio=0.25))
     result = tdmpc2.train(ToyEnv(), config, TrainingConfig(steps=24), tmp_path / "a")

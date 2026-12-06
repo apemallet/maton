@@ -168,6 +168,18 @@ The four jobs (`ppo`, `sac`, `tdmpc2`, `dreamer`) train from scratch with the sa
 environment and budget. Each evaluates 20 episodes per level under nominal
 physics. Artifacts go under `data/jobs/head-hitters/`.
 
+## Multi-GPU training
+
+On your GPU allocation, run `just devices` to check what JAX can see. All four
+learners default to the largest group of local GPUs that evenly divides their
+global batch or PPO minibatch size. SAC and TD-MPC2 also shard environments and
+replay, so the GPU count must divide `num_envs` too. PPO and Dreamer collect
+rollouts on the first GPU. CPU runs use one device by default.
+
+Set `multi_device = false` in the algorithm table to use one device, or `true`
+to require all visible devices. The launch profile sets workflow resources.
+Your scheduler or launcher sets which GPUs are visible.
+
 # Sessions: pause, resume, share
 
 Training happens in `data/jobs/{job}/progress/`, resumable on any machine.
@@ -268,10 +280,7 @@ just job advanced/biped-dreamer-NML-v2-s0 --workflow-profile profiles/multi-gpu
 - Run one workflow at a time per visible device set. The profile serializes
   training and GPU evaluations within a workflow and declares 65,536 MB of host
   memory and a seven-day training runtime. The calling environment owns GPU allocation.
-- TD-MPC2 shards environments and replay across visible devices. Both learners
-  split the global batch across devices and synchronize gradients. DreamerV3
-  collects trajectories with batched MJX and policy inference on the first device.
-- The presets fit 1, 2, 3, 4, 6, 8, 12, 16, or 24 visible devices. For a different device
-  count, make `batch_size` and TD-MPC2's `num_envs` divisible by that count.
-  Align the training budget and checkpoint interval to `num_envs`, and update
-  the evaluation checkpoint names if the saved steps change.
+- These presets explicitly require all visible devices. Make `batch_size` and
+  TD-MPC2's `num_envs` divisible by your GPU count. Align the training budget and
+  checkpoint interval to `num_envs`, and update the evaluation checkpoint names
+  if the saved steps change.

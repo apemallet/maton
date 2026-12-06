@@ -44,7 +44,13 @@ def main(argv: list[str] | None = None) -> None:
             parser.error(f"Checkpoint does not exist: {checkpoint}; build the source job with Snakemake first")
         env = config.environment()
         if (args.output / "run.json").exists():
-            if load_run(args.output).resolved() != config.resolved():
+            saved, current = load_run(args.output).resolved(), config.resolved()
+            if saved["algorithm"] == config.algorithm:
+                saved_trainer, current_trainer = saved[config.algorithm], current[config.algorithm]
+                if saved_trainer.get("multi_device") is False and current_trainer.get("multi_device") is None:
+                    # Older Dreamer and TD-MPC2 runs recorded the old default as False.
+                    saved_trainer["multi_device"] = None
+            if saved != current:
                 parser.error(f"{args.output} was trained with different settings; use a new output")
         else:
             save_run(config, args.output)

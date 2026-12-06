@@ -1,12 +1,30 @@
+import json
 from pathlib import Path
 import shutil
 import signal
+from types import SimpleNamespace
 
+import jax
 import pytest
 
 from maton.jobs import Job
 from maton.sessions import Pause
+from maton.training import training_devices
 from maton.workflow import format_status, run_session, status, summary_line
+
+
+def test_automatic_training_devices_choose_a_compatible_gpu_group(monkeypatch):
+    gpus = [SimpleNamespace(platform='gpu', id=index) for index in range(6)]
+    monkeypatch.setattr(jax, 'local_devices', lambda **_: gpus)
+    assert training_devices(None, 12, 24) == gpus
+    assert training_devices(None, 8, 16) == gpus[:4]
+    assert training_devices(False, 8, 16) == []
+    with pytest.raises(ValueError, match='divisible'):
+        training_devices(True, 8, 16)
+    cpus = [SimpleNamespace(platform='cpu', id=index) for index in range(2)]
+    monkeypatch.setattr(jax, 'local_devices', lambda **_: cpus)
+    assert training_devices(None, 8, 16) == cpus[:1]
+    assert training_devices(True, 8, 16) == cpus
 
 
 def test_pause_on_steps_and_first_interrupt():
@@ -40,6 +58,16 @@ def test_sessions_accumulate_progress_and_reject_changed_settings(project):
     path.write_text(path.read_text().replace('steps = 16', 'steps = 32'))
     with pytest.raises(ValueError, match='settings changed'):
         run_session(Job.load(path))
+
+
+def test_dreamer_resumes_a_run_with_the_old_device_default(project):
+    job = Job.load('configs/jobs/smoke-dreamer.toml')
+    assert run_session(job, steps=8)['steps'] == 8
+    config_path = project / 'data/jobs/smoke-dreamer/progress/run.json'
+    saved = json.loads(config_path.read_text())
+    saved['dreamer']['multi_device'] = False
+    config_path.write_text(json.dumps(saved))
+    assert run_session(job)['complete']
 
 
 def test_continued_job_uses_published_source_and_keeps_its_own_progress(project):
