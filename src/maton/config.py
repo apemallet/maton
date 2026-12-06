@@ -21,9 +21,9 @@ class Config:
     trainer: dict[str, Any] = field(default_factory=dict)  # the selected algorithm's table
 
     @classmethod
-    def load(cls, path: str | Path) -> "Config":
+    def load(cls, path: str | Path, *, seed: int | None = None) -> "Config":
         from maton.jobs import Job
-        return Job.load(path).config()
+        return Job.load(path, seed=seed).config()
 
     @classmethod
     def from_values(cls, algorithm: str, settings: dict[str, Any], path: Path) -> "Config":

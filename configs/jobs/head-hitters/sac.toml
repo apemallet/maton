@@ -1,5 +1,6 @@
 extends = "head-hitters/ppo"
 algorithm = "sac"
+seeds = [0, 1, 2]
 
 [sac]
 num_envs = 8

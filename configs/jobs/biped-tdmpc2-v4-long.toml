@@ -1,4 +1,5 @@
-extends = "biped-tdmpc2-v4-s1"
+seeds = [1]
+extends = "biped-tdmpc2-v4"
 # 2x more transitions from where biped-tdmpc2-v4-s1 left off (walker.toml level 6),
 # to see whether a longer budget reaches level 7. Model weights only: optimizer,
 # replay, and promotion window start fresh. Separate directory: v4 results stay intact.
@@ -16,3 +17,15 @@ render = [0]
 
 [evaluations.ood-nml-wide]
 render = [0]
+
+[evaluations.level-1]
+render = []
+
+[evaluations.level-4]
+render = []
+
+[evaluations.ood-low-friction]
+render = []
+
+[evaluations.ood-heavy-weak]
+render = []

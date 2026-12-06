@@ -1,5 +1,6 @@
 # Shared environment, budget, and evaluations for all head-hitters jobs.
-extends = "biped-ppo-v4-s0"
+extends = "biped-ppo-v4"
+seeds = [0, 1, 2]
 inherit_evaluations = false
 curriculum = "../../curricula/head-hitters.toml"
 

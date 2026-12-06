@@ -1,4 +1,5 @@
-extends = "biped-tdmpc2-v4-s0"
+seeds = [0]
+extends = "biped-tdmpc2-v4"
 continue_from = { job = "biped-tdmpc2-v4-s0", checkpoint = "final" }
 curriculum = "../../curricula/no-mans-land.toml"
 inherit_evaluations = false

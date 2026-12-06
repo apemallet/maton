@@ -13,12 +13,15 @@ wildcard_constraints:
     seed=r"0|[1-9][0-9]*"
 
 
-def job_config(wildcards):
-    return f"configs/jobs/{wildcards.job}.toml"
+JOBS = Path("configs/jobs")
 
 
 def job(wildcards):
-    return Job.load(job_config(wildcards))
+    return Job.run(JOBS, wildcards.job)
+
+
+def job_config(wildcards):
+    return job(wildcards).path.as_posix()
 
 
 def training_signature(wildcards):
@@ -46,7 +49,11 @@ def render_input(wildcards):
 
 
 def targets(name):
-    experiment = Job.load(f"configs/jobs/{name}.toml")
+    return [path for experiment in Job.named(JOBS, name) for path in run_targets(experiment)]
+
+
+def run_targets(experiment):
+    name = experiment.name
     return [f"data/jobs/{name}/train", f"data/jobs/{name}/plots/training.png"] + [
         f"data/jobs/{name}/eval"
     ] * bool(experiment.evaluations) + [
@@ -74,14 +81,15 @@ rule train:
     output:
         protected(directory("data/jobs/{job}/train"))
     params:
-        signature=training_signature
+        signature=training_signature,
+        seed=lambda w: job(w).seed
     threads: 1
     resources:
         mem_mb=4096,
         runtime=240,
         training_slots=1
     shell:
-        "uv run python -m maton.workflow train --config {input.config:q} --output {output:q}"
+        "uv run python -m maton.workflow train --config {input.config:q} --seed {params.seed} --output {output:q}"
 
 
 rule evaluate:
@@ -92,14 +100,15 @@ rule evaluate:
         # Every named evaluation, built in one process: one startup and compile per job.
         directory("data/jobs/{job}/eval")
     params:
-        protocol=evaluation_signature
+        protocol=evaluation_signature,
+        seed=lambda w: job(w).seed
     threads: 1
     resources:
         mem_mb=2048,
         runtime=240
     shell:
         "uv run python -m maton.workflow evaluate --config {input.config:q} "
-        "--train {input.train:q} --output {output:q}"
+        "--seed {params.seed} --train {input.train:q} --output {output:q}"
 
 
 rule curve:
@@ -110,14 +119,15 @@ rule curve:
         # Every-level success rates at periodic snapshots (transfer and forgetting).
         directory("data/jobs/{job}/curve")
     params:
-        protocol=lambda w: job(w).curve.spec()
+        protocol=lambda w: job(w).curve.spec(),
+        seed=lambda w: job(w).seed
     threads: 1
     resources:
         mem_mb=2048,
         runtime=240
     shell:
         "uv run python -m maton.workflow curve --config {input.config:q} "
-        "--train {input.train:q} --output {output:q}"
+        "--seed {params.seed} --train {input.train:q} --output {output:q}"
 
 
 rule render:
@@ -165,19 +175,19 @@ rule plot:
 
 def report_jobs(wildcards):
     """Every seed of the report's main jobs: biped-{learner}-{report}-s{seed} (no variants)."""
-    return sorted(path.name for path in Path("configs/jobs").glob(f"biped-*-{wildcards.report}-s[0-9].toml")
-                  if Path(f"data/jobs/{path.stem}/progress/run.json").is_file())
+    return sorted(run.name for path in JOBS.glob(f"biped-*-{wildcards.report}.toml") for run in Job.runs(path)
+                  if Path(f"data/jobs/{run.name}/progress/run.json").is_file())
 
 
 def curriculum_size(wildcards):
-    first = report_jobs(wildcards)[0].removesuffix(".toml")
-    return len(Job.load(f"configs/jobs/{first}.toml").training_spec()["curriculum"]["levels"])
+    first = report_jobs(wildcards)[0]
+    return len(Job.run(JOBS, first).training_spec()["curriculum"]["levels"])
 
 
 rule levels:
     input:
         # Shared progress logs; a job still training contributes its metrics so far.
-        progress=lambda w: [ancient(f"data/jobs/{name.removesuffix('.toml')}/progress") for name in report_jobs(w)]
+        progress=lambda w: [ancient(f"data/jobs/{name}/progress") for name in report_jobs(w)]
     output:
         ensure("data/reports/{report}/levels.png", non_empty=True)
     params:
@@ -207,7 +217,7 @@ rule preview:
 def level_preview_inputs(wildcards):
     path = Path("configs") / wildcards.kind / f"{wildcards.course}.toml"
     if wildcards.kind == "jobs":
-        experiment = Job.load(path)
+        experiment = Job.named(JOBS, wildcards.course)[0]
         return dict(curriculum=experiment.reference("curriculum"), jobs=list(experiment.config_paths))
     return dict(curriculum=path)
 

@@ -153,7 +153,7 @@ def test_invalid_efficiency_penalty(penalty):
 
 
 def test_standing_in_no_mans_land_hole_is_recoverable():
-    config = Config.load('configs/jobs/advanced/biped-tdmpc2-NML-s0.toml')
+    config = Config.load('configs/jobs/advanced/biped-tdmpc2-NML.toml')
     env = config.environment()
     state = jax.jit(env.reset)(jax.random.key(0))
     qpos = state.data.qpos.at[0].set(env.terrain_config.length / 2).at[1].set(-0.8)

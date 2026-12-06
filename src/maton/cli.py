@@ -16,6 +16,7 @@ def main(argv: list[str] | None = None) -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     train = commands.add_parser("train", help="Train the job's algorithm")
     train.add_argument("--config", type=Path, required=True)
+    train.add_argument("--seed", type=int, help="Select a training seed from the job config")
     train.add_argument("--output", type=Path, required=True,
                        help="New run directory, or an existing one with matching settings to resume")
     train.add_argument("--hours", type=float, help="Pause after this much wall-clock time")
@@ -37,7 +38,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     if args.command == "train":
-        job = Job.load(args.config)
+        job = Job.load(args.config, seed=args.seed)
         config = job.config()
         checkpoint = job.initial_checkpoint()
         if checkpoint is not None and not resuming(args.output) and not checkpoint.is_file():

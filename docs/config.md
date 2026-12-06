@@ -1,7 +1,7 @@
 # Configuration reference
 
-Jobs live in `configs/jobs/`: `biped-{ppo,dreamer,tdmpc2,sac}-v4-s0` train walking;
-`smoke-*` check integration on the small basic walker; `advanced/` fine-tunes on No Man's Land.
+Jobs live in `configs/jobs/`. The `biped-{ppo,dreamer,tdmpc2,sac}-v4` jobs train walking.
+The `smoke-*` jobs check integration on the small basic walker. Jobs in `advanced/` fine-tune on No Man's Land.
 See [workflow](workflow.md) for names, artifact paths, evaluations, and rebuild policy.
 
 ## Root
@@ -11,7 +11,8 @@ See [workflow](workflow.md) for names, artifact paths, evaluations, and rebuild 
 | `algorithm` | required | A registered [trainer](algorithms.md); include only that trainer’s table. |
 | `walker` | required | Walker TOML path, relative to the job TOML. Resolved structure is embedded in `run.json`; see [walker structure](walker.md). |
 | `curriculum` | required | Curriculum TOML path, relative to the job TOML. Resolved levels are embedded in `run.json`. |
-| `seed` | `0`     | Nonnegative integer seed for policy initialization, sampling, and training courses. |
+| `seeds` | Omitted | Nonempty array of unique nonnegative training seeds. Omit for one seed-0 run without a suffix. |
+| `render_seeds` | All training seeds | Training seeds for which the workflow builds the configured videos. |
 
 ## `[env]`: physics, observations, reward
 
@@ -209,7 +210,8 @@ and (TD-MPC2) `mpc`; see [workflow](workflow.md).
 
 | Command   | Option         | Default / purpose                                                               |
 | --------- | -------------- | ------------------------------------------------------------------------------- |
-| `train`   | `--config`     | Required job TOML path; algorithm and seed come from this file.                                         |
+| `train`   | `--config`     | Required job TOML path. |
+| `train`   | `--seed`       | Select a configured training seed. Required when the job has multiple seeds. |
 | `train`   | `--output`     | Required; new run directory.                                                    |
 | `rollout` | `run`          | Required positional run directory containing `run.json`.                        |
 | `rollout` | `--checkpoint` | Optional specific snapshot; otherwise final run weights.                        |

@@ -1,8 +1,9 @@
 # Jobs and artifacts
 
-`configs/jobs/{job}.toml` owns `data/jobs/{job}/`. Job names use alphanumeric,
-hyphen-separated segments; evaluations use lowercase kebab-case. Job names may include directory segments (for example `advanced/biped-tdmpc2-NML-s0`); artifact paths mirror those segments. Prefer `{walker}-{algorithm}-s{seed}` plus a descriptive variant.
-Names identify experiments; settings are read from TOML, never inferred from names.
+`configs/jobs/{job}.toml` defines an experiment. Each entry in `seeds` gets its
+own run at `data/jobs/{job}-s{seed}/`. Omit `seeds` for one seed-0 run at
+`data/jobs/{job}/`. Job names use alphanumeric, hyphen-separated segments and
+may include directories such as `advanced/`. The `-sN` suffix is reserved for runs.
 
 ```text
 job + walker + curriculum → train/
@@ -24,11 +25,12 @@ keeps the GPU. `maton rollout` uses the same platform choice. Results agree per 
 
 Each job selects exactly one algorithm and contains only its trainer table.
 Walker and curriculum paths are relative to the job file (`../walkers/biped.toml`).
-Algorithm, training seed, and evaluation options belong in TOML; recipes supply no overrides.
+The job TOML defines the training seeds and evaluation protocols.
 
 ```toml
 algorithm = "ppo"
-seed = 0
+seeds = [0, 1, 2]
+render_seeds = [0]   # optional subset of training seeds for default videos
 walker = "../walkers/biped.toml"
 curriculum = "../curricula/walker.toml"
 # [env], [training], [ppo] ...
@@ -57,9 +59,9 @@ never retrain. Overrides must keep the observation and action sizes. The evaluat
 signature includes the curriculum's contents.
 `curve/` shows transfer and forgetting directly. Children with `inherit_evaluations = false`
 drop the parent's curve too. Adding or changing a curve never retrains.
-Named evaluations share training. Changing `render` only selects videos; it does
-not invalidate trajectories. An explicitly requested video can use any valid
-episode index, including those outside the default `render` selection.
+Each seed runs every named evaluation. The default videos are selected by
+`render_seeds` and each evaluation's `render` indices. You can explicitly build
+a video for any recorded episode.
 
 # Fixed evaluation courses
 
@@ -117,8 +119,9 @@ opening a viewer. No checkpoint is required.
 A child job can inherit another job in `configs/jobs/` and train on a harder curriculum:
 
 ```toml
-# configs/jobs/biped-ppo-harder-s0.toml
-extends = "biped-ppo-v4-s0"
+# configs/jobs/biped-ppo-harder.toml
+extends = "biped-ppo-v4"
+seeds = [0]
 curriculum = "../curricula/harder.toml"  # create this curriculum first
 continue_from = { job = "biped-ppo-v4-s0", checkpoint = "final" }
 
@@ -128,11 +131,12 @@ learning_rate = 0.00003
 ```
 
 - `extends` names one job relative to `configs/jobs/`, without `.toml`. Tables merge recursively; values and arrays
-  replace inherited values. Evaluations and `continue_from` inherit too. References
+  replace inherited values. Each job declares its own `seeds` and `render_seeds`.
+  Evaluations and `continue_from` inherit too. References
   stay relative to the TOML that declares them. Set `inherit_evaluations = false`
   to replace inherited protocols (useful for a shorter curriculum). Cycles are rejected.
-- Inheritance alone reuses settings. `continue_from` independently selects source
-  weights; omit `checkpoint` for `final`, or select `step-XXXXXXXX` at a saved count.
+- Inheritance alone reuses settings. `continue_from.job` names a specific source
+  run. Omit `checkpoint` for `final`, or select `step-XXXXXXXX` at a saved count.
   `final` is the completed source job's latest checkpoint, published under `train/`.
 - A child can set its own `algorithm` and trainer table. It inherits the parent’s
   common settings and uses the new algorithm’s trainer settings.
@@ -153,20 +157,21 @@ learning_rate = 0.00003
 ```sh
 just smoke                       # default: smoke-ppo, including one video
 just job smoke-dreamer
-just job biped-ppo-v4-s0 -n          # review work without executing it
+just job biped-ppo-v4 -n             # preview all configured seeds
+just job biped-ppo-v4-s0             # build one seed
 just build data/jobs/biped-ppo-v4-s0/train
 just build data/jobs/biped-ppo-v4-s0/eval   # all named evaluations, one process
 just build data/jobs/biped-ppo-v4-s0/render/level-1-seed1000.mp4
 just view-walker biped neutral
 ```
 
-Equivalent: `uv run snakemake --config job=biped-ppo-v4-s0` builds all configured job
-outputs. A concrete path builds only that artifact and its dependencies.
+`uv run snakemake --config job=biped-ppo-v4` builds all configured seeds.
+A concrete artifact path builds that artifact and its dependencies.
 
 `just job head-hitters/ppo -n` previews the [head-hitters curriculum](curriculum.md#head-hitters).
-The four jobs (`ppo`, `sac`, `tdmpc2`, `dreamer`) train from scratch with the same
-environment and budget. Each evaluates 20 episodes per level under nominal
-physics. Artifacts go under `data/jobs/head-hitters/`.
+Each learner (`ppo`, `sac`, `tdmpc2`, `dreamer`) trains from scratch on seeds 0,
+1, and 2 with the same environment and budget. Each run evaluates 20 episodes
+per level under nominal physics. Artifacts go under `data/jobs/head-hitters/{learner}-s{seed}/`.
 
 ## Multi-GPU training
 
@@ -182,7 +187,8 @@ Your scheduler or launcher sets which GPUs are visible.
 
 # Sessions: pause, resume, share
 
-Training happens in `data/jobs/{job}/progress/`, resumable on any machine.
+Training happens in `data/jobs/{run}/progress/`, resumable on any machine.
+`just train` and `just share` take a run name.
 
 ```sh
 just train biped-tdmpc2-v4-s0 2   # train for 2 hours (blank: to completion); Ctrl-C pauses
@@ -261,8 +267,8 @@ three videos, and training plots. Status discovers nested jobs; share uses their
 
 # No Man’s Land v2
 
-The [TD-MPC2](../configs/jobs/advanced/biped-tdmpc2-NML-v2-s0.toml) and
-[DreamerV3](../configs/jobs/advanced/biped-dreamer-NML-v2-s0.toml) forks each train
+The [TD-MPC2](../configs/jobs/advanced/biped-tdmpc2-NML-v2.toml) and
+[DreamerV3](../configs/jobs/advanced/biped-dreamer-NML-v2.toml) forks each train
 for 16.8 million transitions from their matching v4 walking checkpoint. They use
 the [five-level gap curriculum](curriculum.md#no-mans-land). Each saves a snapshot
 every 1.05 million transitions. After training, Snakemake evaluates the first snapshot

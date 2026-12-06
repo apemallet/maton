@@ -73,7 +73,7 @@ def run_session(job: Job, hours: float | None = None, steps: int | None = None) 
         raise ValueError(f'{progress}: training settings changed since this progress began; '
                          'use a new job name or delete the progress directory')
     started, clock, before = datetime.now(timezone.utc), time.perf_counter(), log['steps']
-    args = ['train', '--config', str(job.path), '--output', str(progress)]
+    args = ['train', '--config', str(job.path), '--seed', str(job.seed), '--output', str(progress)]
     args += ['--hours', str(hours)] if hours is not None else []
     args += ['--steps', str(steps)] if steps is not None else []
     try:
@@ -304,6 +304,7 @@ def main() -> None:
     for name in ('train', 'evaluate', 'curve'):
         command = commands.add_parser(name)
         command.add_argument('--config', type=Path, required=True)
+        command.add_argument('--seed', type=int)
         command.add_argument('--output', type=Path, required=True)
         if name != 'train':
             command.add_argument('--train', type=Path, required=True)
@@ -312,7 +313,7 @@ def main() -> None:
         command.add_argument('--episode', type=Path, required=True)
         command.add_argument('--output', type=Path, required=True)
     session = commands.add_parser('session', help='Train a job from its progress; pause on --hours/--steps/Ctrl-C')
-    session.add_argument('--config', type=Path, required=True)
+    session.add_argument('--job', required=True, help='Run name under data/jobs')
     session.add_argument('--hours', type=float)
     session.add_argument('--steps', type=int)
     report = commands.add_parser('status', help='Training progress of every job')
@@ -330,21 +331,24 @@ def main() -> None:
     level_preview.add_argument('--seed', type=int, required=True)
     level_preview.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
+    root = Path('configs/jobs')
     if args.stage == 'train':
-        build_train(Job.load(args.config), args.output)
+        build_train(Job.load(args.config, seed=args.seed), args.output)
     elif args.stage == 'evaluate':
-        build_evaluations(Job.load(args.config), args.train, args.output)
+        build_evaluations(Job.load(args.config, seed=args.seed), args.train, args.output)
     elif args.stage == 'curve':
-        build_curve(Job.load(args.config), args.train, args.output)
+        build_curve(Job.load(args.config, seed=args.seed), args.train, args.output)
     elif args.stage == 'session':
-        log = run_session(Job.load(args.config), args.hours, args.steps)
-        print(summary_line(status([Job.load(args.config)])[0]) + (' (complete)' if log['complete'] else ''))
+        job = Job.run(root, args.job)
+        log = run_session(job, args.hours, args.steps)
+        print(summary_line(status([job])[0]) + (' (complete)' if log['complete'] else ''))
     elif args.stage == 'status':
-        paths = [Path(f'configs/jobs/{args.job}.toml')] if args.job else sorted(Path('configs/jobs').rglob('*.toml'))
-        rows = status([Job.load(path) for path in paths])
+        jobs = (list(Job.named(root, args.job)) if args.job else
+                [job for path in sorted(root.rglob('*.toml')) for job in Job.runs(path)])
+        rows = status(jobs)
         print(summary_line(rows[0]) if args.oneline else format_status(rows))
     elif args.stage == 'share':
-        share(Job.load(Path(f'configs/jobs/{args.job}.toml')))
+        share(Job.run(root, args.job))
     elif args.stage == 'render':
         build_render(args.episode, args.output)
     elif args.stage == 'trace':

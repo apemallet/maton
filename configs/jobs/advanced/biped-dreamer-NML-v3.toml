@@ -1,4 +1,5 @@
-extends = "advanced/biped-dreamer-NML-v2-s0"
+seeds = [0]
+extends = "advanced/biped-dreamer-NML-v2"
 continue_from = { job = "biped-dreamer-v4-long-s0", checkpoint = "final" }
 
 [env]

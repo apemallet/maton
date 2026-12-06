@@ -18,8 +18,8 @@ just status
 just share biped-tdmpc2-v4-s0
 
 # Build the full experiment, or request one asset and its dependencies.
-just job biped-ppo-v4-s0
-just build data/jobs/biped-ppo-v4-s0/render/level-1/episode-0000.mp4 -n
+just job biped-ppo-v4           # all configured seeds
+just build data/jobs/biped-ppo-v4-s0/render/level-1-seed1000.mp4 -n
 just view-walker quadruped neutral
 just talk                       # status deck: talk/slides.html → data/talk/
 ```

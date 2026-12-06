@@ -1,7 +1,8 @@
 algorithm = "sac"
 # Walking job; environment and budget match biped-ppo-v4-s0 / biped-dreamer-v4-s0.
 # Model-free off-policy baseline for TD-MPC2: same replay, seeding, and update ratio.
-seed = 0
+seeds = [0, 1, 2]
+render_seeds = [0]
 walker = "../walkers/biped.toml"
 curriculum = "../curricula/walker.toml"
 

@@ -92,7 +92,7 @@ def test_fixed_terrain_rejects_invalid_geometry(spans):
 
 
 def test_job_uses_fixed_geometry_for_lidar_physics_and_saved_models(tmp_path):
-    base = Job.load('configs/jobs/head-hitters/ppo.toml')
+    base = Job.load('configs/jobs/head-hitters/ppo.toml', seed=0)
     root = tmp_path / 'jobs'
     root.mkdir()
     path = root / 'curated.toml'

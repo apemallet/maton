@@ -1,4 +1,5 @@
-extends = "biped-dreamer-v4-s0"
+seeds = [0]
+extends = "biped-dreamer-v4"
 # 2x more transitions from where biped-dreamer-v4-s0 left off (walker.toml level 6),
 # to see whether a longer budget reaches level 7. Model weights only: optimizer,
 # replay, and promotion window start fresh. Separate directory: v4 results stay intact.

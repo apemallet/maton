@@ -1,26 +1,15 @@
-extends = "biped-dreamer-v4-s0"
-continue_from = { job = "biped-dreamer-v4-s0", checkpoint = "final" }
+seeds = [0]
+extends = "advanced/biped-tdmpc2-NML"
 curriculum = "../../curricula/no-mans-land-v2.toml"
 inherit_evaluations = false
 
-[env]
-episode_length = 1024
-terrain_relative_height = true
-fall_timeout = 3.0
-control_cost = 0.0
-upright_reward = 0.0
-
 [training]
 steps = 16_800_000
-learning_rate = 0.0001
 checkpoint_every = 1_050_000
 
-[dreamer]
-platform = "cuda"
-num_envs = 16
-batch_size = 96
-train_every = 96  # replay ratio 64 (96 × 64 / 96), as v4; divisible by num_envs
-replay_size = 1_048_576
+[tdmpc2]
+num_envs = 48
+batch_size = 384
 multi_device = true
 
 # Observe the active curriculum early and compare the hard course at fixed seeds.

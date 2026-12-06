@@ -46,18 +46,21 @@ def project(tmp_path, monkeypatch):
 
 
 def test_sessions_accumulate_progress_and_reject_changed_settings(project):
-    job = Job.load('configs/jobs/smoke-ppo.toml')
+    path = Path('configs/jobs/smoke-ppo.toml')
+    path.write_text('seeds = [0, 7]\n' + path.read_text())
+    job = Job.load(path, seed=7)
     log = run_session(job, steps=8)
     assert (log['steps'], log['complete'], len(log['sessions'])) == (8, False, 1)
+    saved = project / 'data/jobs/smoke-ppo-s7/progress/run.json'
+    assert json.loads(saved.read_text())['seed'] == 7
     row = status([job])[0]
-    assert row['state'] == 'paused' and summary_line(row).startswith('progress(smoke-ppo): 8/16 transitions (50.0%)')
+    assert row['state'] == 'paused' and summary_line(row).startswith('progress(smoke-ppo-s7): 8/16 transitions (50.0%)')
     assert 'paused' in format_status([row])
     log = run_session(job)
     assert log['complete'] and [s['steps'] for s in log['sessions']] == [[0, 8], [8, 16]]
-    path = Path('configs/jobs/smoke-ppo.toml')
     path.write_text(path.read_text().replace('steps = 16', 'steps = 32'))
     with pytest.raises(ValueError, match='settings changed'):
-        run_session(Job.load(path))
+        run_session(Job.load(path, seed=7))
 
 
 def test_dreamer_resumes_a_run_with_the_old_device_default(project):

@@ -56,7 +56,7 @@ alias t := test
 [group("training")]
 train name hours="":
     @just bprint "🏋️ Training {{ name }}{{ if hours == "" { "" } else { " for " + hours + " h" } }}..."
-    @uv run python -m maton.workflow session --config configs/jobs/{{ name }}.toml {{ if hours == "" { "" } else { "--hours " + hours } }}
+    @uv run python -m maton.workflow session --job {{ name }} {{ if hours == "" { "" } else { "--hours " + hours } }}
 
 # training progress of every job: transitions, hours, sessions, machines
 [group("training")]
@@ -76,7 +76,7 @@ alias s := status
 # ---------------------------------------
 # snakemake targets: training resumes its progress, then publishes train/
 
-# build a job's training, named evaluations, and selected videos
+# build training, named evaluations, and selected videos for a job or one run
 [group("workflow")]
 job name="smoke-ppo" *args:
     @just bprint "🐍 Building {{ name }}..."

@@ -33,11 +33,11 @@ rest = sys.argv[6:] if workflow else sys.argv[5:]
 args = dict(zip(rest[::2], rest[1::2]))
 output = Path(args['--output'])
 if stage == 'train':
-    job = Job.load(args['--config'])
+    job = Job.load(args['--config'], seed=int(args['--seed']))
     output.mkdir(parents=True)
     (output / 'provenance.json').write_text(json.dumps({'training_fingerprint': fingerprint(job.training_spec())}))
 elif stage == 'evaluate':
-    for name in Job.load(args['--config']).evaluations:
+    for name in Job.load(args['--config'], seed=int(args['--seed'])).evaluations:
         (output / name).mkdir(parents=True)
         (output / name / 'summary.json').write_text('{}')
 else:
@@ -182,10 +182,26 @@ def test_inherited_continuation_dag_and_semantic_changes(workflow):
 
 def test_inheritance_alone_does_not_train_parent(workflow):
     root, run = workflow
-    (root / 'configs/jobs/variant.toml').write_text('extends = "smoke-ppo"\nseed = 3\n')
-    planned = run('data/jobs/variant/train', '-n')
-    assert 'wildcards: job=variant' in planned
+    (root / 'configs/jobs/variant.toml').write_text('extends = "smoke-ppo"\nseeds = [3]\n')
+    planned = run('data/jobs/variant-s3/train', '-n')
+    assert 'wildcards: job=variant-s3' in planned
     assert 'wildcards: job=smoke-ppo' not in planned
+
+
+def test_seed_array_builds_independent_runs(workflow):
+    root, run = workflow
+    path = root / 'configs/jobs/replicas.toml'
+    path.write_text('extends = "smoke-ppo"\nseeds = [4, 7]\nrender_seeds = [7]\n')
+    built = run('--config', 'job=replicas')
+    assert '--seed 4 --output data/jobs/replicas-s4/train' in built
+    assert '--seed 7 --output data/jobs/replicas-s7/train' in built
+    assert built.count('localrule evaluate:') == 2
+    assert built.count('localrule render:') == 1
+    assert (root / 'data/jobs/replicas-s7/render/level-1-seed1000.mp4').is_file()
+    path.write_text(path.read_text().replace('[4, 7]', '[4, 7, 10]'))
+    planned = run('--config', 'job=replicas', '-n')
+    assert planned.count('rule train:') == 1 and 'wildcards: job=replicas-s10' in planned
+    assert 'Nothing to be done' in run('--config', 'job=replicas-s7', '-n')
 
 
 def test_advanced_job_and_profile_include_parent_training(workflow):

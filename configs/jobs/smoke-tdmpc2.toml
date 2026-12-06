@@ -1,5 +1,4 @@
 algorithm = "tdmpc2"
-seed = 0
 walker = "../walkers/basic.toml"
 curriculum = "../curricula/walker.toml"
 

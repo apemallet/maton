@@ -1,7 +1,7 @@
 """Named experiments and stage-specific configuration, without importing JAX."""
 
 from copy import deepcopy
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 import hashlib
 import json
 from pathlib import Path
@@ -15,6 +15,7 @@ from maton.algorithms import algorithm as lookup
 NAME = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 JOB_SEGMENT = r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*"
 JOB_NAME = rf"{JOB_SEGMENT}(?:/{JOB_SEGMENT})*"
+RUN_SUFFIX = re.compile(r'-s(0|[1-9][0-9]*)$')
 
 
 def fingerprint(value: Any) -> str:
@@ -112,6 +113,14 @@ def job_reference(path: Path, name: Any) -> Path:
     return job_root(path) / f'{name}.toml'
 
 
+def seed_array(value: Any, name: str) -> tuple[int, ...]:
+    if not isinstance(value, list) or any(type(seed) is not int or seed < 0 for seed in value):
+        raise ValueError(f'{name} must be an array of nonnegative integers')
+    if len(set(value)) != len(value):
+        raise ValueError(f'{name} must contain unique seeds')
+    return tuple(value)
+
+
 def inherited(path: Path, stack: tuple[Path, ...]) -> tuple[dict[str, Any], tuple[Path, ...]]:
     if path.resolve() in stack:
         raise ValueError(f'Job dependency cycle: {" -> ".join(p.stem for p in (*stack, path))}')
@@ -121,6 +130,8 @@ def inherited(path: Path, stack: tuple[Path, ...]) -> tuple[dict[str, Any], tupl
     if parent is not None:
         parent_path = job_reference(path, parent)
         base, inputs = inherited(parent_path, (*stack, path.resolve()))
+        for name in ('seeds', 'render_seeds'):
+            base.pop(name, None)
         parent_algorithm = base.get('algorithm')
         if isinstance(parent_algorithm, str) and values.get('algorithm', parent_algorithm) != parent_algorithm:
             base.pop(parent_algorithm, None)
@@ -150,24 +161,71 @@ class Job:
     source: "Job | None" = None
     source_checkpoint: str = "final"
     curve: Curve | None = None
+    numbered: bool = False
 
     @property
     def name(self) -> str:
-        return self.path.relative_to(job_root(self.path)).with_suffix('').as_posix()
+        name = self.path.relative_to(job_root(self.path)).with_suffix('').as_posix()
+        return f'{name}-s{self.seed}' if self.numbered else name
+
+    @property
+    def seed(self) -> int:
+        return self.settings['seed']
 
     @classmethod
-    def load(cls, path: str | Path, _stack: tuple[Path, ...] = ()) -> 'Job':
+    def load(cls, path: str | Path, *, seed: int | None = None) -> 'Job':
+        runs = cls.runs(path)
+        if seed is None:
+            if len(runs) == 1:
+                return runs[0]
+            raise ValueError(f'{path}: select one training seed with --seed')
+        for run in runs:
+            if run.seed == seed:
+                return run
+        raise ValueError(f'{path}: training seed {seed} is not configured')
+
+    @classmethod
+    def named(cls, root: Path, name: str, *, _stack: tuple[Path, ...] = ()) -> tuple['Job', ...]:
+        if not isinstance(name, str) or not re.fullmatch(JOB_NAME, name):
+            raise ValueError('Job names must use alphanumeric hyphen-separated segments')
+        suffix = RUN_SUFFIX.search(name)
+        if suffix is None:
+            return cls.runs(root / f'{name}.toml', _stack)
+        runs = cls.runs(root / f'{name[:suffix.start()]}.toml', _stack)
+        for run in runs:
+            if run.name == name:
+                return (run,)
+        raise ValueError(f'{name}: training seed {suffix[1]} is not configured')
+
+    @classmethod
+    def run(cls, root: Path, name: str, *, _stack: tuple[Path, ...] = ()) -> 'Job':
+        runs = cls.named(root, name, _stack=_stack)
+        if len(runs) != 1 or runs[0].name != name:
+            raise ValueError(f'{name}: specify a run name such as {runs[0].name}')
+        return runs[0]
+
+    @classmethod
+    def runs(cls, path: str | Path, _stack: tuple[Path, ...] = ()) -> tuple['Job', ...]:
         path = Path(path)
         if not re.fullmatch(JOB_NAME, path.relative_to(job_root(path)).with_suffix('').as_posix()):
             raise ValueError('Job names must use alphanumeric hyphen-separated segments')
+        if RUN_SUFFIX.search(path.stem):
+            raise ValueError('Job TOML names reserve the -sN suffix for seeded runs')
         values, inputs = inherited(path, _stack)
+        numbered = 'seeds' in values
+        seeds = seed_array(values.pop('seeds', [0]), 'seeds')
+        if not seeds:
+            raise ValueError('seeds must contain at least one training seed')
+        render_seeds = seed_array(values.pop('render_seeds', list(seeds)), 'render_seeds')
+        if not set(render_seeds).issubset(seeds):
+            raise ValueError('render_seeds must be a subset of seeds')
         continuation = values.pop("continue_from", None)
         source, checkpoint = None, "final"
         if continuation is not None:
             if not isinstance(continuation, dict) or "job" not in continuation or continuation.keys() - {"job", "checkpoint"}:
                 raise ValueError("continue_from must contain job and optional checkpoint")
             checkpoint = Evaluation(checkpoint=continuation.get("checkpoint", "final")).checkpoint
-            source = cls.load(job_reference(path, continuation["job"]), (*_stack, path.resolve()))
+            source = cls.run(job_root(path), continuation["job"], _stack=(*_stack, path.resolve()))
         algorithm = values.pop('algorithm', None)
         lookup(algorithm)
         if source is not None and source.algorithm != algorithm:
@@ -191,21 +249,22 @@ class Job:
         if curve is not None and not isinstance(curve, dict):
             raise ValueError('curve must be a table')
         curve = None if curve is None else Curve(**curve)
-        unknown = values.keys() - {'seed', 'walker', 'curriculum', 'env', 'training', algorithm}
+        unknown = values.keys() - {'walker', 'curriculum', 'env', 'training', algorithm}
         if unknown:
             raise ValueError(f'Unknown job settings: {sorted(unknown)}')
-        if type(values.get('seed', 0)) is not int or values.get('seed', 0) < 0:
-            raise ValueError('Job seed must be a nonnegative integer')
         for reference in ('walker', 'curriculum'):
             if not isinstance(values.get(reference), str):
                 raise ValueError(f'Job TOML must reference a {reference} file')
-        job = cls(path, algorithm, values, evaluations, inputs, source, checkpoint, curve)
-        levels = len(read_toml(job.reference('curriculum')).get('levels', []))
+        levels = len(read_toml(path.parent / values['curriculum']).get('levels', []))
         for evaluation in evaluations.values():
             count = levels if evaluation.curriculum is None else len(read_toml(Path(evaluation.curriculum)).get('levels', []))
             if evaluation.level is not None and evaluation.level > count:
                 raise ValueError('Evaluation level is outside this curriculum')
-        return job
+        without_render = {name: replace(evaluation, render=()) for name, evaluation in evaluations.items()}
+        return tuple(cls(path, algorithm, dict(values, seed=seed),
+                         evaluations if seed in render_seeds else without_render,
+                         inputs, source, checkpoint, curve, numbered)
+                     for seed in seeds)
 
     def reference(self, name: str) -> Path:
         return self.path.parent / self.settings[name]

@@ -21,17 +21,38 @@ def copy_job(tmp_path):
 
 def test_all_jobs_resolve_with_only_their_selected_trainer():
     for path in Path('configs/jobs').rglob('*.toml'):
-        job = Job.load(path)
-        assert job.config().resolved()['training']['steps'] > 0
-        assert (set(ALGORITHMS) - {job.algorithm}).isdisjoint(job.settings)
+        for job in Job.runs(path):
+            assert job.config().resolved()['training']['steps'] > 0
+            assert (set(ALGORITHMS) - {job.algorithm}).isdisjoint(job.settings)
+
+
+@pytest.mark.parametrize('seeds', ['0', '[]', '[-1]', '[true]', '["0"]', '[0, 0]'])
+def test_invalid_training_seed_arrays(tmp_path, seeds):
+    path = copy_job(tmp_path)
+    path.write_text(f'seeds = {seeds}\n' + path.read_text())
+    with pytest.raises(ValueError, match='seeds'):
+        Job.runs(path)
+
+
+def test_select_training_seed(tmp_path):
+    path = copy_job(tmp_path)
+    path.write_text('seeds = [7, 3]\n' + path.read_text())
+    assert [job.name for job in Job.runs(path)] == ['test-job-s7', 'test-job-s3']
+    assert Job.load(path, seed=3).config().seed == 3
+    with pytest.raises(ValueError, match='select one training seed'):
+        Job.load(path)
+    with pytest.raises(ValueError, match='not configured'):
+        Job.run(tmp_path, 'test-job-s5')
 
 
 def test_head_hitters_jobs_share_the_course_rewards_and_budget():
     folder = Path('configs/jobs/head-hitters')
-    shared = Job.load(folder / 'ppo.toml')
+    shared = Job.load(folder / 'ppo.toml', seed=0)
     steps = shared.config().resolved()['training']['steps']
     for algorithm in ALGORITHMS:
-        job = Job.load(folder / f'{algorithm}.toml')
+        runs = Job.runs(folder / f'{algorithm}.toml')
+        assert [run.seed for run in runs] == [0, 1, 2]
+        job = runs[0]
         config = job.config().resolved()
         assert job.algorithm == algorithm
         assert job.source is None
@@ -136,12 +157,13 @@ def test_staging_publishes_only_successful_artifacts(tmp_path):
 def test_inheritance_merges_tables_and_tracks_declaring_paths(tmp_path):
     base = copy_job(tmp_path)
     child = tmp_path / 'harder.toml'
-    child.write_text('extends = "test-job"\nseed = 7\n[training]\nsteps = 32\n'
+    child.write_text('extends = "test-job"\nseeds = [7]\n[training]\nsteps = 32\n'
                      '[evaluations.level-1]\nrender = []\n')
     leaf = tmp_path / 'hardest.toml'
     leaf.write_text('extends = "harder"\n[training]\nlearning_rate = 0.00002\n')
     job = Job.load(leaf)
-    assert job.settings['seed'] == 7
+    assert Job.load(child).seed == 7
+    assert job.seed == 0
     assert job.settings['training']['steps'] == 32
     assert job.settings['training']['checkpoint_every'] == Job.load(base).settings['training']['checkpoint_every']
     assert job.config().resolved()['training']['learning_rate'] == 0.00002
@@ -196,7 +218,7 @@ def test_continuation_paths_and_identity(tmp_path):
 
 
 def test_advanced_job_resolves_root_references_and_has_its_own_evaluation():
-    job = Job.load('configs/jobs/advanced/biped-tdmpc2-NML-s0.toml')
+    job = Job.load('configs/jobs/advanced/biped-tdmpc2-NML.toml')
     assert job.name == 'advanced/biped-tdmpc2-NML-s0'
     assert job.source is not None and job.source.name == 'biped-tdmpc2-v4-s0'
     assert job.source_train() == Path('data/jobs/biped-tdmpc2-v4-s0/train')
@@ -213,7 +235,7 @@ def test_nml_v2_jobs_share_curriculum_and_have_exact_evaluation_checkpoints(algo
     from maton.curriculum import CurriculumConfig
     from maton.terrain import TerrainConfig
 
-    job = Job.load(f'configs/jobs/advanced/biped-{algorithm}-NML-v2-s0.toml')
+    job = Job.load(f'configs/jobs/advanced/biped-{algorithm}-NML-v2.toml')
     assert job.source is not None and job.source.name in {f'biped-{algorithm}-v4-s0', 'advanced/biped-tdmpc2-NML-s0'}
     levels = CurriculumConfig.load(job.reference('curriculum')).levels
     terrains = [level.terrain for level in levels]
@@ -247,11 +269,11 @@ def test_nested_source_artifacts_do_not_collide_with_root_job(tmp_path):
     base = copy_job(root)
     folder = root / 'advanced'
     folder.mkdir()
-    (folder / 'test-job.toml').write_text('extends = "test-job"\nseed = 2\n')
+    (folder / 'test-job.toml').write_text('extends = "test-job"\nseeds = [2]\n')
     leaf = folder / 'child.toml'
-    leaf.write_text('extends = "advanced/test-job"\ncontinue_from = {job = "advanced/test-job"}\n')
+    leaf.write_text('extends = "advanced/test-job"\ncontinue_from = {job = "advanced/test-job-s2"}\n')
     job = Job.load(leaf)
-    assert job.source_train() == Path('data/jobs/advanced/test-job/train')
+    assert job.source_train() == Path('data/jobs/advanced/test-job-s2/train')
     assert progress_directory(job) == Path('data/jobs/advanced/child/progress')
     assert progress_directory(Job.load(base)) == Path('data/jobs/test-job/progress')
 
@@ -261,15 +283,15 @@ def test_curve_settings_and_snapshot_selection(tmp_path):
     from maton.jobs import Curve
     from maton.workflow import curve_checkpoints
     path = tmp_path / 'sac-curve.toml'
-    path.write_text(Path('configs/jobs/biped-sac-v4-s0.toml').read_text()
+    path.write_text(Path('configs/jobs/biped-sac-v4.toml').read_text()
                     .replace('"../walkers/', f'"{Path("configs/walkers").resolve().as_posix()}/')
                     .replace('"../curricula/', f'"{Path("configs/curricula").resolve().as_posix()}/')
                     + '\n[curve]\nevery = 262_144\nepisodes = 10\n')
-    job = Job.load(path)
+    job = Job.load(path, seed=0)
     assert job.curve == Curve(every=262_144, episodes=10)
-    assert Job.load('configs/jobs/biped-sac-v4-s0.toml').curve is None
+    assert Job.load('configs/jobs/biped-sac-v4.toml', seed=0).curve is None
     assert 'curve' not in job.training_spec()  # adding a curve never retrains
-    assert Job.load('configs/jobs/advanced/biped-tdmpc2-NML-s0.toml').curve is None
+    assert Job.load('configs/jobs/advanced/biped-tdmpc2-NML.toml').curve is None
     train = tmp_path / 'train'
     (train / 'checkpoints').mkdir(parents=True)
     (train / 'run.json').write_text(json.dumps({'training': {'steps': 1_048_576}}))
@@ -329,7 +351,7 @@ def test_inherited_evaluation_curriculum_stays_relative_to_its_declaring_job(tmp
     overridden_job(root, 'level = 1\ncurriculum = "held-out.toml"\n')
     (root / 'advanced').mkdir()
     child = root / 'advanced' / 'child.toml'
-    child.write_text('extends = "test-job"\nseed = 1\n[evaluations.local]\nlevel = 1\ncurriculum = "../held-out.toml"\n')
+    child.write_text('extends = "test-job"\nseeds = [1]\n[evaluations.local]\nlevel = 1\ncurriculum = "../held-out.toml"\n')
     job = Job.load(child)
     assert Path(job.evaluations['ood'].curriculum or '') == (root / 'held-out.toml').resolve()
     assert Path(job.evaluations['local'].curriculum or '') == (root / 'held-out.toml').resolve()
@@ -369,8 +391,9 @@ def test_evaluation_environments_apply_overrides_and_share_compiled_envs(tmp_pat
 
 @pytest.mark.parametrize('algorithm', ['ppo', 'sac', 'dreamer', 'tdmpc2'])
 def test_v4_jobs_share_env_budget_and_zero_shot_suites(algorithm):
-    jobs = [Job.load(f'configs/jobs/biped-{algorithm}-v4-s{seed}.toml') for seed in range(3)]
-    reference = Job.load('configs/jobs/biped-ppo-v4-s0.toml')
+    jobs = Job.runs(f'configs/jobs/biped-{algorithm}-v4.toml')
+    reference = Job.load('configs/jobs/biped-ppo-v4.toml', seed=0)
+    assert len(jobs) == 3
     for seed, job in enumerate(jobs):
         assert job.settings['seed'] == seed and job.curve is None
         assert job.settings['env'] == reference.settings['env']
@@ -401,7 +424,7 @@ def test_v4_jobs_share_env_budget_and_zero_shot_suites(algorithm):
 
 def test_v4_evaluation_environments_build_with_matching_shapes():
     from maton.workflow import evaluation_environments
-    job = Job.load('configs/jobs/biped-tdmpc2-v4-s0.toml')
+    job = Job.load('configs/jobs/biped-tdmpc2-v4.toml', seed=0)
     envs = evaluation_environments(job.config(), job.evaluations)
     assert envs['ood-low-gravity'].config.gravity_scale == 0.8
     assert envs['ood-nml-wide'] is envs['nompc-ood-nml-wide']
