@@ -1,5 +1,6 @@
 """Fixed-topology, randomly sampled courses with floor and suspended obstacles."""
 from dataclasses import dataclass
+from functools import cached_property
 import math
 from typing import cast
 
@@ -9,6 +10,7 @@ import jax.numpy as jnp
 from jaxtyping import Array
 
 Range = tuple[float, float]
+BEYOND_FINISH = 2.0  # floor past the finish line, so no course ends in a drop
 
 
 def _range(value) -> Range:
@@ -82,6 +84,63 @@ class TerrainConfig:
         return self.start_length + self.slots * self.spacing + self.run_out
 
 
+@dataclass(frozen=True)
+class FixedTerrain:
+    """Authored spans in metres, with flat ground wherever no span is specified."""
+
+    length: float
+    blocks: tuple[tuple[float, float, float], ...] = ()
+    steps: tuple[tuple[float, float, float], ...] = ()
+    trenches: tuple[tuple[float, float, float], ...] = ()
+    overhead: tuple[tuple[float, float, float, float], ...] = ()
+
+    def __post_init__(self):
+        if not math.isfinite(self.length) or self.length <= 2:
+            raise ValueError("Fixed courses need a finite length and clear start and run-out")
+        for name in ("blocks", "steps", "trenches", "overhead"):
+            spans = tuple(tuple(span) for span in getattr(self, name))
+            object.__setattr__(self, name, spans)
+            for span in spans:
+                if (len(span) != (4 if name == "overhead" else 3)
+                        or not all(math.isfinite(x) for x in span)
+                        or not 1 <= span[0] < span[1] <= self.length - 1):
+                    raise ValueError(f"Invalid {name} span or missing 1 m start/run-out")
+                if name in ("blocks", "trenches") and span[2] <= 0:
+                    raise ValueError(f"{name} need positive heights or depths")
+                if name == "overhead" and not span[2] < span[3]:
+                    raise ValueError("Overhead boxes need bottom < top")
+        for (_, right, *_), (left, *_) in zip(self.floor, self.floor[1:]):
+            if right != left:
+                raise ValueError("Fixed floor spans must not overlap")
+        for left, right, bottom, _ in self.overhead:
+            if any(x0 < right and x1 > left and top >= bottom for x0, x1, _, top, _ in self.floor):
+                raise ValueError("Overhead boxes must clear the floor and its obstacles")
+        ceilings = sorted(self.overhead)
+        if any(first[1] > second[0] for first, second in zip(ceilings, ceilings[1:])):
+            raise ValueError("Overhead spans must not overlap")
+
+    @cached_property
+    def floor(self) -> tuple[tuple[float, float, float, float, bool], ...]:
+        """Contiguous rows of left, right, base elevation, surface elevation, block flag."""
+        obstacles = sorted(
+            [(left, right, 0.0, height, True) for left, right, height in self.blocks]
+            + [(left, right, height, height, False) for left, right, height in self.steps]
+            + [(left, right, 0.0, -depth, False) for left, right, depth in self.trenches]
+        )
+        floor = []
+        cursor = -2.0
+        for span in obstacles:
+            if cursor < span[0]:
+                floor.append((cursor, span[0], 0.0, 0.0, False))
+            floor.append(span)
+            cursor = span[1]
+        floor.append((cursor, self.length + BEYOND_FINISH, 0.0, 0.0, False))
+        return tuple(floor)
+
+
+Terrain = TerrainConfig | FixedTerrain
+
+
 def _elevation(key: Array, config: TerrainConfig) -> Array:
     """Random walk of floor heights: each slot may step up or down, staying in the elevation range."""
     change_key, sign_key, size_key = jax.random.split(key, 3)
@@ -100,12 +159,16 @@ def _elevation(key: Array, config: TerrainConfig) -> Array:
     return jax.lax.scan(walk, jnp.float32(0), (change, up, size))[1]
 
 
-def sample_terrain(key: Array, config: TerrainConfig, *, head_hitters: bool = False) -> Array:
-    """Sample each slot's floor elevation, signed obstacle height, width, and centre offset.
+def sample_terrain(key: Array, config: Terrain, *, head_hitters: bool = False) -> Array:
+    """Materialize a course as an array. Fixed courses carry their authored floor and box rows.
 
-    Curricula with suspended blocks also store the clearance and thickness, with zero
-    thickness for empty slots. Keep those columns even on levels without head hitters.
+    Sampled slots store floor elevation, signed obstacle height, width, and centre offset.
+    Curricula with suspended blocks also store clearance and thickness, with zero thickness
+    for empty slots. Keep those columns even on levels without head hitters.
     """
+    if isinstance(config, FixedTerrain):
+        overhead = tuple((left, right, bottom, top, True) for left, right, bottom, top in config.overhead)
+        return jnp.asarray(config.floor + overhead, dtype=jnp.float32)
     kind_key, height_key, block_key, gap_key, step_key, place_key = jax.random.split(key, 6)
     kind = jax.random.uniform(kind_key, (config.slots,))
     scale = jax.random.uniform(height_key, (config.slots,), minval=0.5, maxval=1.0)
@@ -134,16 +197,16 @@ def sample_terrain(key: Array, config: TerrainConfig, *, head_hitters: bool = Fa
     return terrain
 
 
-BEYOND_FINISH = 2.0  # floor past the finish line, so no course ends in a drop
-
-
-def rectangle_count(config: TerrainConfig) -> int:
+def rectangle_count(config: Terrain) -> int:
+    if isinstance(config, FixedTerrain):
+        return len(config.floor)
     return 2 + 3 * config.slots
 
 
-def rectangles(terrain: Array, config: TerrainConfig) -> Array:
-    """Return [rectangle, (left, right, top)] for the floor: the start strip,
-    three tiles per slot (floor, obstacle, floor), then run-out floor at the last slot's elevation."""
+def rectangles(terrain: Array, config: Terrain) -> Array:
+    """Return the floor's (left, right, top) bounds for each rectangle."""
+    if isinstance(config, FixedTerrain):
+        return terrain[:len(config.floor), (0, 1, 3)]
     middle = config.start_length + (jnp.arange(config.slots) + 0.5) * config.spacing
     start = middle - config.spacing / 2
     end = middle + config.spacing / 2
@@ -159,17 +222,23 @@ def rectangles(terrain: Array, config: TerrainConfig) -> Array:
     return jnp.concatenate((jnp.array([[-2.0, config.start_length, 0.0]]), flat, finish[None]))
 
 
-def floor_elevation(x: Array, terrain: Array, config: TerrainConfig) -> Array:
+def floor_elevation(x: Array, terrain: Array, config: Terrain) -> Array:
     """Base floor height under x, ignoring blocks and gaps: 0 at the start, the last
     slot's elevation through the run-out."""
+    if isinstance(config, FixedTerrain):
+        floor = terrain[:len(config.floor)]
+        row = jnp.clip(jnp.searchsorted(floor[:, 1], x, side="right"), 0, len(floor) - 1)
+        return floor[row, 2]
     slot = jnp.clip(jnp.floor((x - config.start_length) / config.spacing), -1, config.slots - 1).astype(jnp.int32)
     return jnp.where(slot < 0, 0.0, terrain[jnp.maximum(slot, 0), 0])
 
 
-def course_boxes(terrain: Array, config: TerrainConfig, floor_bottom: float) -> Array:
+def course_boxes(terrain: Array, config: Terrain, floor_bottom: float) -> Array:
     """Return (left, right, bottom, top) bounds for physics, inspection, and lidar."""
     floor = rectangles(terrain, config)
     ground = jnp.column_stack((floor[:, :2], jnp.full(len(floor), floor_bottom), floor[:, 2]))
+    if isinstance(config, FixedTerrain):
+        return jnp.concatenate((ground, terrain[len(floor):, :4]))
     if terrain.shape[1] == 4:
         return ground
     active = terrain[:, 5] > 0

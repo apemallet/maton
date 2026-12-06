@@ -204,6 +204,32 @@ rule preview:
         "--pose {wildcards.pose:q} --output {output:q}"
 
 
+def level_preview_inputs(wildcards):
+    path = Path("configs") / wildcards.kind / f"{wildcards.course}.toml"
+    if wildcards.kind == "jobs":
+        experiment = Job.load(path)
+        return dict(curriculum=experiment.reference("curriculum"), jobs=list(experiment.config_paths))
+    return dict(curriculum=path)
+
+
+rule preview_level:
+    input:
+        unpack(level_preview_inputs)
+    output:
+        ensure("data/{kind}/{course}/levels/level-{level}-seed{seed}.png", non_empty=True)
+    wildcard_constraints:
+        kind="evals|curricula|jobs",
+        course=JOB_NAME,
+        level=r"[1-9][0-9]*"
+    threads: 1
+    resources:
+        mem_mb=1024,
+        runtime=5
+    shell:
+        "uv run python -m maton.workflow preview-level --curriculum {input.curriculum:q} "
+        "--level {wildcards.level:q} --seed {wildcards.seed:q} --output {output:q}"
+
+
 # `--config draft=1`: build nothing, take whatever media is on disk, placeholder the rest.
 DRAFT = bool(config.get("draft"))
 

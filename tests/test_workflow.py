@@ -115,6 +115,26 @@ def test_protected_training_and_preview_target(workflow):
     assert 'Nothing to be done' in run(preview, '-n')
 
 
+def test_level_preview_uses_resolved_curriculum_without_training(workflow):
+    root, run = workflow
+    child = root / 'configs/jobs/head-hitters/preview-test.toml'
+    child.write_text('extends = "head-hitters/ppo"\n')
+    targets = [
+        'data/evals/duck/levels/level-1-seed1000.png',
+        'data/curricula/head-hitters/levels/level-6-seed1000.png',
+        'data/jobs/head-hitters/preview-test/levels/level-6-seed1000.png',
+    ]
+    built = run(*targets)
+    assert built.count('localrule preview_level:') == 3
+    assert 'localrule train:' not in built and 'localrule evaluate:' not in built
+    assert built.count('--curriculum configs/evals/duck.toml') == 1
+    assert built.count('head-hitters.toml --level 6 --seed 1000') == 2
+    assert 'Nothing to be done' in run(*targets, '-n')
+    curriculum = root / 'configs/curricula/head-hitters.toml'
+    curriculum.write_text(curriculum.read_text().replace('block_height = 0.1', 'block_height = 0.11', 1))
+    assert run(*targets, '-n').count('rule preview_level:') == 2
+
+
 def test_source_changes_need_explicit_rebuilds(workflow):
     root, run = workflow
     run()

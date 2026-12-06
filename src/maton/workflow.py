@@ -289,6 +289,15 @@ def build_preview(walker: Path, pose: str, output: Path) -> None:
         stage.replace(output)
 
 
+def build_level_preview(curriculum: Path, level: int, seed: int, output: Path) -> None:
+    from maton.preview import preview_level
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='.preview-', dir=output.parent) as temporary:
+        stage = Path(temporary) / 'preview.png'
+        preview_level(curriculum, stage, level=level, seed=seed)
+        stage.replace(output)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='stage', required=True)
@@ -315,6 +324,11 @@ def main() -> None:
     preview.add_argument('--walker', type=Path, required=True)
     preview.add_argument('--pose', choices=('zero', 'neutral'), required=True)
     preview.add_argument('--output', type=Path, required=True)
+    level_preview = commands.add_parser('preview-level')
+    level_preview.add_argument('--curriculum', type=Path, required=True)
+    level_preview.add_argument('--level', type=int, required=True)
+    level_preview.add_argument('--seed', type=int, required=True)
+    level_preview.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     if args.stage == 'train':
         build_train(Job.load(args.config), args.output)
@@ -335,6 +349,11 @@ def main() -> None:
         build_render(args.episode, args.output)
     elif args.stage == 'trace':
         build_trace(args.episode, args.output)
+    elif args.stage == 'preview-level':
+        try:
+            build_level_preview(args.curriculum, args.level, args.seed, args.output)
+        except ValueError as exc:
+            level_preview.error(str(exc))
     else:
         build_preview(args.walker, args.pose, args.output)
 

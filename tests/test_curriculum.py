@@ -19,7 +19,9 @@ def test_default_curriculum_starts_flat_and_ends_with_deep_gaps():
     assert len(curriculum.levels) >= 5
     terrain = sample_terrain(jax.random.key(0), curriculum.levels[0].terrain)
     np.testing.assert_array_equal(terrain[:, 0], 0)
-    assert curriculum.levels[-1].terrain.gap_height >= 20
+    final = curriculum.levels[-1].terrain
+    assert isinstance(final, TerrainConfig)
+    assert final.gap_height >= 20
 
 
 def test_progress_needs_a_recent_success_rate_and_ignores_old_parallel_episodes():

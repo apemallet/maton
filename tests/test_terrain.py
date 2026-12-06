@@ -89,15 +89,24 @@ def test_invalid_terrain(kwargs):
         TerrainConfig(**kwargs)
 
 
+def walker_terrains() -> dict[str, TerrainConfig]:
+    levels = CurriculumConfig.load(Path('configs/curricula/walker.toml')).levels
+    terrains = {}
+    for level in levels:
+        assert isinstance(level.terrain, TerrainConfig)
+        terrains[level.name] = level.terrain
+    return terrains
+
+
 def test_walker_curriculum_holes_are_wider_than_a_foot_and_has_a_step_level():
     foot = 0.16 + 2 * 0.075  # biped foot capsule length
-    levels = CurriculumConfig.load(Path('configs/curricula/walker.toml')).levels
-    for level in levels:
-        if level.terrain.gap_frequency:
-            assert level.terrain.gap_width[0] > foot, level.name
-    steps = [level for level in levels if level.terrain.step_frequency]
-    assert steps and steps[0].terrain.gap_frequency == steps[0].terrain.block_frequency == 0
-    assert all(level.terrain.elevation[0] < 0 for level in steps)
+    terrains = walker_terrains()
+    for name, terrain in terrains.items():
+        if terrain.gap_frequency:
+            assert terrain.gap_width[0] > foot, name
+    steps = [terrain for terrain in terrains.values() if terrain.step_frequency]
+    assert steps and steps[0].gap_frequency == steps[0].block_frequency == 0
+    assert all(terrain.elevation[0] < 0 for terrain in steps)
 
 
 def test_no_mans_land_has_exactly_one_recoverable_central_hole():
@@ -106,6 +115,7 @@ def test_no_mans_land_has_exactly_one_recoverable_central_hole():
     assert course.levels[0].terrain == course.levels[1].terrain
     assert [level.efficiency_penalty for level in course.levels] == [0.0, 2.0]
     config = course.levels[0].terrain
+    assert isinstance(config, TerrainConfig)
     for seed in range(16):
         terrain = np.asarray(sample_terrain(jax.random.key(seed), config))
         assert np.count_nonzero(terrain[:, 1] < 0) == 1
@@ -129,9 +139,8 @@ def test_invalid_central_holes(kwargs):
 
 
 def test_block_levels_rarely_produce_flat_courses():
-    levels = CurriculumConfig.load(Path('configs/curricula/walker.toml')).levels
-    blocks = [level for level in levels if level.terrain.block_frequency and not level.terrain.gap_frequency]
-    for level in blocks:
-        flat = (1 - level.terrain.block_frequency) ** level.terrain.slots
-        assert flat < 0.05, level.name
-        assert level.terrain.block_height >= 0.1, level.name  # at least 5 cm after 50-100% scaling
+    for name, terrain in walker_terrains().items():
+        if terrain.block_frequency and not terrain.gap_frequency:
+            flat = (1 - terrain.block_frequency) ** terrain.slots
+            assert flat < 0.05, name
+            assert terrain.block_height >= 0.1, name  # at least 5 cm after 50-100% scaling

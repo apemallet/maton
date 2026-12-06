@@ -1,4 +1,4 @@
-"""Inspect a walker structure without a policy, MJX, or a display server."""
+"""Inspect walker and course geometry without a policy, MJX, or a display server."""
 
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -6,8 +6,66 @@ from xml.etree import ElementTree as ET
 import mujoco
 import numpy as np
 
-from maton.rendering import draw_model
+from maton.curriculum import CurriculumConfig
+from maton.rendering import ROLLOUT_HEIGHT_LIMITS, draw_model
+from maton.terrain import course_boxes, rectangle_count, sample_terrain
 from maton.walker import WalkerConfig
+
+
+def level_boxes(curriculum: CurriculumConfig, level: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
+    """Return floor and overhead bounds for a 1-based level and an episode seed."""
+    import jax
+
+    if not 1 <= level <= len(curriculum.levels):
+        raise ValueError(f'Level {level} is outside 1..{len(curriculum.levels)}')
+    if seed < 0:
+        raise ValueError('Seed must be nonnegative')
+    config = curriculum.levels[level - 1].terrain
+    # Match the terrain subkey used by WalkerEnv.reset for this episode.
+    terrain_key, _, _ = jax.random.split(jax.random.key(seed), 3)
+    terrain = sample_terrain(terrain_key, config, head_hitters=curriculum.has_head_hitters)
+    boxes = np.asarray(course_boxes(terrain, config, curriculum.floor_bottom))
+    count = rectangle_count(config)
+    overhead = boxes[count:]
+    if curriculum.has_head_hitters:
+        overhead = overhead[np.asarray(terrain[:, 5]) > 0]
+    return boxes[:count], overhead
+
+
+def preview_level(path: Path, output: Path, *, level: int, seed: int) -> Path:
+    """Save the whole course with the rollout camera's height range plus padding."""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+    from matplotlib.patches import Rectangle
+
+    curriculum = CurriculumConfig.load(path)
+    floor, overhead = level_boxes(curriculum, level, seed)
+    course = curriculum.levels[level - 1]
+    figure = Figure(figsize=(15, 5), dpi=140, layout='constrained')
+    FigureCanvasAgg(figure)
+    axes = figure.add_subplot()
+    edges = np.concatenate((floor[:1, 0], floor[:, 1]))
+    axes.stairs(floor[:, 3], edges, baseline=curriculum.floor_bottom, fill=True,
+                facecolor='#a9bfaa', edgecolor='#355a43', linewidth=1)
+    for left, right, bottom, top in overhead:
+        axes.add_patch(Rectangle((left, bottom), right - left, top - bottom,
+                                 facecolor='#dbad83', edgecolor='#884b2e', linewidth=1))
+    for x, label in ((0, 'Start'), (course.terrain.length, 'Finish')):
+        axes.axvline(x, color='#52677b', linestyle='--', linewidth=1)
+        axes.annotate(label, (x, 1), xycoords=('data', 'axes fraction'), xytext=(0, 4),
+                      textcoords='offset points', ha='center', va='bottom', fontsize=9)
+    bottom, top = ROLLOUT_HEIGHT_LIMITS
+    padding = .5  # metres of extra vertical context on each side
+    axes.set(xlim=(edges[0] - .2, edges[-1] + .2), ylim=(bottom - padding, top + padding),
+             xlabel='Distance (m)', ylabel='Elevation (m)')
+    axes.set_facecolor('#eef3f7')
+    axes.set_axisbelow(True)
+    axes.grid(alpha=.25)
+    title = course.name if course.name == path.stem else f'{path.stem} · {course.name}'
+    figure.suptitle(f'{title} · Level {level} · Seed {seed}')
+    output.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(output, format='png')
+    return output
 
 
 def preview_walker(path: Path, output: Path | None = None, *, neutral: bool = False) -> Path:

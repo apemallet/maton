@@ -10,6 +10,9 @@ import numpy as np
 from scipy.spatial import ConvexHull
 
 
+ROLLOUT_HEIGHT_LIMITS = (-1.4, 2.4)  # metres relative to the starting floor
+
+
 def limb_colors(model: Any) -> np.ndarray:
     """Stable per-body brightness offsets; preserve torso, terrain, and alpha."""
     colors = np.array(model.geom_rgba, copy=True)
@@ -189,7 +192,7 @@ def render_episode(episode: Path, output: Path | None = None) -> Path:
             mujoco.mj_forward(model, data)  # pyright: ignore[reportAttributeAccessIssue]
             axes.clear()
             center = max(1.5, float(qpos[0]))
-            axes.set(xlim=(center - 3, center + 4), ylim=(-1.4, 2.4),
+            axes.set(xlim=(center - 3, center + 4), ylim=ROLLOUT_HEIGHT_LIMITS,
                      xlabel="distance (m)", ylabel="height (m)", aspect="equal")
             draw_model(model, data, axes, colors=colors)
             draw_eye_rays(model, data, axes, lidar_count, lidar_range)

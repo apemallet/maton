@@ -6,7 +6,7 @@ import math
 import tomllib
 from typing import Any
 
-from maton.terrain import TerrainConfig
+from maton.terrain import FixedTerrain, Terrain, TerrainConfig
 
 
 @dataclass(frozen=True)
@@ -14,7 +14,7 @@ class Level:
     """Promote after `successes_required` successes among the last `window` episodes here."""
     name: str
     successes_required: int
-    terrain: TerrainConfig
+    terrain: Terrain
     window: int = 10
     efficiency_penalty: float = 0.0  # reward per J/(body mass * gravity), active throughout this level
 
@@ -42,10 +42,12 @@ class CurriculumConfig:
             raise ValueError("replay must be a probability below 1")
         if not math.isfinite(self.pain_penalty) or self.pain_penalty < 0:
             raise ValueError("pain_penalty must be finite and nonnegative")
-        topology = {(x.terrain.slots, x.terrain.spacing, x.terrain.start_length, x.terrain.run_out)
-                    for x in self.levels}
+        topology = {("fixed", terrain.length, len(terrain.floor), len(terrain.overhead))
+                    if isinstance(terrain, FixedTerrain)
+                    else ("sampled", terrain.slots, terrain.spacing, terrain.start_length, terrain.run_out)
+                    for terrain in (level.terrain for level in self.levels)}
         if len(topology) != 1:
-            raise ValueError("Levels must share slots, spacing, start_length, and run_out (fixed MJX shapes)")
+            raise ValueError("Levels must share terrain topology (fixed MJX shapes)")
         if len({x.name for x in self.levels}) != len(self.levels):
             raise ValueError("Curriculum level names must be unique")
         if self.replay > 0 and len({x.efficiency_penalty for x in self.levels}) > 1:
@@ -71,13 +73,26 @@ class CurriculumConfig:
         for entry in values.get("levels", []):
             if entry.keys() - {"name", "successes_required", "window", "terrain", "efficiency_penalty"}:
                 raise ValueError("Unknown curriculum level settings")
-            levels.append(Level(entry["name"], entry.get("successes_required", required),
-                                TerrainConfig(**(shared | entry.get("terrain", {}))),
+            terrain = shared | entry.get("terrain", {})
+            geometry = FixedTerrain(**terrain) if "length" in terrain else TerrainConfig(**terrain)
+            levels.append(Level(entry["name"], entry.get("successes_required", required), geometry,
                                 entry.get("window", window), entry.get("efficiency_penalty", efficiency)))
         return cls(tuple(levels), values.get("replay", 0.0), values.get("pain_penalty", 0.0))
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+    @property
+    def floor_bottom(self) -> float:
+        depths = [-min(row[3] for row in terrain.floor) if isinstance(terrain, FixedTerrain)
+                  else max(terrain.gap_height, terrain.central_gap_depth) - terrain.elevation[0]
+                  for terrain in (level.terrain for level in self.levels)]
+        return -max(1.0, max(depths) + 0.5)
+
+    @property
+    def has_head_hitters(self) -> bool:
+        return any(isinstance(level.terrain, TerrainConfig) and level.terrain.head_hitter_frequency > 0
+                   for level in self.levels)
 
 
 @dataclass

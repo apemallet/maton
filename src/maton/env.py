@@ -14,7 +14,7 @@ import numpy as np
 from jaxtyping import Array
 
 from maton.walker import WalkerConfig, default_walker
-from maton.terrain import TerrainConfig, course_boxes, floor_elevation, rectangle_count, rectangles, sample_terrain
+from maton.terrain import FixedTerrain, TerrainConfig, course_boxes, floor_elevation, rectangle_count, rectangles, sample_terrain
 from maton.curriculum import CurriculumConfig, Level
 
 
@@ -133,15 +133,18 @@ class WalkerEnv:
         self.config = config
         self.walker = walker or default_walker()
         self.curriculum = curriculum or CurriculumConfig((Level("course", 1, terrain),))
-        self.terrain_config = terrain = self.curriculum.levels[0].terrain
-        self._floor_bottom = -max(1.0, max(max(x.terrain.gap_height, x.terrain.central_gap_depth) - x.terrain.elevation[0]
-                                           for x in self.curriculum.levels) + 0.5)
-        self._head_hitters = any(level.terrain.head_hitter_frequency > 0 for level in self.curriculum.levels)
-        self._ground_count = rectangle_count(terrain)
-        box_count = self._ground_count + (terrain.slots if self._head_hitters else 0)
-        placeholder = np.tile([-0.1, 0.1, -1.0, 0.0], (box_count, 1))
+        self.terrain_config = self.curriculum.levels[0].terrain
+        self._floor_bottom = self.curriculum.floor_bottom
+        self._head_hitters = self.curriculum.has_head_hitters
+        self._ground_count = rectangle_count(self.terrain_config)
+        if isinstance(self.terrain_config, FixedTerrain):
+            overhead_count = len(self.terrain_config.overhead)
+        else:
+            overhead_count = self.terrain_config.slots if self._head_hitters else 0
+        self._box_count = self._ground_count + overhead_count
+        placeholder = np.tile([-0.1, 0.1, -1.0, 0.0], (self._box_count, 1))
         self.model = mujoco.MjModel.from_xml_string(_xml(config, self.walker, placeholder, self._ground_count))  # pyright: ignore[reportAttributeAccessIssue]
-        self._foot_geoms = jnp.array([False] * box_count + [geom.contact for body in self.walker.ordered_bodies
+        self._foot_geoms = jnp.array([False] * self._box_count + [geom.contact for body in self.walker.ordered_bodies
                                                           for geom in body.geoms])
         self._geom_bodies = jnp.asarray(self.model.geom_bodyid)
         self.weight = float(self.model.body_mass.sum()) * 9.81
@@ -271,9 +274,12 @@ class WalkerEnv:
         pain_penalty = self.curriculum.pain_penalty
         if pain_penalty:
             blocks = jnp.zeros(self.model.ngeom, dtype=bool)
-            blocks = blocks.at[2:self._ground_count - 1:3].set(state.terrain[:, 1] > 0)
-            if self._head_hitters:
-                blocks = blocks.at[self._ground_count:self._ground_count + self.terrain_config.slots].set(state.terrain[:, 5] > 0)
+            if isinstance(self.terrain_config, FixedTerrain):
+                blocks = blocks.at[:self._box_count].set(state.terrain[:, 4] > 0)
+            else:
+                blocks = blocks.at[2:self._ground_count - 1:3].set(state.terrain[:, 1] > 0)
+                if self._head_hitters:
+                    blocks = blocks.at[self._ground_count:self._box_count].set(state.terrain[:, 5] > 0)
 
         def physics_step(_, carry):
             data, work, hit = carry

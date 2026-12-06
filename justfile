@@ -105,6 +105,12 @@ view-walker walker="biped" pose="zero":
     @uv run snakemake data/walkers/{{ walker }}/{{ pose }}.png
     @{{ open }} data/walkers/{{ walker }}/{{ pose }}.png
 
+# preview a course from evals/<name>, curricula/<name>, or jobs/<name>
+[group("tools")]
+view-level source seed="0" level="1":
+    @uv run snakemake "data/{{ source }}/levels/level-{{ level }}-seed{{ seed }}.png"
+    @{{ open }} "data/{{ source }}/levels/level-{{ level }}-seed{{ seed }}.png"
+
 # build the talk deck (and any data/ media it references), then open it
 [group("tools")]
 talk *args:

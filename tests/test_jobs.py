@@ -211,11 +211,15 @@ def test_advanced_job_resolves_root_references_and_has_its_own_evaluation():
 @pytest.mark.parametrize('algorithm', ['tdmpc2', 'dreamer'])
 def test_nml_v2_jobs_share_curriculum_and_have_exact_evaluation_checkpoints(algorithm):
     from maton.curriculum import CurriculumConfig
+    from maton.terrain import TerrainConfig
 
     job = Job.load(f'configs/jobs/advanced/biped-{algorithm}-NML-v2-s0.toml')
     assert job.source is not None and job.source.name in {f'biped-{algorithm}-v4-s0', 'advanced/biped-tdmpc2-NML-s0'}
     levels = CurriculumConfig.load(job.reference('curriculum')).levels
-    assert [level.terrain.central_gap_width for level in levels] == [0.25, 0.45, 0.65, 0.85, 0.85]
+    terrains = [level.terrain for level in levels]
+    assert [terrain.central_gap_width for terrain in terrains if isinstance(terrain, TerrainConfig)] == [
+        0.25, 0.45, 0.65, 0.85, 0.85,
+    ]
     assert levels[-1].terrain == levels[-2].terrain
     assert [level.efficiency_penalty for level in levels] == [0, 0, 0, 0, 2]
     assert all((level.successes_required, level.window) == (15, 20) for level in levels)

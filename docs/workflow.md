@@ -14,6 +14,7 @@ biped-*-{report}-s{N} progress/ → data/reports/{report}/levels.png   (curricul
 saved episode → render/{evaluation}-seed{seed}.mp4   (episode i uses seed evaluation.seed + i)
 saved episode → trace/{evaluation}-seed{seed}.json   (2D geometry for the talk's replay canvas)
 walker → data/walkers/{walker}/{zero,neutral}.png
+eval, curriculum, or job TOML → data/{source}/levels/level-{level}-seed{seed}.png
 talk/slides.html + referenced data/ media → data/talk/index.html   (`--config draft=1`: on-disk media only, placeholders for the rest)
 ```
 
@@ -59,6 +60,57 @@ drop the parent's curve too. Adding or changing a curve never retrains.
 Named evaluations share training. Changing `render` only selects videos; it does
 not invalidate trajectories. An explicitly requested video can use any valid
 episode index, including those outside the default `render` selection.
+
+# Fixed evaluation courses
+
+Each course in [configs/evals](../configs/evals/) is a hand-authored 16 m layout
+with the same geometry on every seed.
+
+| Course | Layout |
+| --- | --- |
+| `flat` | Level floor |
+| `small-blocks` | Fourteen low blocks with varied spacing |
+| `stairs` | Paired ascending and descending treads |
+| `gaps` | Evenly spaced deep gaps, then variable gaps between 0.37–0.64 m platforms |
+| `stair-gaps` | Paired treads and deep gaps, then variable gaps between 0.66–0.82 m two-tread platforms |
+| `shallow-trenches` | 0.75 m and 4 m wide with 10–12 cm drops |
+| `deep-trenches` | NML's 0.85 m crossing, then a 4 m crossing, both with deep drops |
+| `duck` | Two long roofs separated by 2 m of open floor, with low blocks under the second |
+
+Reference a course as a held-out curriculum from a job in `configs/jobs/`.
+
+```toml
+[evaluations.duck]
+curriculum = "../evals/duck.toml"
+level = 1
+seed = 1000
+episodes = 20
+env = { randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+```
+
+For cross-job comparisons, match seeds, physics settings, and the simulated
+episode time limit. Distance reached complements success on the widest gaps.
+
+Set `length` in `[terrain]` to author fixed geometry. Floor spans are
+`[left, right, height_or_depth]` in metres. `blocks` use positive heights,
+`steps` use signed elevations, and `trenches` use positive depths. Unspecified
+floor stays at zero elevation. `overhead` boxes use `[left, right, bottom, top]`
+and can span floor obstacles. Leave 1 m clear at each end.
+
+# Preview level geometry
+
+```sh
+just view-level evals/duck 1000
+just view-level curricula/head-hitters 1000 6
+just view-level jobs/head-hitters/ppo 1000 6
+```
+
+Pass the source relative to `configs/`, without `.toml`, then the episode seed
+and an optional 1-based level (default 1). A job uses its resolved training
+curriculum. The PNG shows the full course horizontally and uses the rollout
+camera's height range with an extra 0.5 m above and below. Deep trenches can
+extend below the frame. Use `just build` with the PNG path to generate it without
+opening a viewer. No checkpoint is required.
 
 # Inheritance and fine-tuning
 

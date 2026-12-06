@@ -1,0 +1,10 @@
+[terrain]
+length = 16.0
+# The far bank of the second trench is beyond the standard 3 m lidar range.
+trenches = [
+    [3.25, 4.00, 0.10],
+    [8.50, 12.50, 0.12],
+]
+
+[[levels]]
+name = "shallow-trenches"

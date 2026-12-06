@@ -1,0 +1,10 @@
+[terrain]
+length = 16.0
+# Match the 0.85 m NML hard crossing, then use the same 4 m width as Shallow Trenches.
+trenches = [
+    [3.25, 4.10, 10.0],
+    [8.50, 12.50, 12.0],
+]
+
+[[levels]]
+name = "deep-trenches"

@@ -1,0 +1,5 @@
+[terrain]
+length = 16.0
+
+[[levels]]
+name = "flat"
