@@ -173,6 +173,9 @@ Each learner (`ppo`, `sac`, `tdmpc2`, `dreamer`) trains from scratch on seeds 0,
 1, and 2 with the same environment and budget. Each run evaluates 20 episodes
 per level under nominal physics. Artifacts go under `data/jobs/head-hitters/{learner}-s{seed}/`.
 
+The v2 forks use the lower clearance. `head-hitters-v2-symmetry` enables left-right
+augmentation. `head-hitters-v2-dist` uses forward distance for the progress reward.
+
 ## Multi-GPU training
 
 On your GPU allocation, run `just devices` to check what JAX can see. All four

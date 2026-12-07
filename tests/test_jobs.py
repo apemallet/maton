@@ -86,6 +86,25 @@ def test_head_hitters_v2_only_lowers_clearance(algorithm):
         assert fork.training_spec() == expected
 
 
+@pytest.mark.parametrize('algorithm', ALGORITHMS)
+@pytest.mark.parametrize(('variant', 'table', 'key', 'value'), [
+    ('symmetry', 'training', 'symmetry', True),
+    ('dist', 'env', 'progress_mode', 'distance'),
+])
+def test_head_hitters_v2_forks_override_one_setting(algorithm, variant, table, key, value):
+    root = Path('configs/jobs')
+    originals = Job.named(root, f'head-hitters-v2/{algorithm}')
+    fork_name = f'head-hitters-v2-{variant}/{algorithm}'
+    forks = Job.named(root, fork_name)
+    assert [job.name for job in forks] == [f'{fork_name}-s{seed}' for seed in (0, 1, 2)]
+    for original, fork in zip(originals, forks, strict=True):
+        assert fork.evaluations == original.evaluations
+        expected = original.training_spec()
+        expected[table][key] = value
+        assert fork.training_spec() == expected
+        assert fork.config().resolved()[table][key] == value
+
+
 def test_stage_fingerprints_and_immutable_training(tmp_path):
     path = copy_job(tmp_path)
     original = Job.load(path)

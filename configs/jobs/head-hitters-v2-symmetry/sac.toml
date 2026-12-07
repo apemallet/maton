@@ -1,0 +1,5 @@
+extends = "head-hitters-v2/sac"
+seeds = [0, 1, 2]
+
+[training]
+symmetry = true
