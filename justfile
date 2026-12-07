@@ -125,12 +125,12 @@ talk-draft *args:
     @uv run snakemake data/talk --config draft=1 --forcerun talk {{ args }}
     @{{ open }} data/talk/index.html
 
-# pack the repository for LLM context into numbered parts under 75 KB (repomix; skips data/, lockfiles, and talk/slides.html)
+# pack the repository for LLM context into numbered parts under 75 KB (repomix; code, configs, and docs only)
 [group("tools")]
 pack dir="data/repomix":
     @just bprint "📦 Packing the repository into {{ dir }}/repomix.N.xml..."
     @uv run --no-project python -c "import shutil; shutil.rmtree('{{ dir }}', ignore_errors=True)"
-    @repomix --quiet --output {{ dir }}/repomix.xml --split-output 73kb --ignore "data/**,uv.lock,flake.lock,talk/slides.html"
+    @repomix --quiet --output {{ dir }}/repomix.xml --split-output 73kb --ignore "data/**,uv.lock,flake.lock,talk/**,**/*.png,**/*.jpg,**/*.jpeg,**/*.svg,**/*.mp4,**/*.pdf,**/*.html"
 
 # tabulate and plot finished v4 seeds: data/reports/v4/{report.md,comparison.png}
 [group("tools")]
