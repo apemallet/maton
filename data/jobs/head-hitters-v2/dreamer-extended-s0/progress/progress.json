@@ -1,0 +1,45 @@
+{
+  "job": "head-hitters-v2/dreamer-extended-s0",
+  "algorithm": "dreamer",
+  "training_fingerprint": "2a8394f97ad6e09fa9a6916113742e3f1d298b53d55311b989d6677247292bce",
+  "total": 4194304,
+  "steps": 4194304,
+  "complete": true,
+  "hours": 2.9946,
+  "sessions": [
+    {
+      "started": "2026-12-07T01:43:09+00:00",
+      "hours": 1.4955,
+      "steps": [
+        0,
+        2097152
+      ],
+      "machine": "bgpu-f9-u21",
+      "device": "gpu",
+      "revision": "3804825fe1b19652588b20b1b79f655fe816711c",
+      "dirty": true
+    },
+    {
+      "started": "2026-12-07T03:25:42+00:00",
+      "hours": 1.4991,
+      "steps": [
+        2097152,
+        4194304
+      ],
+      "machine": "bgpu-f9-u21",
+      "device": "gpu",
+      "revision": "3804825fe1b19652588b20b1b79f655fe816711c",
+      "dirty": true
+    }
+  ],
+  "curriculum": {
+    "level": 7,
+    "name": "treacherous-terrain",
+    "successes": 15,
+    "successes_required": 15,
+    "window": 20,
+    "complete": true,
+    "efficiency_weight": 2.0
+  },
+  "latest": {}
+}

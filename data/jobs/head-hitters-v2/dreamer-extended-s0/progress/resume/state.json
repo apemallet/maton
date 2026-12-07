@@ -1,0 +1,36 @@
+{
+  "step": 4194304,
+  "episodes": 19142,
+  "updates": 131040,
+  "seconds": 10712.96132475813,
+  "key": [
+    1539392514,
+    4042974042
+  ],
+  "curriculum": {
+    "level": 7,
+    "recent": [
+      true,
+      true,
+      true,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "complete": true
+  }
+}

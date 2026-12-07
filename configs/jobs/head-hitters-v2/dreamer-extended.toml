@@ -1,0 +1,7 @@
+extends = "head-hitters-v2/dreamer"
+seeds = [0]
+# Stage the source run's full Dreamer resume state before building this job.
+continue_from = { job = "head-hitters-v2/dreamer-s0" }
+
+[training]
+steps = 4_194_304

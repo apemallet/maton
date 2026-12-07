@@ -1,0 +1,18 @@
+{
+  "steps": 4194304,
+  "complete": true,
+  "updates": 131040,
+  "episodes": 19142,
+  "seconds": 10713.316931145964,
+  "checkpoint": "data/jobs/head-hitters-v2/dreamer-extended-s0/progress/dreamer.pkl",
+  "upstream_commit": "e01491fad6434b2245a3b8ca201dd7faedcc458c",
+  "curriculum": {
+    "level": 7,
+    "name": "treacherous-terrain",
+    "successes": 15,
+    "successes_required": 15,
+    "window": 20,
+    "complete": true,
+    "efficiency_weight": 2.0
+  }
+}
