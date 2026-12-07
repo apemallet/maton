@@ -1,0 +1,54 @@
+# Long (24 m) procedural showcase courses for head-hitters-v2 evaluation.
+# 1 m start + 22 obstacle slots + 1 m run-out = 24 m total (3x the 8 m training course).
+successes_required = 15
+window = 20
+pain_penalty = 0.5
+efficiency_penalty = 2.0
+
+[terrain]
+slots = 22
+spacing = 1.0
+start_length = 1.0
+run_out = 1.0
+block_frequency = 0.0
+gap_frequency = 0.0
+head_hitter_clearance = [0.94, 1.02]
+head_hitter_thickness = 0.22
+
+[[levels]]
+name = "long-limbo"
+[levels.terrain]
+block_frequency = 0.15
+block_height = 0.12
+block_width = [0.20, 0.45]
+head_hitter_frequency = 0.65
+head_hitter_clearance = [0.92, 1.00]
+
+[[levels]]
+name = "long-treacherous"
+[levels.terrain]
+block_frequency = 0.30
+block_height = 0.20
+block_width = [0.25, 0.65]
+gap_frequency = 0.45
+head_hitter_frequency = 0.20
+gap_height = 20.0
+gap_width = [0.42, 0.62]
+step_frequency = 0.35
+step_height = [0.08, 0.18]
+elevation = [-0.45, 0.45]
+
+[[levels]]
+name = "extreme-chaos"
+[levels.terrain]
+block_frequency = 0.30
+block_height = 0.24
+block_width = [0.25, 0.70]
+gap_frequency = 0.45
+head_hitter_frequency = 0.25
+head_hitter_clearance = [0.89, 0.98]
+gap_height = 20.0
+gap_width = [0.45, 0.68]
+step_frequency = 0.40
+step_height = [0.10, 0.22]
+elevation = [-0.50, 0.50]

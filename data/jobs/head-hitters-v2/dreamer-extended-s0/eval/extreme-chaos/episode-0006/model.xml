@@ -1,0 +1,128 @@
+<mujoco model="biped">
+  <compiler angle="radian"/>
+
+  <option timestep="0.01" solver="CG" iterations="6" ls_iterations="4"/>
+
+  <visual>
+    <global offwidth="960" offheight="540"/>
+  </visual>
+
+  <default>
+    <geom contype="2" friction="1.6 0.01 0.001"/>
+  </default>
+
+  <worldbody>
+    <geom name="ground0" size="1.5 0.6 10.5" pos="-0.5 0 -10.5" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground1" size="0.143698 0.6 10.5" pos="1.1437 0 -10.5" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground2" size="0.268884 0.6 0.793156" pos="1.55628 0 -20.2068" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground3" size="0.0874183 0.6 10.5" pos="1.91258 0 -10.5" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground4" size="0.178822 0.6 10.5" pos="2.17882 0 -10.5" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground5" size="0.234922 0.6 1.30547" pos="2.59257 0 -19.6945" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground6" size="0.0862553 0.6 10.5" pos="2.91374 0 -10.5" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground7" size="0.102426 0.6 10.5797" pos="3.10243 0 -10.4203" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground8" size="0.295225 0.6 3.72187" pos="3.50008 0 -17.2781" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground9" size="0.102349 0.6 10.5797" pos="3.89765 0 -10.4203" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground10" size="0.113046 0.6 10.5797" pos="4.11305 0 -10.4203" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground11" size="0.304272 0.6 1.39175" pos="4.53036 0 -19.6083" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground12" size="0.0826814 0.6 10.5797" pos="4.91732 0 -10.4203" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground13" size="0.152705 0.6 10.6323" pos="5.1527 0 -10.3677" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground14" size="0.177788 0.6 10.6323" pos="5.4832 0 -10.3677" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground15" size="0.169508 0.6 10.6323" pos="5.83049 0 -10.3677" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground16" size="0.151134 0.6 10.6323" pos="6.15113 0 -10.3677" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground17" size="0.226078 0.6 5.62628" pos="6.52835 0 -15.3737" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground18" size="0.122788 0.6 10.6323" pos="6.87721 0 -10.3677" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground19" size="0.165324 0.6 10.6323" pos="7.16532 0 -10.3677" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground20" size="0.245359 0.6 1.96194" pos="7.57601 0 -19.0381" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground21" size="0.0893166 0.6 10.6323" pos="7.91068 0 -10.3677" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground22" size="0.0869865 0.6 10.5523" pos="8.08699 0 -10.4477" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground23" size="0.209326 0.6 10.6433" pos="8.3833 0 -10.3567" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground24" size="0.203688 0.6 10.5523" pos="8.79631 0 -10.4477" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground25" size="0.249665 0.6 10.5523" pos="9.24966 0 -10.4477" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground26" size="0.17088 0.6 10.6599" pos="9.67021 0 -10.3401" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground27" size="0.0794549 0.6 10.5523" pos="9.92055 0 -10.4477" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground28" size="0.0952063 0.6 10.6516" pos="10.0952 0 -10.3484" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground29" size="0.279725 0.6 4.59439" pos="10.4701 0 -16.4056" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground30" size="0.125069 0.6 10.6516" pos="10.8749 0 -10.3484" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground31" size="0.127455 0.6 10.6516" pos="11.1275 0 -10.3484" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground32" size="0.218432 0.6 10.6516" pos="11.4733 0 -10.3484" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground33" size="0.154113 0.6 10.6516" pos="11.8459 0 -10.3484" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground34" size="0.101948 0.6 10.6516" pos="12.1019 0 -10.3484" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground35" size="0.318678 0.6 3.23617" pos="12.5226 0 -17.7638" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground36" size="0.0793738 0.6 10.6516" pos="12.9206 0 -10.3484" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground37" size="0.12401 0.6 10.5903" pos="13.124 0 -10.4097" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground38" size="0.258176 0.6 3.91087" pos="13.5062 0 -17.0891" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground39" size="0.117815 0.6 10.5903" pos="13.8822 0 -10.4097" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground40" size="0.166399 0.6 10.6953" pos="14.1664 0 -10.3047" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground41" size="0.214468 0.6 10.6953" pos="14.5473 0 -10.3047" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground42" size="0.119133 0.6 10.6953" pos="14.8809 0 -10.3047" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground43" size="0.136429 0.6 10.6953" pos="15.1364 0 -10.3047" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground44" size="0.257031 0.6 4.61259" pos="15.5299 0 -16.3874" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground45" size="0.106539 0.6 10.6953" pos="15.8935 0 -10.3047" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground46" size="0.124125 0.6 10.7461" pos="16.1241 0 -10.2539" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground47" size="0.275606 0.6 5.48298" pos="16.5239 0 -15.517" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground48" size="0.100269 0.6 10.7461" pos="16.8997 0 -10.2539" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground49" size="0.155339 0.6 10.7461" pos="17.1553 0 -10.2539" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground50" size="0.246902 0.6 0.889223" pos="17.5576 0 -20.1108" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground51" size="0.0977583 0.6 10.7461" pos="17.9022 0 -10.2539" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground52" size="0.210817 0.6 10.7461" pos="18.2108 0 -10.2539" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground53" size="0.184698 0.6 10.7461" pos="18.6063 0 -10.2539" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground54" size="0.104485 0.6 10.7461" pos="18.8955 0 -10.2539" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground55" size="0.0978384 0.6 10.7461" pos="19.0978 0 -10.2539" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground56" size="0.191994 0.6 10.829" pos="19.3877 0 -10.171" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground57" size="0.210168 0.6 10.7461" pos="19.7898 0 -10.2539" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground58" size="0.154096 0.6 10.6577" pos="20.1541 0 -10.3423" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground59" size="0.23917 0.6 10.6577" pos="20.5474 0 -10.3423" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground60" size="0.106734 0.6 10.6577" pos="20.8933 0 -10.3423" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground61" size="0.0923491 0.6 10.7146" pos="21.0924 0 -10.2854" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground62" size="0.227791 0.6 2.63325" pos="21.4125 0 -18.3668" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground63" size="0.17986 0.6 10.7146" pos="21.8201 0 -10.2854" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground64" size="0.14224 0.6 10.605" pos="22.1422 0 -10.395" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground65" size="0.185711 0.6 10.6734" pos="22.4702 0 -10.3266" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground66" size="0.17205 0.6 10.605" pos="22.8279 0 -10.395" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="ground67" size="1.5 0.6 10.605" pos="24.5 0 -10.395" type="box" contype="1" conaffinity="2" rgba="0.5 0.6 0.5 1"/>
+    <geom name="head-hitter0" size="0.177788 0.6 0.11" pos="5.4832 0 1.31138" type="box" contype="1" conaffinity="2" rgba="0.74 0.38 0.21 1"/>
+    <geom name="head-hitter1" size="0.218432 0.6 0.11" pos="11.4733 0 1.31873" type="box" contype="1" conaffinity="2" rgba="0.74 0.38 0.21 1"/>
+    <geom name="head-hitter2" size="0.214468 0.6 0.11" pos="14.5473 0 1.39162" type="box" contype="1" conaffinity="2" rgba="0.74 0.38 0.21 1"/>
+    <geom name="head-hitter3" size="0.184698 0.6 0.11" pos="18.6063 0 1.56389" type="box" contype="1" conaffinity="2" rgba="0.74 0.38 0.21 1"/>
+    <geom name="head-hitter4" size="0.23917 0.6 0.11" pos="20.5474 0 1.37832" type="box" contype="1" conaffinity="2" rgba="0.74 0.38 0.21 1"/>
+    <light pos="0 -3 6"/>
+    <body name="torso" pos="0 0 1">
+      <joint name="root_x" type="slide" armature="0.02" axis="1 0 0" limited="false"/>
+      <joint name="root_z" type="slide" armature="0.02" limited="false"/>
+      <joint name="root_pitch" armature="0.02" damping="0.1" axis="0 1 0" limited="false"/>
+      <geom size="0.09 0.15" quat="0 1 0 0" type="capsule" rgba="0.2 0.35 0.8 1" mass="3"/>
+      <body name="thigh_left" pos="0 -0.11 -0.15">
+        <joint name="hip_left" range="-1.39626 1.39626" armature="0.02" damping="0.5" axis="0 1 0"/>
+        <geom size="0.045 0.175" pos="0 0 -0.175" type="capsule" rgba="0.2 0.35 0.8 1" mass="0.8"/>
+        <body name="shin_left" pos="0 0 -0.35">
+          <joint name="knee_left" range="-0.0872665 2.18166" armature="0.02" damping="0.5" axis="0 1 0"/>
+          <geom size="0.035 0.175" pos="0 0 -0.175" type="capsule" rgba="0.2 0.35 0.8 1" mass="0.5"/>
+          <geom size="0.075 0.08" pos="0 0 -0.35" quat="0.707107 0 -0.707107 0" type="capsule" rgba="0.2 0.35 0.8 1" mass="0.15"/>
+          <site name="touch_shin_left_1" size="0.08475 0.08" pos="0 0 -0.35" quat="0.707107 0 -0.707107 0" type="capsule"/>
+        </body>
+      </body>
+      <body name="thigh_right" pos="0 0.11 -0.15">
+        <joint name="hip_right" range="-1.39626 1.39626" armature="0.02" damping="0.5" axis="0 1 0"/>
+        <geom size="0.045 0.175" pos="0 0 -0.175" type="capsule" rgba="0.2 0.35 0.8 1" mass="0.8"/>
+        <body name="shin_right" pos="0 0 -0.35">
+          <joint name="knee_right" range="-0.0872665 2.18166" armature="0.02" damping="0.5" axis="0 1 0"/>
+          <geom size="0.035 0.175" pos="0 0 -0.175" type="capsule" rgba="0.2 0.35 0.8 1" mass="0.5"/>
+          <geom size="0.075 0.08" pos="0 0 -0.35" quat="0.707107 0 -0.707107 0" type="capsule" rgba="0.2 0.35 0.8 1" mass="0.15"/>
+          <site name="touch_shin_right_1" size="0.08475 0.08" pos="0 0 -0.35" quat="0.707107 0 -0.707107 0" type="capsule"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <general joint="hip_left" ctrlrange="-1 1" ctrllimited="true" gear="20"/>
+    <general joint="knee_left" ctrlrange="-1 1" ctrllimited="true" gear="20"/>
+    <general joint="hip_right" ctrlrange="-1 1" ctrllimited="true" gear="20"/>
+    <general joint="knee_right" ctrlrange="-1 1" ctrllimited="true" gear="20"/>
+  </actuator>
+
+  <sensor>
+    <touch site="touch_shin_left_1" name="contact_shin_left_1"/>
+    <touch site="touch_shin_right_1" name="contact_shin_right_1"/>
+  </sensor>
+</mujoco>

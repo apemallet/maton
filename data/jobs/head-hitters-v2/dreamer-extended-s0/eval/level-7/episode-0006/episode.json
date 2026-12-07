@@ -1,13 +1,13 @@
 {
   "seed": 1006,
-  "steps": 512,
-  "reward": 58.165273348626215,
+  "steps": 454,
+  "reward": 153.0640471826773,
   "level": 6,
   "level_name": "dangerous-gaps",
-  "success": false,
-  "distance": 6.272171497344971,
-  "terminated": false,
-  "truncated": true,
+  "success": true,
+  "distance": 8.008035659790039,
+  "terminated": true,
+  "truncated": false,
   "dt": 0.04,
   "lidar_count": 9,
   "lidar_range": 3.0,
@@ -17,8 +17,8 @@
     "strength": 1.0,
     "gravity": 1.0
   },
-  "work_joules": 772.3050412414595,
-  "seconds": 20.48,
-  "cost_of_transport": null,
-  "upright_fraction": 1.0
+  "work_joules": 965.2917040903121,
+  "seconds": 18.16,
+  "cost_of_transport": 2.0826272969533797,
+  "upright_fraction": 0.9868131868131869
 }

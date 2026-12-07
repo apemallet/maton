@@ -1,11 +1,11 @@
 {
   "seed": 1011,
   "steps": 153,
-  "reward": 130.83368215709925,
+  "reward": 121.30718618631363,
   "level": 0,
   "level_name": "flat-walking",
   "success": true,
-  "distance": 8.024556159973145,
+  "distance": 8.002466201782227,
   "terminated": true,
   "truncated": false,
   "dt": 0.04,
@@ -17,8 +17,8 @@
     "strength": 1.0,
     "gravity": 1.0
   },
-  "work_joules": 495.55938106775284,
+  "work_joules": 511.6512089371681,
   "seconds": 6.12,
-  "cost_of_transport": 1.066973570913222,
+  "cost_of_transport": 1.1046612937244644,
   "upright_fraction": 1.0
 }

@@ -1,11 +1,11 @@
 {
   "seed": 1006,
-  "steps": 221,
-  "reward": 155.1705892495811,
+  "steps": 164,
+  "reward": 153.49794047698379,
   "level": 1,
   "level_name": "small-blocks",
   "success": true,
-  "distance": 8.005043029785156,
+  "distance": 8.03117847442627,
   "terminated": true,
   "truncated": false,
   "dt": 0.04,
@@ -17,8 +17,8 @@
     "strength": 1.0,
     "gravity": 1.0
   },
-  "work_joules": 626.4596446752548,
-  "seconds": 8.84,
-  "cost_of_transport": 1.3520987461522713,
+  "work_joules": 611.6536266207695,
+  "seconds": 6.5600000000000005,
+  "cost_of_transport": 1.3158465885799036,
   "upright_fraction": 1.0
 }

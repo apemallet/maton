@@ -1,0 +1,133 @@
+{
+  "episodes": 5,
+  "successes": 5,
+  "success_rate": 1.0,
+  "mean_distance": 16.02223930358887,
+  "mean_return": 349.1372084640112,
+  "mean_upright_fraction": 1.0,
+  "results": [
+    {
+      "seed": 1000,
+      "steps": 375,
+      "reward": 348.7181947671925,
+      "level": 0,
+      "level_name": "gaps",
+      "success": true,
+      "distance": 16.017684936523438,
+      "terminated": true,
+      "truncated": false,
+      "dt": 0.04,
+      "lidar_count": 9,
+      "lidar_range": 3.0,
+      "physics": {
+        "friction": 1.0,
+        "mass": 1.0,
+        "strength": 1.0,
+        "gravity": 1.0
+      },
+      "work_joules": 1041.438970722258,
+      "seconds": 15.0,
+      "cost_of_transport": 1.1233447475229357,
+      "upright_fraction": 1.0
+    },
+    {
+      "seed": 1001,
+      "steps": 372,
+      "reward": 349.99778544763103,
+      "level": 0,
+      "level_name": "gaps",
+      "success": true,
+      "distance": 16.032960891723633,
+      "terminated": true,
+      "truncated": false,
+      "dt": 0.04,
+      "lidar_count": 9,
+      "lidar_range": 3.0,
+      "physics": {
+        "friction": 1.0,
+        "mass": 1.0,
+        "strength": 1.0,
+        "gravity": 1.0
+      },
+      "work_joules": 988.0909176766872,
+      "seconds": 14.88,
+      "cost_of_transport": 1.06478556556148,
+      "upright_fraction": 1.0
+    },
+    {
+      "seed": 1002,
+      "steps": 399,
+      "reward": 349.52060219086707,
+      "level": 0,
+      "level_name": "gaps",
+      "success": true,
+      "distance": 16.015390396118164,
+      "terminated": true,
+      "truncated": false,
+      "dt": 0.04,
+      "lidar_count": 9,
+      "lidar_range": 3.0,
+      "physics": {
+        "friction": 1.0,
+        "mass": 1.0,
+        "strength": 1.0,
+        "gravity": 1.0
+      },
+      "work_joules": 1017.9280926883221,
+      "seconds": 15.96,
+      "cost_of_transport": 1.0981421249902563,
+      "upright_fraction": 1.0
+    },
+    {
+      "seed": 1003,
+      "steps": 387,
+      "reward": 348.3732580994256,
+      "level": 0,
+      "level_name": "gaps",
+      "success": true,
+      "distance": 16.0336971282959,
+      "terminated": true,
+      "truncated": false,
+      "dt": 0.04,
+      "lidar_count": 9,
+      "lidar_range": 3.0,
+      "physics": {
+        "friction": 1.0,
+        "mass": 1.0,
+        "strength": 1.0,
+        "gravity": 1.0
+      },
+      "work_joules": 1010.9023281782866,
+      "seconds": 15.48,
+      "cost_of_transport": 1.0893175537057438,
+      "upright_fraction": 1.0
+    },
+    {
+      "seed": 1004,
+      "steps": 414,
+      "reward": 349.07620181493985,
+      "level": 0,
+      "level_name": "gaps",
+      "success": true,
+      "distance": 16.011463165283203,
+      "terminated": true,
+      "truncated": false,
+      "dt": 0.04,
+      "lidar_count": 9,
+      "lidar_range": 3.0,
+      "physics": {
+        "friction": 1.0,
+        "mass": 1.0,
+        "strength": 1.0,
+        "gravity": 1.0
+      },
+      "work_joules": 1008.7650882676244,
+      "seconds": 16.56,
+      "cost_of_transport": 1.0885239876885786,
+      "upright_fraction": 1.0
+    }
+  ],
+  "mean_work_joules": 1013.4250795066357,
+  "mean_successful_cost_of_transport": 1.0928227958937988,
+  "mean_successful_seconds": 15.576000000000002
+}

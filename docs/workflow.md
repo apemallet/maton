@@ -65,8 +65,8 @@ a video for any recorded episode.
 
 # Fixed evaluation courses
 
-Each course in [configs/evals](../configs/evals/) is a hand-authored 16 m layout
-with the same geometry on every seed.
+Each course in [configs/evals](../configs/evals/) is a hand-authored layout
+with the same geometry on every seed (16 m for the core suite; 24–30 m for the showcase courses).
 
 | Course | Layout |
 | --- | --- |
@@ -78,6 +78,9 @@ with the same geometry on every seed.
 | `shallow-trenches` | 0.75 m and 4 m wide with 10–12 cm drops |
 | `deep-trenches` | NML's 0.85 m crossing, then a 4 m crossing, both with deep drops |
 | `duck` | Two long roofs separated by 2 m of open floor, with low blocks under the second |
+| `gauntlet` | 30 m parkour course: hurdles, elevated tunnel, chasm islands, stairs, and low-clearance finale |
+| `limbo-parkour` | 24 m progressive low roofs (1.00 m down to 0.87 m) over blocks, trench, and a deep gap |
+| `sky-bridges` | 24 m stepped chasm islands (0.42–0.60 m gaps) with three overhead beams |
 
 Reference a course as a held-out curriculum from a job in `configs/jobs/`.
 

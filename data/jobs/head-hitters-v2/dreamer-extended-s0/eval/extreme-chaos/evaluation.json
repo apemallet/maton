@@ -1,0 +1,108 @@
+{
+  "checkpoint": "final",
+  "level": 3,
+  "seed": 1000,
+  "episodes": 15,
+  "curriculum": {
+    "successes_required": 15,
+    "window": 20,
+    "pain_penalty": 0.5,
+    "efficiency_penalty": 2.0,
+    "terrain": {
+      "slots": 22,
+      "spacing": 1.0,
+      "start_length": 1.0,
+      "run_out": 1.0,
+      "block_frequency": 0.0,
+      "gap_frequency": 0.0,
+      "head_hitter_clearance": [
+        0.94,
+        1.02
+      ],
+      "head_hitter_thickness": 0.22
+    },
+    "levels": [
+      {
+        "name": "long-limbo",
+        "terrain": {
+          "block_frequency": 0.15,
+          "block_height": 0.12,
+          "block_width": [
+            0.2,
+            0.45
+          ],
+          "head_hitter_frequency": 0.65,
+          "head_hitter_clearance": [
+            0.92,
+            1.0
+          ]
+        }
+      },
+      {
+        "name": "long-treacherous",
+        "terrain": {
+          "block_frequency": 0.3,
+          "block_height": 0.2,
+          "block_width": [
+            0.25,
+            0.65
+          ],
+          "gap_frequency": 0.45,
+          "head_hitter_frequency": 0.2,
+          "gap_height": 20.0,
+          "gap_width": [
+            0.42,
+            0.62
+          ],
+          "step_frequency": 0.35,
+          "step_height": [
+            0.08,
+            0.18
+          ],
+          "elevation": [
+            -0.45,
+            0.45
+          ]
+        }
+      },
+      {
+        "name": "extreme-chaos",
+        "terrain": {
+          "block_frequency": 0.3,
+          "block_height": 0.24,
+          "block_width": [
+            0.25,
+            0.7
+          ],
+          "gap_frequency": 0.45,
+          "head_hitter_frequency": 0.25,
+          "head_hitter_clearance": [
+            0.89,
+            0.98
+          ],
+          "gap_height": 20.0,
+          "gap_width": [
+            0.45,
+            0.68
+          ],
+          "step_frequency": 0.4,
+          "step_height": [
+            0.1,
+            0.22
+          ],
+          "elevation": [
+            -0.5,
+            0.5
+          ]
+        }
+      }
+    ]
+  },
+  "env": {
+    "episode_length": 1536,
+    "randomize_friction": 0.0,
+    "randomize_mass": 0.0,
+    "randomize_strength": 0.0,
+    "randomize_gravity": 0.0
+  }
+}

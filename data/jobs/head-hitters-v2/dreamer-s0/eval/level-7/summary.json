@@ -2,18 +2,18 @@
   "episodes": 20,
   "successes": 1,
   "success_rate": 0.05,
-  "mean_distance": 2.9789676040410997,
-  "mean_return": -20.51972417961806,
-  "mean_upright_fraction": 0.957331524615235,
+  "mean_distance": 2.5829208008013667,
+  "mean_return": -14.498624439435662,
+  "mean_upright_fraction": 0.9643153699936639,
   "results": [
     {
       "seed": 1000,
-      "steps": 459,
-      "reward": -26.21195983258076,
+      "steps": 470,
+      "reward": -4.619549591443501,
       "level": 6,
       "level_name": "dangerous-gaps",
       "success": false,
-      "distance": 6.861876487731934,
+      "distance": 3.598637342453003,
       "terminated": true,
       "truncated": false,
       "dt": 0.04,
@@ -25,19 +25,19 @@
         "strength": 1.0,
         "gravity": 1.0
       },
-      "work_joules": 747.4572798172012,
-      "seconds": 18.36,
+      "work_joules": 539.8129644952714,
+      "seconds": 18.8,
       "cost_of_transport": null,
-      "upright_fraction": 0.9456521739130435
+      "upright_fraction": 0.9171974522292994
     },
     {
       "seed": 1001,
       "steps": 512,
-      "reward": -66.28556106099859,
+      "reward": -38.93311507347971,
       "level": 6,
       "level_name": "dangerous-gaps",
       "success": false,
-      "distance": 2.509411096572876,
+      "distance": 2.506364345550537,
       "terminated": false,
       "truncated": true,
       "dt": 0.04,
@@ -49,7 +49,7 @@
         "strength": 1.0,
         "gravity": 1.0
       },
-      "work_joules": 665.1629184558988,
+      "work_joules": 791.1251676250249,
       "seconds": 20.48,
       "cost_of_transport": null,
       "upright_fraction": 1.0
@@ -57,11 +57,11 @@
     {
       "seed": 1002,
       "steps": 512,
-      "reward": -36.68004982266575,
+      "reward": -32.96371985110454,
       "level": 6,
       "level_name": "dangerous-gaps",
       "success": false,
-      "distance": 1.8825647830963135,
+      "distance": 1.8744925260543823,
       "terminated": false,
       "truncated": true,
       "dt": 0.04,
@@ -73,43 +73,19 @@
         "strength": 1.0,
         "gravity": 1.0
       },
-      "work_joules": 532.3854553187266,
+      "work_joules": 510.29575052671134,
       "seconds": 20.48,
       "cost_of_transport": null,
       "upright_fraction": 1.0
     },
     {
       "seed": 1003,
-      "steps": 350,
-      "reward": -20.821938881650567,
-      "level": 6,
-      "level_name": "dangerous-gaps",
-      "success": false,
-      "distance": 4.585194110870361,
-      "terminated": true,
-      "truncated": false,
-      "dt": 0.04,
-      "lidar_count": 9,
-      "lidar_range": 3.0,
-      "physics": {
-        "friction": 1.0,
-        "mass": 1.0,
-        "strength": 1.0,
-        "gravity": 1.0
-      },
-      "work_joules": 546.4962625056505,
-      "seconds": 14.0,
-      "cost_of_transport": null,
-      "upright_fraction": 0.9287749287749287
-    },
-    {
-      "seed": 1004,
       "steps": 512,
-      "reward": 47.19064307305962,
+      "reward": -68.28056839294732,
       "level": 6,
       "level_name": "dangerous-gaps",
       "success": false,
-      "distance": 3.4043242931365967,
+      "distance": 1.9368728399276733,
       "terminated": false,
       "truncated": true,
       "dt": 0.04,
@@ -121,7 +97,31 @@
         "strength": 1.0,
         "gravity": 1.0
       },
-      "work_joules": 569.8277190190274,
+      "work_joules": 445.5991140017286,
+      "seconds": 20.48,
+      "cost_of_transport": null,
+      "upright_fraction": 1.0
+    },
+    {
+      "seed": 1004,
+      "steps": 512,
+      "reward": 37.00378256617114,
+      "level": 6,
+      "level_name": "dangerous-gaps",
+      "success": false,
+      "distance": 3.651897668838501,
+      "terminated": false,
+      "truncated": true,
+      "dt": 0.04,
+      "lidar_count": 9,
+      "lidar_range": 3.0,
+      "physics": {
+        "friction": 1.0,
+        "mass": 1.0,
+        "strength": 1.0,
+        "gravity": 1.0
+      },
+      "work_joules": 634.5472616525367,
       "seconds": 20.48,
       "cost_of_transport": null,
       "upright_fraction": 1.0
@@ -129,11 +129,11 @@
     {
       "seed": 1005,
       "steps": 512,
-      "reward": -60.27594935661182,
+      "reward": -59.173211365472525,
       "level": 6,
       "level_name": "dangerous-gaps",
       "success": false,
-      "distance": 2.4757280349731445,
+      "distance": 2.5159244537353516,
       "terminated": false,
       "truncated": true,
       "dt": 0.04,
@@ -145,19 +145,19 @@
         "strength": 1.0,
         "gravity": 1.0
       },
-      "work_joules": 736.8206764627248,
+      "work_joules": 709.9826193787158,
       "seconds": 20.48,
       "cost_of_transport": null,
       "upright_fraction": 1.0
     },
     {
       "seed": 1006,
-      "steps": 65,
-      "reward": -4.353493589907885,
+      "steps": 87,
+      "reward": -16.191540759056807,
       "level": 6,
       "level_name": "dangerous-gaps",
       "success": false,
-      "distance": 1.697205901145935,
+      "distance": 1.6198153495788574,
       "terminated": true,
       "truncated": false,
       "dt": 0.04,
@@ -169,19 +169,19 @@
         "strength": 1.0,
         "gravity": 1.0
       },
-      "work_joules": 197.1170456111431,
-      "seconds": 2.6,
+      "work_joules": 249.6896710023284,
+      "seconds": 3.48,
       "cost_of_transport": null,
-      "upright_fraction": 0.6212121212121212
+      "upright_fraction": 0.5
     },
     {
       "seed": 1007,
       "steps": 512,
-      "reward": 33.52829088806175,
+      "reward": 43.56215755897574,
       "level": 6,
       "level_name": "dangerous-gaps",
       "success": false,
-      "distance": 2.910611867904663,
+      "distance": 3.0057532787323,
       "terminated": false,
       "truncated": true,
       "dt": 0.04,
@@ -193,7 +193,7 @@
         "strength": 1.0,
         "gravity": 1.0
       },
-      "work_joules": 818.6155101470649,
+      "work_joules": 665.2614903338253,
       "seconds": 20.48,
       "cost_of_transport": null,
       "upright_fraction": 1.0
@@ -201,11 +201,11 @@
     {
       "seed": 1008,
       "steps": 512,
-      "reward": -71.5529698121245,
+      "reward": -64.22114549577236,
       "level": 6,
       "level_name": "dangerous-gaps",
       "success": false,
-      "distance": 1.5141113996505737,
+      "distance": 2.8018476963043213,
       "terminated": false,
       "truncated": true,
       "dt": 0.04,
@@ -217,7 +217,7 @@
         "strength": 1.0,
         "gravity": 1.0
       },
-      "work_joules": 693.3381471801549,
+      "work_joules": 733.9459477588534,
       "seconds": 20.48,
       "cost_of_transport": null,
       "upright_fraction": 1.0
@@ -225,11 +225,11 @@
     {
       "seed": 1009,
       "steps": 512,
-      "reward": -70.53595036128536,
+      "reward": -56.62387892883271,
       "level": 6,
       "level_name": "dangerous-gaps",
       "success": false,
-      "distance": 1.749784231185913,
+      "distance": 1.8058868646621704,
       "terminated": false,
       "truncated": true,
       "dt": 0.04,
@@ -241,7 +241,7 @@
         "strength": 1.0,
         "gravity": 1.0
       },
-      "work_joules": 718.2144630774856,
+      "work_joules": 743.3477081619203,
       "seconds": 20.48,
       "cost_of_transport": null,
       "upright_fraction": 1.0
@@ -249,11 +249,11 @@
     {
       "seed": 1010,
       "steps": 512,
-      "reward": 7.185760231455788,
+      "reward": -12.877598908729851,
       "level": 6,
       "level_name": "dangerous-gaps",
       "success": false,
-      "distance": 3.6654841899871826,
+      "distance": 3.6411516666412354,
       "terminated": false,
       "truncated": true,
       "dt": 0.04,
@@ -265,7 +265,7 @@
         "strength": 1.0,
         "gravity": 1.0
       },
-      "work_joules": 761.4218028746545,
+      "work_joules": 813.3189941402525,
       "seconds": 20.48,
       "cost_of_transport": null,
       "upright_fraction": 1.0
@@ -273,11 +273,11 @@
     {
       "seed": 1011,
       "steps": 512,
-      "reward": 7.941087297862396,
+      "reward": 8.41483475570567,
       "level": 6,
       "level_name": "dangerous-gaps",
       "success": false,
-      "distance": 1.6203240156173706,
+      "distance": 1.7317965030670166,
       "terminated": false,
       "truncated": true,
       "dt": 0.04,
@@ -289,7 +289,7 @@
         "strength": 1.0,
         "gravity": 1.0
       },
-      "work_joules": 559.4966664584354,
+      "work_joules": 596.1067900173366,
       "seconds": 20.48,
       "cost_of_transport": null,
       "upright_fraction": 1.0
@@ -297,11 +297,11 @@
     {
       "seed": 1012,
       "steps": 512,
-      "reward": 9.974663311499171,
+      "reward": -1.053760866401717,
       "level": 6,
       "level_name": "dangerous-gaps",
       "success": false,
-      "distance": 1.0625172853469849,
+      "distance": 0.28489789366722107,
       "terminated": false,
       "truncated": true,
       "dt": 0.04,
@@ -313,7 +313,7 @@
         "strength": 1.0,
         "gravity": 1.0
       },
-      "work_joules": 546.5733832363039,
+      "work_joules": 454.35259786527604,
       "seconds": 20.48,
       "cost_of_transport": null,
       "upright_fraction": 1.0
@@ -321,11 +321,11 @@
     {
       "seed": 1013,
       "steps": 512,
-      "reward": -27.965740625048056,
+      "reward": 36.01591968163848,
       "level": 6,
       "level_name": "dangerous-gaps",
       "success": false,
-      "distance": 4.486972332000732,
+      "distance": 3.8604774475097656,
       "terminated": false,
       "truncated": true,
       "dt": 0.04,
@@ -337,19 +337,19 @@
         "strength": 1.0,
         "gravity": 1.0
       },
-      "work_joules": 589.7299821190536,
+      "work_joules": 654.0034115128219,
       "seconds": 20.48,
       "cost_of_transport": null,
-      "upright_fraction": 0.797270955165692
+      "upright_fraction": 1.0
     },
     {
       "seed": 1014,
       "steps": 512,
-      "reward": -75.9183995850035,
+      "reward": -99.4646267471835,
       "level": 6,
       "level_name": "dangerous-gaps",
       "success": false,
-      "distance": 1.620607852935791,
+      "distance": 1.6119236946105957,
       "terminated": false,
       "truncated": true,
       "dt": 0.04,
@@ -361,7 +361,7 @@
         "strength": 1.0,
         "gravity": 1.0
       },
-      "work_joules": 748.3344808407128,
+      "work_joules": 677.034260449931,
       "seconds": 20.48,
       "cost_of_transport": null,
       "upright_fraction": 1.0
@@ -369,11 +369,11 @@
     {
       "seed": 1015,
       "steps": 512,
-      "reward": 4.456020289682783,
+      "reward": -2.713816378673073,
       "level": 6,
       "level_name": "dangerous-gaps",
       "success": false,
-      "distance": 0.5538915991783142,
+      "distance": -0.022753464058041573,
       "terminated": false,
       "truncated": true,
       "dt": 0.04,
@@ -385,19 +385,19 @@
         "strength": 1.0,
         "gravity": 1.0
       },
-      "work_joules": 432.60433005262166,
+      "work_joules": 340.57283898303285,
       "seconds": 20.48,
       "cost_of_transport": null,
       "upright_fraction": 1.0
     },
     {
       "seed": 1016,
-      "steps": 456,
-      "reward": -97.30780844413675,
+      "steps": 190,
+      "reward": -31.525083391927183,
       "level": 6,
       "level_name": "dangerous-gaps",
       "success": false,
-      "distance": 2.738778829574585,
+      "distance": 2.7298951148986816,
       "terminated": true,
       "truncated": false,
       "dt": 0.04,
@@ -409,19 +409,19 @@
         "strength": 1.0,
         "gravity": 1.0
       },
-      "work_joules": 731.0700719449669,
-      "seconds": 18.240000000000002,
+      "work_joules": 430.85304678976536,
+      "seconds": 7.6000000000000005,
       "cost_of_transport": null,
-      "upright_fraction": 0.9452954048140044
+      "upright_fraction": 0.8691099476439791
     },
     {
       "seed": 1017,
-      "steps": 189,
-      "reward": 128.73189006373286,
+      "steps": 209,
+      "reward": 111.28316615521908,
       "level": 6,
       "level_name": "dangerous-gaps",
       "success": true,
-      "distance": 8.031488418579102,
+      "distance": 8.00046157836914,
       "terminated": true,
       "truncated": false,
       "dt": 0.04,
@@ -433,19 +433,19 @@
         "strength": 1.0,
         "gravity": 1.0
       },
-      "work_joules": 656.6735469698906,
-      "seconds": 7.5600000000000005,
-      "cost_of_transport": 1.4126431416487004,
+      "work_joules": 677.602661728859,
+      "seconds": 8.36,
+      "cost_of_transport": 1.4633190970451553,
       "upright_fraction": 1.0
     },
     {
       "seed": 1018,
       "steps": 512,
-      "reward": -61.91777511173859,
+      "reward": -69.06361023150384,
       "level": 6,
       "level_name": "dangerous-gaps",
       "success": false,
-      "distance": 1.6241929531097412,
+      "distance": 1.6158266067504883,
       "terminated": false,
       "truncated": true,
       "dt": 0.04,
@@ -457,21 +457,21 @@
         "strength": 1.0,
         "gravity": 1.0
       },
-      "work_joules": 615.3134841322899,
+      "work_joules": 653.7908148337156,
       "seconds": 20.48,
       "cost_of_transport": null,
       "upright_fraction": 1.0
     },
     {
       "seed": 1019,
-      "steps": 272,
-      "reward": -29.575242263963446,
+      "steps": 512,
+      "reward": 31.452876476105303,
       "level": 6,
       "level_name": "dangerous-gaps",
       "success": false,
-      "distance": 4.584282398223877,
-      "terminated": true,
-      "truncated": false,
+      "distance": 2.887246608734131,
+      "terminated": false,
+      "truncated": true,
       "dt": 0.04,
       "lidar_count": 9,
       "lidar_range": 3.0,
@@ -481,13 +481,13 @@
         "strength": 1.0,
         "gravity": 1.0
       },
-      "work_joules": 447.92346011660993,
-      "seconds": 10.88,
+      "work_joules": 646.2287754034624,
+      "seconds": 20.48,
       "cost_of_transport": null,
-      "upright_fraction": 0.9084249084249084
+      "upright_fraction": 1.0
     }
   ],
-  "mean_work_joules": 615.7288343170309,
-  "mean_successful_cost_of_transport": 1.4126431416487004,
-  "mean_successful_seconds": 7.5600000000000005
+  "mean_work_joules": 598.3735943330685,
+  "mean_successful_cost_of_transport": 1.4633190970451553,
+  "mean_successful_seconds": 8.36
 }

@@ -1,11 +1,11 @@
 {
   "seed": 1011,
-  "steps": 197,
-  "reward": 156.27838082425296,
+  "steps": 210,
+  "reward": 154.8324673436582,
   "level": 6,
   "level_name": "dangerous-gaps",
   "success": true,
-  "distance": 8.001323699951172,
+  "distance": 7.995023727416992,
   "terminated": true,
   "truncated": false,
   "dt": 0.04,
@@ -17,8 +17,8 @@
     "strength": 1.0,
     "gravity": 1.0
   },
-  "work_joules": 646.7489484846592,
-  "seconds": 7.88,
-  "cost_of_transport": 1.3965383677464536,
+  "work_joules": 704.8170408383012,
+  "seconds": 8.4,
+  "cost_of_transport": 1.5231252568610802,
   "upright_fraction": 1.0
 }

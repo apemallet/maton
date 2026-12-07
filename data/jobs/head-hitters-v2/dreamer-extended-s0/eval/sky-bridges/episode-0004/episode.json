@@ -1,0 +1,24 @@
+{
+  "seed": 1004,
+  "steps": 195,
+  "reward": -2.8874398241750896,
+  "level": 0,
+  "level_name": "sky-bridges",
+  "success": false,
+  "distance": 6.919875621795654,
+  "terminated": true,
+  "truncated": false,
+  "dt": 0.04,
+  "lidar_count": 9,
+  "lidar_range": 3.0,
+  "physics": {
+    "friction": 1.0,
+    "mass": 1.0,
+    "strength": 1.0,
+    "gravity": 1.0
+  },
+  "work_joules": 549.7921828143299,
+  "seconds": 7.8,
+  "cost_of_transport": null,
+  "upright_fraction": 0.8622448979591837
+}

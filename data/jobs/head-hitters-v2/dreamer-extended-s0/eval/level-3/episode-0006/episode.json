@@ -1,11 +1,11 @@
 {
   "seed": 1006,
   "steps": 162,
-  "reward": 141.97241513058543,
+  "reward": 137.3790002129972,
   "level": 2,
   "level_name": "step-ups",
   "success": true,
-  "distance": 8.008028030395508,
+  "distance": 8.033349990844727,
   "terminated": true,
   "truncated": false,
   "dt": 0.04,
@@ -17,8 +17,8 @@
     "strength": 1.0,
     "gravity": 1.0
   },
-  "work_joules": 569.6198133826256,
+  "work_joules": 576.4170734882355,
   "seconds": 6.48,
-  "cost_of_transport": 1.2289620820571427,
+  "cost_of_transport": 1.2397072149049588,
   "upright_fraction": 1.0
 }

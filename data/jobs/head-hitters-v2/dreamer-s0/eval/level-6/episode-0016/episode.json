@@ -1,11 +1,11 @@
 {
   "seed": 1016,
-  "steps": 152,
-  "reward": 145.10704463720322,
+  "steps": 155,
+  "reward": 124.36614639312029,
   "level": 5,
   "level_name": "head-hitters",
   "success": true,
-  "distance": 8.019003868103027,
+  "distance": 8.00809383392334,
   "terminated": true,
   "truncated": false,
   "dt": 0.04,
@@ -17,8 +17,8 @@
     "strength": 1.0,
     "gravity": 1.0
   },
-  "work_joules": 507.9405354857445,
-  "seconds": 6.08,
-  "cost_of_transport": 1.0943882725045324,
+  "work_joules": 513.781457901001,
+  "seconds": 6.2,
+  "cost_of_transport": 1.1084810025009,
   "upright_fraction": 1.0
 }

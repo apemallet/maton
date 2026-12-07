@@ -1,11 +1,11 @@
 {
   "seed": 1018,
-  "steps": 139,
-  "reward": -23.193809239193797,
+  "steps": 248,
+  "reward": -30.20545407757163,
   "level": 7,
   "level_name": "treacherous-terrain",
   "success": false,
-  "distance": 2.1249821186065674,
+  "distance": 4.241209983825684,
   "terminated": true,
   "truncated": false,
   "dt": 0.04,
@@ -17,8 +17,8 @@
     "strength": 1.0,
     "gravity": 1.0
   },
-  "work_joules": 403.2049652226269,
-  "seconds": 5.5600000000000005,
+  "work_joules": 821.7722154855728,
+  "seconds": 9.92,
   "cost_of_transport": null,
-  "upright_fraction": 0.8214285714285714
+  "upright_fraction": 0.8955823293172691
 }

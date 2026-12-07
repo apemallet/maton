@@ -1,0 +1,24 @@
+{
+  "seed": 1003,
+  "steps": 578,
+  "reward": 201.83924375195056,
+  "level": 0,
+  "level_name": "long-limbo",
+  "success": true,
+  "distance": 24.056987762451172,
+  "terminated": true,
+  "truncated": false,
+  "dt": 0.04,
+  "lidar_count": 9,
+  "lidar_range": 3.0,
+  "physics": {
+    "friction": 1.0,
+    "mass": 1.0,
+    "strength": 1.0,
+    "gravity": 1.0
+  },
+  "work_joules": 1868.5560252219439,
+  "seconds": 23.12,
+  "cost_of_transport": 1.34197324574883,
+  "upright_fraction": 1.0
+}

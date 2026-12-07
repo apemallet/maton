@@ -1,0 +1,133 @@
+{
+  "episodes": 5,
+  "successes": 5,
+  "success_rate": 1.0,
+  "mean_distance": 16.028787231445314,
+  "mean_return": 273.1157387676183,
+  "mean_upright_fraction": 1.0,
+  "results": [
+    {
+      "seed": 1000,
+      "steps": 689,
+      "reward": 261.4041821965948,
+      "level": 0,
+      "level_name": "duck",
+      "success": true,
+      "distance": 16.0450382232666,
+      "terminated": true,
+      "truncated": false,
+      "dt": 0.04,
+      "lidar_count": 9,
+      "lidar_range": 3.0,
+      "physics": {
+        "friction": 1.0,
+        "mass": 1.25,
+        "strength": 0.75,
+        "gravity": 1.0
+      },
+      "work_joules": 1769.7877027094364,
+      "seconds": 27.560000000000002,
+      "cost_of_transport": 1.5245770750883378,
+      "upright_fraction": 1.0
+    },
+    {
+      "seed": 1001,
+      "steps": 672,
+      "reward": 293.99708670191467,
+      "level": 0,
+      "level_name": "duck",
+      "success": true,
+      "distance": 16.00889778137207,
+      "terminated": true,
+      "truncated": false,
+      "dt": 0.04,
+      "lidar_count": 9,
+      "lidar_range": 3.0,
+      "physics": {
+        "friction": 1.0,
+        "mass": 1.25,
+        "strength": 0.75,
+        "gravity": 1.0
+      },
+      "work_joules": 1682.1766450703144,
+      "seconds": 26.88,
+      "cost_of_transport": 1.4523762396635629,
+      "upright_fraction": 1.0
+    },
+    {
+      "seed": 1002,
+      "steps": 686,
+      "reward": 236.91016397997737,
+      "level": 0,
+      "level_name": "duck",
+      "success": true,
+      "distance": 16.0686092376709,
+      "terminated": true,
+      "truncated": false,
+      "dt": 0.04,
+      "lidar_count": 9,
+      "lidar_range": 3.0,
+      "physics": {
+        "friction": 1.0,
+        "mass": 1.25,
+        "strength": 0.75,
+        "gravity": 1.0
+      },
+      "work_joules": 1775.51243147254,
+      "seconds": 27.44,
+      "cost_of_transport": 1.527264988036429,
+      "upright_fraction": 1.0
+    },
+    {
+      "seed": 1003,
+      "steps": 714,
+      "reward": 351.754482523771,
+      "level": 0,
+      "level_name": "duck",
+      "success": true,
+      "distance": 16.0067138671875,
+      "terminated": true,
+      "truncated": false,
+      "dt": 0.04,
+      "lidar_count": 9,
+      "lidar_range": 3.0,
+      "physics": {
+        "friction": 1.0,
+        "mass": 1.25,
+        "strength": 0.75,
+        "gravity": 1.0
+      },
+      "work_joules": 1767.9405208230019,
+      "seconds": 28.560000000000002,
+      "cost_of_transport": 1.526632262670751,
+      "upright_fraction": 1.0
+    },
+    {
+      "seed": 1004,
+      "steps": 680,
+      "reward": 221.51277843583375,
+      "level": 0,
+      "level_name": "duck",
+      "success": true,
+      "distance": 16.014677047729492,
+      "terminated": true,
+      "truncated": false,
+      "dt": 0.04,
+      "lidar_count": 9,
+      "lidar_range": 3.0,
+      "physics": {
+        "friction": 1.0,
+        "mass": 1.25,
+        "strength": 0.75,
+        "gravity": 1.0
+      },
+      "work_joules": 1713.9811509251595,
+      "seconds": 27.2,
+      "cost_of_transport": 1.4793019319750342,
+      "upright_fraction": 1.0
+    }
+  ],
+  "mean_work_joules": 1741.8796902000904,
+  "mean_successful_cost_of_transport": 1.5020304994868232,
+  "mean_successful_seconds": 27.528
+}

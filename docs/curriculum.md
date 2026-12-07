@@ -62,6 +62,9 @@ The walker can see them with its existing lidar and duck underneath.
 
 [Head hitters v2](../configs/curricula/head-hitters-v2.toml) lowers the clearance
 to 0.94–1.02 m. Preview the forked jobs with `just job head-hitters-v2/ppo -n`.
+[Head hitters showcase](../configs/curricula/head-hitters-showcase.toml) scales the
+procedural course to 24 m (`long-limbo`, `long-treacherous`, `extreme-chaos`) for
+extended-horizon evaluation on `head-hitters-v2/dreamer-extended`.
 
 - `head_hitter_frequency` is the per-slot probability of a suspended block, sharing
   slots with floor blocks and gaps. `block_width` controls both kinds of block.

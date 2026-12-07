@@ -1,0 +1,24 @@
+{
+  "seed": 1004,
+  "steps": 680,
+  "reward": 221.51277843583375,
+  "level": 0,
+  "level_name": "duck",
+  "success": true,
+  "distance": 16.014677047729492,
+  "terminated": true,
+  "truncated": false,
+  "dt": 0.04,
+  "lidar_count": 9,
+  "lidar_range": 3.0,
+  "physics": {
+    "friction": 1.0,
+    "mass": 1.25,
+    "strength": 0.75,
+    "gravity": 1.0
+  },
+  "work_joules": 1713.9811509251595,
+  "seconds": 27.2,
+  "cost_of_transport": 1.4793019319750342,
+  "upright_fraction": 1.0
+}

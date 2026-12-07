@@ -5,3 +5,81 @@ continue_from = { job = "head-hitters-v2/dreamer-s0" }
 
 [training]
 steps = 4_194_304
+
+[evaluations.level-6]
+render = [0, 1]
+
+[evaluations.level-8]
+render = [0, 3, 4, 17]
+
+[evaluations.duck]
+curriculum = "../../evals/duck.toml"
+level = 1
+seed = 1000
+episodes = 5
+render = [0]
+env = { episode_length = 1024, randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.duck-heavy-weak]
+curriculum = "../../evals/duck.toml"
+level = 1
+seed = 1000
+episodes = 5
+render = [3]
+env = { episode_length = 1024, mass_scale = 1.25, strength_scale = 0.75, randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.gaps]
+curriculum = "../../evals/gaps.toml"
+level = 1
+seed = 1000
+episodes = 5
+render = [1]
+env = { episode_length = 1024, randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.gauntlet]
+curriculum = "../../evals/gauntlet.toml"
+level = 1
+seed = 1000
+episodes = 5
+render = [0, 1]
+env = { episode_length = 1536, randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.limbo-parkour]
+curriculum = "../../evals/limbo-parkour.toml"
+level = 1
+seed = 1000
+episodes = 5
+render = [1]
+env = { episode_length = 1536, randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.sky-bridges]
+curriculum = "../../evals/sky-bridges.toml"
+level = 1
+seed = 1000
+episodes = 5
+render = [1, 2]
+env = { episode_length = 1536, randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.long-limbo]
+curriculum = "../../curricula/head-hitters-showcase.toml"
+level = 1
+seed = 1000
+episodes = 10
+render = [4, 8]
+env = { episode_length = 1536, randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.long-treacherous]
+curriculum = "../../curricula/head-hitters-showcase.toml"
+level = 2
+seed = 1000
+episodes = 20
+render = [4, 10, 17]
+env = { episode_length = 1536, randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }
+
+[evaluations.extreme-chaos]
+curriculum = "../../curricula/head-hitters-showcase.toml"
+level = 3
+seed = 1000
+episodes = 15
+render = [1, 6]
+env = { episode_length = 1536, randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }

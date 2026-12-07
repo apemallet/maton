@@ -13,6 +13,7 @@ from maton.workflow import evaluation_environments
 
 EVALS = Path('configs/evals')
 COURSES = ('flat', 'small-blocks', 'stairs', 'gaps', 'stair-gaps', 'shallow-trenches', 'deep-trenches', 'duck')
+SHOWCASE_COURSES = (('gauntlet', 30.0), ('limbo-parkour', 24.0), ('sky-bridges', 24.0))
 
 
 def fixed_course(name: str) -> FixedTerrain:
@@ -35,6 +36,22 @@ def test_authored_geometry_is_seed_independent(name):
     assert np.all(boxes[:, 0] < boxes[:, 1]) and np.all(boxes[:, 2] < boxes[:, 3])
     floor = boxes[:len(terrain.floor)]
     np.testing.assert_array_equal(floor[:-1, 1], floor[1:, 0])
+
+
+@pytest.mark.parametrize(('name', 'length'), SHOWCASE_COURSES)
+def test_showcase_courses_are_valid_and_longer(name, length):
+    curriculum = CurriculumConfig.load(EVALS / f'{name}.toml')
+    assert [level.name for level in curriculum.levels] == [name]
+    terrain = fixed_course(name)
+    assert terrain.length == length
+    assert terrain.overhead
+
+
+def test_head_hitters_showcase_curriculum_is_24m_with_three_levels():
+    curriculum = CurriculumConfig.load(Path('configs/curricula/head-hitters-showcase.toml'))
+    assert [level.name for level in curriculum.levels] == ['long-limbo', 'long-treacherous', 'extreme-chaos']
+    assert all(level.terrain.length == 24.0 for level in curriculum.levels)
+    assert curriculum.has_head_hitters
 
 
 def test_curated_obstacle_sequences():

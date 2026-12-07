@@ -1,11 +1,11 @@
 {
   "seed": 1016,
-  "steps": 243,
-  "reward": 112.7534996792674,
+  "steps": 239,
+  "reward": 134.5960463974625,
   "level": 4,
   "level_name": "shallow-trenches",
   "success": true,
-  "distance": 8.008407592773438,
+  "distance": 8.001983642578125,
   "terminated": true,
   "truncated": false,
   "dt": 0.04,
@@ -17,8 +17,8 @@
     "strength": 1.0,
     "gravity": 1.0
   },
-  "work_joules": 767.3314173519611,
-  "seconds": 9.72,
-  "cost_of_transport": 1.6554489489176398,
+  "work_joules": 791.235939592123,
+  "seconds": 9.56,
+  "cost_of_transport": 1.708391206362232,
   "upright_fraction": 1.0
 }

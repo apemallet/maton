@@ -1,0 +1,24 @@
+{
+  "seed": 1001,
+  "steps": 392,
+  "reward": -93.63042787835002,
+  "level": 1,
+  "level_name": "long-treacherous",
+  "success": false,
+  "distance": 14.91724681854248,
+  "terminated": true,
+  "truncated": false,
+  "dt": 0.04,
+  "lidar_count": 9,
+  "lidar_range": 3.0,
+  "physics": {
+    "friction": 1.0,
+    "mass": 1.0,
+    "strength": 1.0,
+    "gravity": 1.0
+  },
+  "work_joules": 1369.6573600769043,
+  "seconds": 15.68,
+  "cost_of_transport": null,
+  "upright_fraction": 0.9363867684478372
+}
