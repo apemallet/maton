@@ -71,6 +71,21 @@ def test_head_hitters_jobs_share_the_course_rewards_and_budget():
         assert all(level['terrain']['head_hitter_frequency'] > 0 for level in levels[5:])
 
 
+@pytest.mark.parametrize('algorithm', ALGORITHMS)
+def test_head_hitters_v2_only_lowers_clearance(algorithm):
+    root = Path('configs/jobs')
+    originals = Job.named(root, f'head-hitters/{algorithm}')
+    forks = Job.named(root, f'head-hitters-v2/{algorithm}')
+    assert [job.name for job in forks] == [f'head-hitters-v2/{algorithm}-s{seed}' for seed in (0, 1, 2)]
+    for original, fork in zip(originals, forks, strict=True):
+        assert original.evaluations == fork.evaluations
+        expected = original.training_spec()
+        terrain = expected['curriculum']['terrain']
+        assert terrain['head_hitter_clearance'] == [1.04, 1.12]
+        terrain['head_hitter_clearance'] = [0.94, 1.02]
+        assert fork.training_spec() == expected
+
+
 def test_stage_fingerprints_and_immutable_training(tmp_path):
     path = copy_job(tmp_path)
     original = Job.load(path)

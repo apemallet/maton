@@ -60,6 +60,9 @@ trenches. Suspended blocks span the lane with 1.04–1.12 m of clearance above t
 local floor and remain in the dangerous-gaps and treacherous-terrain levels.
 The walker can see them with its existing lidar and duck underneath.
 
+[Head hitters v2](../configs/curricula/head-hitters-v2.toml) lowers the clearance
+to 0.94–1.02 m. Preview the forked jobs with `just job head-hitters-v2/ppo -n`.
+
 - `head_hitter_frequency` is the per-slot probability of a suspended block, sharing
   slots with floor blocks and gaps. `block_width` controls both kinds of block.
   `head_hitter_clearance` and `head_hitter_thickness` set the vertical bounds.
