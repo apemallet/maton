@@ -120,6 +120,7 @@ hr.rule { border: 0; height: 0; border-top: 1.5px solid var(--rule); margin: 22p
 .reveal img, .reveal video { display: block; max-width: 100%; margin: 0; }
 .frame { position: relative; overflow: hidden; background: var(--bg-2); border: 1.5px solid var(--line); box-shadow: 5px 5px 0 var(--rule); }
 .frame video, .frame img { width: 100%; height: auto; }
+.frame video { aspect-ratio: 16 / 9; }
 .frame canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
 .frame .label {
   position: absolute; left: 10px; top: 10px; z-index: 2; display: flex; gap: 8px; align-items: center;
@@ -391,11 +392,16 @@ function pending(element, paths) {
   element.replaceWith(box);
 }
 
-function pendingImages() {
+function pendingMedia() {
   document.querySelectorAll('img[src]').forEach(image => {
     const missing = () => pending(image, [image.getAttribute('src')]);
     if (image.complete && !image.naturalWidth) missing();
     else image.addEventListener('error', missing, { once: true });
+  });
+  document.querySelectorAll('video[src]').forEach(video => {
+    const missing = () => pending(video, [video.getAttribute('src')]);
+    if (video.error) missing();
+    else video.addEventListener('error', missing, { once: true });
   });
 }
 
@@ -593,7 +599,7 @@ Reveal.initialize({
   katex: { local: false, version: 'latest', trust: true, strict: "ignore", delimiters: [{ left: '$$', right: '$$', display: true }, { left: '\\(', right: '\\)', display: false }] },
   plugins: [RevealNotes, RevealMath.KaTeX],
 }).then(() => {
-  splitMarkers(); stagger(); courses(); heatmaps(); steps(); pendingImages();
+  splitMarkers(); stagger(); courses(); heatmaps(); steps(); pendingMedia();
   document.querySelectorAll('canvas.walker-replay').forEach(walkerReplay);
   chrome();
 });

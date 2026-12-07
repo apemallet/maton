@@ -9,6 +9,7 @@ wildcard_constraints:
     evaluation=NAME,
     walker=NAME,
     pose="zero|neutral",
+    preview=r"[0-9]{8}-level[1-9][0-9]*-seed[0-9]+",
     report=NAME,
     seed=r"0|[1-9][0-9]*"
 
@@ -145,6 +146,15 @@ rule render:
         "uv run python -m maton.workflow render --episode {params.episode:q} --output {output:q}"
 
 
+rule archive_preview:
+    input:
+        "data/jobs/{job}/preview/{preview}/episode.mp4"
+    output:
+        ensure("data/jobs/{job}/render/preview/{preview}.mp4", non_empty=True)
+    shell:
+        "cp {input:q} {output:q}"
+
+
 rule trace:
     input:
         episode=render_input
@@ -158,6 +168,19 @@ rule trace:
         runtime=5
     shell:
         "uv run python -m maton.workflow trace --episode {params.episode:q} --output {output:q}"
+
+
+rule trace_preview:
+    input:
+        episode="data/jobs/{job}/preview/{preview}/rollout/episode-0000"
+    output:
+        ensure("data/jobs/{job}/trace/preview/{preview}.json", non_empty=True)
+    threads: 1
+    resources:
+        mem_mb=512,
+        runtime=5
+    shell:
+        "uv run python -m maton.workflow trace --episode {input.episode:q} --output {output:q}"
 
 
 rule plot:

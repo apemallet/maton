@@ -6,6 +6,7 @@
 !/data/jobs/**/eval/**
 !/data/jobs/**/curve/**
 !/data/jobs/**/render/**
+!/data/jobs/**/trace/preview/*.json
 !/data/jobs/**/plots/**
 !/data/highlights/**
 !/data/reports/**

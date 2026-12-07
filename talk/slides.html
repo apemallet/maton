@@ -69,7 +69,7 @@
           <path d="M80 34 H160"/><path d="M88 34 l-8 22 6 22 M104 34 l8 22 -6 22 M138 34 l-8 22 6 22 M154 34 l8 22 -6 22"/>
         </g>
       </svg>
-      <h3 style="margin-top:14px">Unseen bodies <span class="tag" style="font-size:14px">(planned)</span></h3>
+      <h3 style="margin-top:14px">Unseen bodies <span class="tag" style="font-size:14px">(early trials)</span></h3>
       <p>New walker shapes: more legs, new joints.</p>
     </div>
   </div>
@@ -756,6 +756,49 @@
   </aside>
 </section>
 
+<!-- ============================================================ No Man's Land -->
+<section data-section="Results">
+  <p class="kicker in">No Man's Land training</p>
+  <h2 class="in">DreamerV3 crosses the gap in NML v3</h2>
+  <div class="grid g3" style="gap:20px; margin-top:24px">
+    <div class="in">
+      <div class="frame">
+        <canvas class="walker-replay" data-anchor="0.35" data-caption="none" aria-label="NML v2 hesitates at the edge">
+          <source data-src="data/jobs/advanced/biped-dreamer-NML-v2-s0/trace/preview/03150000-level4-seed1000.json" data-label="DreamerV3">
+        </canvas>
+      </div>
+      <h3 style="margin-top:16px">Hesitates at the edge</h3>
+      <p class="small" style="margin-top:6px">NML v2 at 3.15M steps · Level 4 · Seed 1000</p>
+    </div>
+    <div class="in">
+      <div class="frame">
+        <canvas class="walker-replay" data-anchor="0.35" data-caption="none" aria-label="NML v2 balances over the gap">
+          <source data-src="data/jobs/advanced/biped-dreamer-NML-v2-s0/trace/preview/06300000-level5-seed1001.json" data-label="DreamerV3">
+        </canvas>
+      </div>
+      <h3 style="margin-top:16px">Balances over the gap</h3>
+      <p class="small" style="margin-top:6px">NML v2 at 6.30M steps · Level 5 · Seed 1001</p>
+    </div>
+    <div class="in">
+      <div class="frame">
+        <canvas class="walker-replay" data-anchor="0.35" data-caption="none" aria-label="NML v3 crosses the gap and finishes">
+          <source data-src="data/jobs/advanced/biped-dreamer-NML-v3-s0/trace/efficient-final-seed1001.json" data-label="DreamerV3">
+        </canvas>
+      </div>
+      <h3 class="c-good" style="margin-top:16px">Crosses and finishes</h3>
+      <p class="small" style="margin-top:6px">NML v3 final checkpoint · Level 5 · Seed 1001</p>
+    </div>
+  </div>
+  <div class="panel in" style="margin-top:28px">
+    <h3>Crossing required removing the fall penalty</h3>
+    <p style="margin-top:6px">In v3, forward progress keeps its reward even if the walker falls.</p>
+  </div>
+  <aside class="notes">
+    <p>We trained DreamerV3 directly on the No Man's Land curriculum. At 3.15 million steps, v2 stops at the edge and hesitates until time runs out. At 6.30 million steps, it gets itself over the gap but balances there until time runs out.</p>
+    <p>The v3 final checkpoint crosses the same level-5 course as the middle clip and finishes in 9.4 seconds. Getting across required removing the fall penalty in the progress reward. In v2, falling could wipe out progress credit. In v3, that credit depends on forward distance.</p>
+  </aside>
+</section>
+
 <!-- ============================================================ lessons -->
 <section data-section="Lessons"><div class="vc">
   <p class="kicker in">What we learned</p>
@@ -774,36 +817,34 @@
   </div>
   </div>
   <aside class="notes">
-    <p>Two lessons. First, seeds lie: TD-MPC2 with the identical config finished 1 level-5 course with seed 0 and 9 with seed 1, so every number in this talk is pooled over seeds.</p>
+    <p>Two lessons. First, seeds lie: TD-MPC2 with the identical config finished 1 level-5 course with seed 0 and 9 with seed 1, so we pool the baseline success rates over seeds.</p>
     <p>Second, so do streaks. Our previous curriculum promoted after 7 successes in 10 episodes, and a policy that succeeded only about 30% of the time got promoted on a lucky run. Now it needs 15 of the last 20.</p>
   </aside>
 </section>
 
 <!-- ============================================================ roadmap -->
 <section data-section="Roadmap">
-  <p class="kicker in">Roadmap</p>
-  <h2 class="in">Future plans</h2>
-  <svg viewBox="0 0 1128 200" class="diagram" style="margin-top:56px">
-    <path d="M40 80 H660" stroke="var(--line)" stroke-width="3"/>
-    <path d="M660 80 H1090" stroke="var(--dim)" stroke-width="3" stroke-dasharray="8 8"/>
-    <g class="in"><rect x="48" y="68" width="24" height="24" fill="var(--text)"/><text x="60" y="140" text-anchor="middle">MJX env</text><text x="60" y="164" text-anchor="middle" class="lbl">+ 4 learners</text><text x="60" y="40" text-anchor="middle" class="lbl" style="fill:var(--good)">done</text></g>
-    <g class="in"><rect x="248" y="68" width="24" height="24" fill="var(--text)"/><text x="260" y="140" text-anchor="middle">7-level course</text><text x="260" y="164" text-anchor="middle" class="lbl">3 seeds each</text><text x="260" y="40" text-anchor="middle" class="lbl" style="fill:var(--good)">done</text></g>
-    <g class="in"><rect x="448" y="68" width="24" height="24" fill="var(--text)"/><text x="460" y="140" text-anchor="middle">Unseen physics</text><text x="460" y="164" text-anchor="middle" class="lbl">+ held-out pits</text><text x="460" y="40" text-anchor="middle" class="lbl" style="fill:var(--good)">done</text></g>
-    <g class="in"><rect x="642" y="62" width="36" height="36" fill="var(--accent)"/><text x="660" y="140" text-anchor="middle">2× budget</text><text x="660" y="164" text-anchor="middle" class="lbl">to reach level 7</text><text x="660" y="40" text-anchor="middle" class="lbl" style="fill:var(--accent)">now</text></g>
-    <g class="in"><rect x="849" y="69" width="22" height="22" fill="var(--bg)" stroke="var(--muted)" stroke-width="2"/><text x="860" y="140" text-anchor="middle">No Man's Land</text><text x="860" y="164" text-anchor="middle" class="lbl">train on pits + efficiency</text></g>
-    <g class="in"><rect x="1049" y="69" width="22" height="22" fill="var(--bg)" stroke="var(--muted)" stroke-width="2"/><text x="1060" y="140" text-anchor="middle">Unseen bodies</text><text x="1060" y="164" text-anchor="middle" class="lbl">e.g. quadruped</text></g>
-  </svg>
-  <div class="panel in" style="margin-top:40px; display:flex; align-items:center; gap:28px; padding:22px 28px">
-    <p class="tag" style="flex:none">Final comparison</p>
-    <div class="row fill" style="gap:12px; flex-wrap:wrap">
-      <span class="chip"><i class="c-accent"></i>zero-shot success: courses, physics, bodies</span>
-      <span class="chip"><i class="c-walker"></i>curriculum progress vs environment steps</span>
-      <span class="chip"><i class="c-lidar"></i>wall-clock cost</span>
-      <span class="chip"><i class="c-good"></i>side-by-side gait replays</span>
+  <div class="vc">
+    <p class="kicker in">Roadmap</p>
+    <h2 class="in">Next steps</h2>
+    <p class="lede in" style="margin-top:18px"><strong class="c-good">No Man's Land is complete.</strong> Early experiments on all three fronts are underway, with little to report so far.</p>
+    <div class="grid g3" style="margin-top:34px">
+      <div class="panel in">
+        <h3>Alternate physics</h3>
+        <p>Extend the tests with changes to friction, gravity, mass and motor strength.</p>
+      </div>
+      <div class="panel in">
+        <h3>Alternate walkers</h3>
+        <p>Try other body configurations, including a quadruped.</p>
+      </div>
+      <div class="panel in">
+        <h3>Head-hitters curriculum</h3>
+        <p>Train walkers to duck under suspended blocks.</p>
+      </div>
     </div>
   </div>
   <aside class="notes">
-    <p>Where we are: the environment and four learners, the seven-level course with three seeds each, and the unseen-physics and pit tests are done. Now we're continuing the strongest DreamerV3 and TD-MPC2 runs for twice the budget, to see whether anything reaches level 7, and finishing TD-MPC2's third seed. Next is training directly on No Man's Land pits with an efficiency penalty, and then unseen bodies.</p>
+    <p>We consider No Man's Land complete. We have started experiments with alternate physics, alternate walkers and the head-hitters curriculum. It's still early, with little to report across those experiments.</p>
   </aside>
 </section>
 

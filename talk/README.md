@@ -21,6 +21,7 @@ just talk-draft  # same, from media already on disk: nothing trains; missing med
 - Colours: use theme tokens (`var(--walker)`, `var(--rock)`, …), never hex, so both themes work.
 - Media: any `src`, `data-src` or `poster` attribute pointing into `data/` is built by Snakemake, then copied in.
   JSON media (episode traces) is embedded in the page, since a deck opened from disk cannot fetch files.
+  Selected checkpoint previews are archived as traces in `data/jobs/<job>/trace/preview/`.
   Paths in prose are ignored.
 - Learner order everywhere: DreamerV3, TD-MPC2, SAC, PPO.
 
