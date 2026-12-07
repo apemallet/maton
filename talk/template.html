@@ -171,6 +171,12 @@ html.print-pdf .in, html.reveal-print .in { opacity: 1 !important; animation: no
 /* ---------- title ---------- */
 .hero-canvas { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 400px; display: block; }
 .hero-copy { position: absolute; left: 76px; top: 74px; right: 76px; z-index: 2; }
+.replay-controls { position: absolute; left: 76px; top: 80px; z-index: 3; display: flex; align-items: center; gap: 10px;
+  font-family: var(--mono); font-size: 15px; color: var(--muted); }
+.replay-controls button { font: inherit; font-size: 18px; line-height: 1; width: 30px; height: 30px; padding: 0; cursor: pointer;
+  color: var(--text); background: var(--bg-2); border: 1.5px solid var(--line); }
+.replay-controls button:hover { border-color: var(--text); }
+.replay-controls span { min-width: 7ch; text-align: center; }
 
 /* ---------- equations ---------- */
 .eq { font-size: 31px; }
@@ -410,7 +416,7 @@ function pendingMedia() {
      <source data-src="data/jobs/<job>/trace/<eval>-seed<seed>.json" data-label="TD-MPC2" data-level="0.65 m pit"> …
    </canvas>
    Plays each trace (rendering.trace_episode) in turn, fading between them; the camera follows the torso.
-   data-level replaces the caption's "level N" (held-out courses). data-still: the first trace's whole course,
+   data-level replaces the caption's "level N" (held-out courses). data-controls: back/next buttons and a run counter. data-still: the first trace's whole course,
    at true scale, frozen at the start (x from data-from to data-to metres, z down to data-floor; finish flag at data-finish).
    In a .frame, a `.label[data-live]` and `.verdict[data-live]` follow the run that is playing: learner, level, outcome. */
 function mediaJSON(path) {
@@ -442,8 +448,22 @@ function walkerReplay(canvas) {
   const liveLabel = canvas.closest('.frame')?.querySelector('.label[data-live]');
   const liveVerdict = canvas.closest('.frame')?.querySelector('.verdict[data-live]');
   const keys = [['DreamerV3', 'dreamer'], ['TD-MPC2', 'tdmpc2'], ['SAC', 'sac'], ['PPO', 'ppo']];
+  // data-controls: "‹ 3 / 14 ›" to step through the runs by hand; restarts the chosen run
+  let counter = null;
+  if (canvas.hasAttribute('data-controls') && runs.length > 1) {
+    const box = document.createElement('div');
+    box.className = 'replay-controls';
+    box.innerHTML = '<button type="button" aria-label="Previous run">‹</button><span></span><button type="button" aria-label="Next run">›</button>';
+    const [back, , next] = box.children;
+    counter = box.children[1];
+    const jump = step => { index = (index + step + runs.length) % runs.length; t0 = null; cam = null; };
+    back.addEventListener('click', event => { event.stopPropagation(); jump(-1); back.blur(); });
+    next.addEventListener('click', event => { event.stopPropagation(); jump(1); next.blur(); });
+    canvas.after(box);
+  }
   function live() {
     shown = index;
+    if (counter) counter.textContent = `${index + 1} / ${runs.length}`;
     const { label, level, trace } = runs[index], e = trace.episode;
     const key = keys.find(([name]) => label.startsWith(name))?.[1];
     if (liveLabel) {
