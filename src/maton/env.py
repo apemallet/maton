@@ -361,6 +361,31 @@ class WalkerEnv:
                                        jnp.tanh(state.data.sensordata / 100.0), self.lidar(state)))
         return observation.astype(jnp.float32)
 
+    def symmetry(self) -> tuple[np.ndarray, np.ndarray] | None:
+        """Return `(obs_perm, act_perm)` for y -> -y reflection, or `None` if asymmetric."""
+        perms = self.walker.mirror_permutations()
+        if perms is None:
+            return None
+        joint_perm, motor_perm, contact_perm = perms
+        k = 2 * self.config.angle_harmonics
+        angle_perm = np.arange((1 + len(joint_perm)) * k, dtype=np.int32)
+        for j, mirror_j in enumerate(joint_perm):
+            angle_perm[(1 + j) * k:(2 + j) * k] = np.arange((1 + mirror_j) * k, (2 + mirror_j) * k, dtype=np.int32)
+        rate_perm = len(angle_perm) + angle_perm
+        vel_offset = 2 * len(angle_perm)
+        vel_perm = np.arange(vel_offset, vel_offset + 2, dtype=np.int32)
+        contact_offset = vel_offset + 2
+        contacts = contact_offset + np.asarray(contact_perm, dtype=np.int32)
+        lidar_offset = contact_offset + len(contact_perm)
+        lidar_perm = np.arange(lidar_offset, lidar_offset + self.config.lidar_count, dtype=np.int32)
+        obs_perm = np.concatenate((angle_perm, rate_perm, vel_perm, contacts, lidar_perm))
+        act_perm = np.asarray(motor_perm, dtype=np.int32)
+        assert obs_perm.shape == (self.observation_size,)
+        assert act_perm.shape == (self.action_size,)
+        assert np.array_equal(obs_perm[obs_perm], np.arange(len(obs_perm)))
+        assert np.array_equal(act_perm[act_perm], np.arange(len(act_perm)))
+        return obs_perm, act_perm
+
     def cpu_model(self, state: State) -> mujoco.MjModel:  # pyright: ignore[reportAttributeAccessIssue]
         """Build the corresponding CPU model, terrain and randomized physics included, for
         saved-episode inspection."""

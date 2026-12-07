@@ -319,3 +319,58 @@ def test_upstream_dreamer_trains_on_multiple_devices(tmp_path, monkeypatch):
     agent = dreamer.load_agent(tmp_path / 'dreamer.pkl')
     assert agent.agent.train_mesh.size == 1
     assert agent.curriculum_level == 1
+
+
+def test_dreamer_symmetry_augmentation(tmp_path, monkeypatch):
+    elements, embodied, _ = dreamer._runtime()
+    BaseEnv = fake_runtime(monkeypatch)
+    seen = []
+
+    class SymmetricAgent:
+        def __init__(self, obs_space, act_space, config):
+            self.config = config
+            self.n_actions = types.SimpleNamespace(value=0)
+
+        def init_train(self, size):
+            return None
+
+        def init_policy(self, size):
+            return None
+
+        def stream(self, stream):
+            return stream
+
+        def policy(self, carry, obs, mode):
+            action = np.tile(np.array([0.25, -0.75], np.float32), (len(obs['vector']), 1))
+            return carry, {'action': action}, {}
+
+        def train(self, carry, batch):
+            seen.append((batch['vector'].copy(), batch['action'].copy()))
+            return carry, {}, {'loss': np.array(1.)}
+
+        def save(self):
+            return {'params': {'weight': np.zeros(1)}}
+
+        def load(self, state):
+            pass
+
+    class SymmetricEnv(BaseEnv):
+        def observation(self, state):
+            return jnp.array([state.steps + 1.0, -(state.steps + 1.0)], dtype=jnp.float32)
+
+        def symmetry(self):
+            return np.array([1, 0], np.int32), np.array([1, 0], np.int32)
+
+    monkeypatch.setattr(dreamer, '_runtime', lambda: (elements, embodied, SymmetricAgent))
+    config = DreamerConfig(**TINY, batch_size=4, batch_length=2, train_every=2)
+    with pytest.raises(ValueError, match='mirror-symmetric'):
+        dreamer.train(BaseEnv(), config, TrainingConfig(steps=8, symmetry=True), tmp_path / 'bad')
+
+    result = dreamer.train(SymmetricEnv(), config, TrainingConfig(steps=16, symmetry=True), tmp_path / 'sym', seed=0)
+    assert result['complete'] and result['updates'] > 0
+    assert seen
+    vectors = np.concatenate([v for v, _ in seen], axis=0)
+    actions = np.concatenate([a for _, a in seen], axis=0)
+    # Unflipped samples have vector[..., 0] > 0 and action[..., 0] > 0; flipped have both < 0.
+    assert np.any(vectors[:, 0, 0] > 0) and np.any(vectors[:, 0, 0] < 0)
+    assert np.any(actions[:, 0, 0] > 0) and np.any(actions[:, 0, 0] < 0)

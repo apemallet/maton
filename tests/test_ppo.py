@@ -244,3 +244,36 @@ def test_huge_critic_targets_do_not_shrink_actor_updates():
     assert max(np.abs(a).max() for a in change(normal, actor)) > 1e-4
     assert not all(np.allclose(a, b) for a, b in zip(change(normal, lambda p: p.critic),
                                                       change(huge, lambda p: p.critic)))
+
+
+class SymmetricToyEnv(ToyEnv):
+    action_size = 2
+
+    def step(self, state, action):
+        return ToyState(state.x + action[0] * 0.1 - action[1] * 0.05, state.steps + 1,
+                        1. - (action[0] - 0.5) ** 2, jnp.array(False), state.steps >= 2,
+                        state.level, jnp.array(False))
+
+    def symmetry(self):
+        return np.array([1, 0], np.int32), np.array([1, 0], np.int32)
+
+
+def test_ppo_symmetry_augmentation_and_pause_resume_parity(tmp_path):
+    config = PPOConfig(num_envs=2, rollout_steps=4, epochs=1, minibatch_size=4, hidden_size=8)
+    with pytest.raises(ValueError, match="mirror-symmetric"):
+        train(ToyEnv(), config, TrainingConfig(steps=16, symmetry=True), tmp_path / "bad")
+
+    training_sym = TrainingConfig(steps=16, checkpoint_every=8, symmetry=True)
+    training_plain = TrainingConfig(steps=16, checkpoint_every=8, symmetry=False)
+    full = tmp_path / "full"
+    paused = tmp_path / "paused"
+    plain = tmp_path / "plain"
+    result = train(SymmetricToyEnv(), config, training_sym, full, seed=3)
+    train(SymmetricToyEnv(), config, training_plain, plain, seed=3)
+    train(SymmetricToyEnv(), config, training_sym, paused, seed=3, pause=lambda steps: steps >= 8)
+    resumed = train(SymmetricToyEnv(), config, training_sym, paused, seed=3)
+    assert result["complete"] and resumed["complete"]
+    assert np.isfinite(list(result["last"].values())).all()
+    probe = jnp.array([0.3, -0.7])
+    np.testing.assert_allclose(action(load_policy(full), probe), action(load_policy(paused), probe), atol=1e-6)
+    assert not np.allclose(action(load_policy(full), probe), action(load_policy(plain), probe))

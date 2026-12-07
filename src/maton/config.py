@@ -48,11 +48,15 @@ class Config:
         from maton.env import EnvConfig
         from maton.training import TrainingConfig
 
+        training = TrainingConfig(**self.training)
+        walker = WalkerConfig.from_dict(self.walker)
+        if training.symmetry and walker.mirror_permutations() is None:
+            raise ValueError("training.symmetry requires a mirror-symmetric walker")
         return {"algorithm": self.algorithm, "seed": self.seed,
-                "training": asdict(TrainingConfig(**self.training)),
+                "training": asdict(training),
                 "env": asdict(EnvConfig(**self.env)),
                 "curriculum": CurriculumConfig.from_dict(self.curriculum).to_dict(),
-                "walker": WalkerConfig.from_dict(self.walker).to_dict(),
+                "walker": walker.to_dict(),
                 self.algorithm: asdict(self.trainer_config())}
 
     def environment(self):

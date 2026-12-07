@@ -22,7 +22,7 @@ import numpy as np
 
 from maton import sessions
 from maton.curriculum import CurriculumProgress
-from maton.training import TrainingConfig, environment_step, select_environments, training_devices
+from maton.training import TrainingConfig, environment_step, resolve_symmetry, select_environments, training_devices
 
 
 @dataclass(frozen=True)
@@ -145,6 +145,20 @@ def _save(path: Path, name: str, model, metadata: dict[str, Any]) -> None:
     path.with_suffix(".json").write_text(json.dumps(dict(algorithm=name, **metadata), indent=2) + "\n")
 
 
+def _mirror_batch(batch: Batch, key: Array, obs_perm: tuple[int, ...], act_perm: tuple[int, ...]) -> Batch:
+    flip = jax.random.bernoulli(key, 0.5, (1, batch.reward.shape[1], 1))
+    obs_index = jnp.asarray(obs_perm, dtype=jnp.int32)
+    act_index = jnp.asarray(act_perm, dtype=jnp.int32)
+    return Batch(
+        jnp.where(flip, batch.observation[..., obs_index], batch.observation),
+        jnp.where(flip, batch.action[..., act_index], batch.action),
+        batch.reward,
+        jnp.where(flip, batch.next_observation[..., obs_index], batch.next_observation),
+        batch.terminated,
+        batch.mask,
+    )
+
+
 def train(env: Any, name: str, make: MakeLearner, config: OffPolicyConfig, training: TrainingConfig,
           output: str | Path, seed: int = 0, pause: Callable[[int], bool] = sessions.never,
           checkpoint: Path | None = None) -> dict[str, Any]:
@@ -155,6 +169,8 @@ def train(env: Any, name: str, make: MakeLearner, config: OffPolicyConfig, train
     envs = config.num_envs
     if training.steps % envs:
         raise ValueError("training.steps must be divisible by num_envs")
+    symmetry = resolve_symmetry(env, training)
+    obs_perm, act_perm = (tuple(int(i) for i in p) for p in symmetry) if symmetry is not None else (None, None)
     devices = training_devices(config.multi_device, envs, config.batch_size)
     mesh = Mesh(np.asarray(devices), ("data",)) if len(devices) > 1 else None
 
@@ -218,14 +234,22 @@ def train(env: Any, name: str, make: MakeLearner, config: OffPolicyConfig, train
     replay = place(replay, replay_spec)
 
     def sample(replay, key):
-        return replay.sample(key, config.batch_size, learner.horizon)
+        sample_key, sym_key = jax.random.split(key)
+        batch = replay.sample(sample_key, config.batch_size, learner.horizon)
+        if obs_perm is not None and act_perm is not None:
+            batch = _mirror_batch(batch, sym_key, obs_perm, act_perm)
+        return batch
 
     if mesh is not None:
         @partial(jax.shard_map, mesh=mesh, in_specs=(replay_spec, replicated), out_specs=P(None, "data"))
         def sample(replay, key):
             # Form a global batch from uniform local samples without gathering the ring.
             key = jax.random.fold_in(key, jax.lax.axis_index("data"))
-            return replay.sample(key, config.batch_size // len(devices), learner.horizon)
+            sample_key, sym_key = jax.random.split(key)
+            batch = replay.sample(sample_key, config.batch_size // len(devices), learner.horizon)
+            if obs_perm is not None and act_perm is not None:
+                batch = _mirror_batch(batch, sym_key, obs_perm, act_perm)
+            return batch
 
     @partial(jax.jit, static_argnames="random", donate_argnames="replay",
              out_shardings=sharding((lane, lane, lane, lane, replay_spec, lane)))

@@ -119,6 +119,50 @@ def test_fallen_beyond_finish_gets_no_runoff_reward(env):
     assert not bool(state.success) and bool(state.terminated)
 
 
+@pytest.mark.parametrize('walker_name', ['biped', 'quadruped'])
+def test_mirror_physics_and_observation_invariance(walker_name):
+    walker = WalkerConfig.load(Path('configs/walkers') / f'{walker_name}.toml')
+    perms = walker.mirror_permutations()
+    assert perms is not None
+    joint_perm = np.asarray(perms[0], dtype=np.int32)
+    terrain = TerrainConfig(slots=4, block_frequency=0.4, step_frequency=0.3, gap_frequency=0.0, head_hitter_frequency=0.3)
+    curriculum = CurriculumConfig((Level('course', 1, terrain),))
+    env = WalkerEnv(EnvConfig(reset_noise=0, episode_length=32), curriculum=curriculum, walker=walker)
+    sym = env.symmetry()
+    assert sym is not None
+    obs_perm, act_perm = sym
+
+    rng = np.random.default_rng(7)
+    base_state = jax.jit(env.reset)(jax.random.key(11))
+    qpos = np.asarray(base_state.data.qpos).copy()
+    qvel = np.asarray(base_state.data.qvel).copy()
+    qpos[2:] = rng.uniform(-0.3, 0.3, size=len(qpos) - 2)
+    qvel[:] = rng.uniform(-0.5, 0.5, size=len(qvel))
+
+    qpos_m = qpos.copy()
+    qvel_m = qvel.copy()
+    qpos_m[3:] = qpos[3:][joint_perm]
+    qvel_m[3:] = qvel[3:][joint_perm]
+
+    state = eqx.tree_at(lambda s: (s.data.qpos, s.data.qvel), base_state, (jnp.asarray(qpos), jnp.asarray(qvel)))
+    state_m = eqx.tree_at(lambda s: (s.data.qpos, s.data.qvel), base_state, (jnp.asarray(qpos_m), jnp.asarray(qvel_m)))
+
+    transition = jax.jit(env.transition)
+    observe = jax.jit(env.observation)
+    for _ in range(10):
+        action = rng.uniform(-0.8, 0.8, size=env.action_size).astype(np.float32)
+        action_m = action[act_perm]
+        state, work = transition(state, jnp.asarray(action))
+        state_m, work_m = transition(state_m, jnp.asarray(action_m))
+        obs = np.asarray(observe(state))
+        obs_m = np.asarray(observe(state_m))
+        np.testing.assert_allclose(obs_m, obs[obs_perm], atol=1e-3, rtol=1e-4)
+        assert float(state_m.reward) == pytest.approx(float(state.reward), rel=1e-3, abs=1e-4)
+        assert float(work_m) == pytest.approx(float(work), rel=1e-3, abs=1e-4)
+        assert bool(state_m.terminated) == bool(state.terminated)
+        assert bool(state_m.success) == bool(state.success)
+
+
 def test_capsule_foot_neutral_stance_and_target_endpoints():
     cfg = EnvConfig(control_mode='position', reset_noise=0, finish_reward=25)
     walker = WalkerConfig.load('configs/walkers/biped.toml')

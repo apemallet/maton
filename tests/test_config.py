@@ -67,3 +67,43 @@ def test_legacy_snapshot_with_every_trainer_table_loads(tmp_path):
     values["dreamer"] = {"hidden": 32}
     (output / "run.json").write_text(json.dumps(values))
     assert load_run(output).resolved() == config.resolved()
+
+
+def test_symmetry_config_validation_and_fingerprint(tmp_path):
+    from maton.jobs import Job, fingerprint
+    from maton.training import TrainingConfig
+
+    with pytest.raises(ValueError, match="boolean"):
+        TrainingConfig(symmetry="yes")  # type: ignore[arg-type]
+
+    job = Job.load("configs/jobs/smoke-ppo.toml")
+    base_fp = fingerprint(job.training_spec())
+
+    biped_walker = Path("configs/walkers/biped.toml").resolve().as_posix()
+    curriculum = Path("configs/curricula/walker.toml").resolve().as_posix()
+    sym_job = tmp_path / "sym.toml"
+    sym_job.write_text(
+        f'algorithm = "ppo"\nwalker = "{biped_walker}"\ncurriculum = "{curriculum}"\n[training]\nsymmetry = true\n'
+    )
+    loaded = Job.load(sym_job)
+    assert loaded.config().resolved()["training"]["symmetry"] is True
+
+    plain_job = tmp_path / "plain.toml"
+    plain_job.write_text(f'algorithm = "ppo"\nwalker = "{biped_walker}"\ncurriculum = "{curriculum}"\n')
+    assert fingerprint(loaded.training_spec()) != fingerprint(Job.load(plain_job).training_spec())
+    assert fingerprint(Job.load("configs/jobs/smoke-ppo.toml").training_spec()) == base_fp
+
+    asym_walker = tmp_path / "asym.toml"
+    asym_walker.write_text(
+        'name = "asym"\n'
+        '[[bodies]]\nname = "torso"\n[[bodies.geoms]]\ntype = "sphere"\nsize = [0.1]\nmass = 1.0\n'
+        '[[bodies]]\nname = "leg"\nparent = "torso"\npos = [0, 0.1, -0.1]\n'
+        '[bodies.joint]\nname = "hip"\nrange = [-1, 1]\n[bodies.joint.motor]\n'
+        '[[bodies.geoms]]\ntype = "sphere"\nsize = [0.05]\nmass = 0.5\n'
+    )
+    bad_job = tmp_path / "bad-sym.toml"
+    bad_job.write_text(
+        f'algorithm = "ppo"\nwalker = "{asym_walker}"\ncurriculum = "{curriculum}"\n[training]\nsymmetry = true\n'
+    )
+    with pytest.raises(ValueError, match="mirror-symmetric"):
+        Config.load(bad_job)

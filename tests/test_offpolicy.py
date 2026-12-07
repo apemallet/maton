@@ -248,3 +248,41 @@ def test_reward_uses_each_parallel_episode_level():
     states = jax.vmap(env.reset)(jax.random.split(jax.random.key(0), 2), jnp.array([0, 1]))
     following = jax.jit(jax.vmap(lambda state, action: environment_step(env, state, action)))(states, jnp.zeros((2, 1)))
     np.testing.assert_array_equal(following.reward, [1, -1])
+
+
+class SymmetricToyEnv(ToyEnv):
+    action_size = 2
+
+    def observation(self, state):
+        return jnp.array([state.x, state.steps / 3])
+
+    def step(self, state, action):
+        return ToyState(state.x + action[0] * 0.1 - action[1] * 0.05, state.steps + 1,
+                        1. - (action[0] - 0.5) ** 2, jnp.array(False), state.steps >= 2,
+                        state.level, jnp.array(False))
+
+    def symmetry(self):
+        return np.array([1, 0], np.int32), np.array([1, 0], np.int32)
+
+
+@pytest.mark.parametrize("module", [tdmpc2, sac])
+def test_symmetry_augmentation_and_pause_resume_parity(tmp_path, module):
+    config = (tdmpc2.TDMPC2Config(**(TINY | dict(seed_steps=4))) if module is tdmpc2 else
+              sac.SACConfig(num_envs=2, batch_size=8, seed_steps=4, log_every=8, hidden_size=16))
+    with pytest.raises(ValueError, match="mirror-symmetric"):
+        module.train(ToyEnv(), config, TrainingConfig(steps=16, symmetry=True), tmp_path / "bad")
+
+    training_sym = TrainingConfig(steps=16, checkpoint_every=8, symmetry=True)
+    training_plain = TrainingConfig(steps=16, checkpoint_every=8, symmetry=False)
+    full = tmp_path / "full"
+    paused = tmp_path / "paused"
+    plain = tmp_path / "plain"
+    result = module.train(SymmetricToyEnv(), config, training_sym, full, seed=2)
+    module.train(SymmetricToyEnv(), config, training_plain, plain, seed=2)
+    module.train(SymmetricToyEnv(), config, training_sym, paused, seed=2, pause=lambda n: n >= 8)
+    resumed = module.train(SymmetricToyEnv(), config, training_sym, paused, seed=2)
+    assert result["complete"] and resumed["complete"]
+    assert np.isfinite([v for v in result["last"].values() if isinstance(v, (int, float))]).all()
+    weights = f"{module.__name__.split('.')[-1]}.eqx"
+    assert (paused / weights).read_bytes() == (full / weights).read_bytes()
+    assert (plain / weights).read_bytes() != (full / weights).read_bytes()

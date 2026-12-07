@@ -32,6 +32,7 @@ class TrainingConfig:
     learning_rate: float = 1e-4
     checkpoint_every: int = 64
     start_level: int = 1  # curriculum level (1-based) for fresh training, e.g. where a continued source left off
+    symmetry: bool = False
 
     def __post_init__(self):
         for name in ("steps", "checkpoint_every", "start_level"):
@@ -40,10 +41,23 @@ class TrainingConfig:
                 raise ValueError(f"training.{name} must be a positive integer")
         if not math.isfinite(self.learning_rate) or self.learning_rate <= 0:
             raise ValueError("training.learning_rate must be finite and positive")
+        if type(self.symmetry) is not bool:
+            raise ValueError("training.symmetry must be a boolean")
 
     def checkpoint_due(self, previous: int, current: int) -> bool:
         """Save once when a collection batch crosses one or more thresholds."""
         return current // self.checkpoint_every > previous // self.checkpoint_every
+
+
+def resolve_symmetry(env, training: TrainingConfig):
+    """Return `(obs_perm, act_perm)` when `training.symmetry` is enabled, or `None`."""
+    if not training.symmetry:
+        return None
+    getter = getattr(env, "symmetry", None)
+    symmetry = None if getter is None else getter()
+    if symmetry is None:
+        raise ValueError("training.symmetry requires a mirror-symmetric environment")
+    return symmetry
 
 
 def environment_step(env, state, action):

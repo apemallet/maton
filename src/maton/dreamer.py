@@ -17,7 +17,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from maton import sessions
-from maton.training import TrainingConfig, environment_step, select_environments, training_devices
+from maton.training import TrainingConfig, environment_step, resolve_symmetry, select_environments, training_devices
 from maton.curriculum import CurriculumProgress
 
 UPSTREAM_COMMIT = "e01491fad6434b2245a3b8ca201dd7faedcc458c"
@@ -234,6 +234,7 @@ def train(env: Any, config: DreamerConfig, training: TrainingConfig, output: Pat
     envs = config.num_envs
     if training.steps % envs:
         raise ValueError("training.steps must be divisible by num_envs")
+    symmetry = resolve_symmetry(env, training)
     _, embodied, Agent = _runtime()
     key = jax.random.key(seed)
     key, reset_key = jax.random.split(key)
@@ -287,9 +288,6 @@ def train(env: Any, config: DreamerConfig, training: TrainingConfig, output: Pat
         return embodied.Replay(length=config.batch_length, capacity=config.replay_size, seed=seed)
 
     replay = new_replay()
-    stream = embodied.streams.Consec(
-        embodied.streams.Stateless(lambda: replay.sample(config.batch_size)),
-        length=config.batch_length, consec=1, prefix=0, contiguous=True)
     batches = None
     discard_prefetch = False
     train_carry = agent.init_train(config.batch_size)
@@ -307,6 +305,34 @@ def train(env: Any, config: DreamerConfig, training: TrainingConfig, output: Pat
         key, reset_key = jax.random.split(key)
         states, vector = reset_all(reset_key, curriculum.level)
         print(f"Dreamer: resuming at {step}/{training.steps} transitions with empty replay", flush=True)
+    sym_rng = np.random.default_rng(seed + step)
+
+    def sample_sequence():
+        seq = replay.sample(config.batch_size)
+        if symmetry is None:
+            return seq
+        obs_perm, act_perm = symmetry
+        seq = dict(seq)
+        vec = seq["vector"]
+        act = seq["action"]
+        if vec.ndim == 2:
+            if sym_rng.random() < 0.5:
+                seq["vector"] = vec[:, obs_perm]
+                seq["action"] = act[:, act_perm]
+        else:
+            mask = sym_rng.random(vec.shape[0]) < 0.5
+            if mask.any():
+                vec = vec.copy()
+                act = act.copy()
+                vec[mask] = vec[mask][:, :, obs_perm]
+                act[mask] = act[mask][:, :, act_perm]
+                seq["vector"] = vec
+                seq["action"] = act
+        return seq
+
+    stream = embodied.streams.Consec(
+        embodied.streams.Stateless(sample_sequence),
+        length=config.batch_length, consec=1, prefix=0, contiguous=True)
     started = time.perf_counter()
     obs = _observation(vector, first=True)
 

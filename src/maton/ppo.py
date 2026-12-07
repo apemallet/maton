@@ -17,7 +17,7 @@ from jax.sharding import Mesh, NamedSharding, PartitionSpec as P
 import numpy as np
 import optax
 
-from maton.training import TrainingConfig, environment_step, training_devices
+from maton.training import TrainingConfig, environment_step, resolve_symmetry, training_devices
 from maton import sessions
 from maton.curriculum import CurriculumProgress
 
@@ -108,6 +108,12 @@ def _sample(policy: Policy, observations, key):
 @eqx.filter_jit
 def _values(policy: Policy, observations):
     return jax.vmap(policy)(observations)[1]
+
+
+@eqx.filter_jit
+def _log_prob(policy: Policy, observations, raw_actions):
+    mean, _ = jax.vmap(policy)(observations)
+    return log_probability(mean, policy.log_std, raw_actions)
 
 
 def advantages(rewards, values, next_values, terminated, truncated, gamma, gae_lambda):
@@ -219,6 +225,7 @@ def train(env: Any, config: PPOConfig, training: TrainingConfig, output: str | P
     session after an update with resumable state saved."""
     if training.steps % config.num_envs:
         raise ValueError("training.steps must be divisible by ppo.num_envs")
+    symmetry = resolve_symmetry(env, training)
     devices = training_devices(config.multi_device, config.minibatch_size)
     mesh = Mesh(np.asarray(devices), ("data",)) if len(devices) > 1 else None
     if mesh is not None:
@@ -308,11 +315,18 @@ def train(env: Any, config: PPOConfig, training: TrainingConfig, output: str | P
             advantage = (advantage - jnp.mean(advantage)) / (jnp.std(advantage) + 1e-8)
             batch = tuple(einx.id("t n ... -> (t n) ...", x)  # pyright: ignore[reportPrivateImportUsage]
                           for x in (obs, raw, old_logprob, targets, advantage))
+            if symmetry is not None:
+                obs_perm, act_perm = symmetry
+                obs_m = batch[0][:, jnp.asarray(obs_perm)]
+                raw_m = batch[1][:, jnp.asarray(act_perm)]
+                old_logprob_m = _log_prob(policy, obs_m, raw_m)
+                mirrored = (obs_m, raw_m, old_logprob_m, batch[3], batch[4])
+                batch = tuple(jnp.concatenate((a, b), axis=0) for a, b in zip(batch, mirrored))
             update_metrics = []
             learner_policy = policy
             for _ in range(config.epochs):
                 key, shuffle_key = jax.random.split(key)
-                order = jax.random.permutation(shuffle_key, config.num_envs * rollout_steps)
+                order = jax.random.permutation(shuffle_key, len(batch[0]))
                 for offset in range(0, len(order), config.minibatch_size):
                     indices = order[offset:offset + config.minibatch_size]
                     minibatch = tuple(x[indices] for x in batch)

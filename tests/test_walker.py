@@ -92,3 +92,26 @@ def test_invalid_structures(mutation):
 def test_no_motors_rejected():
     with pytest.raises(ValueError, match='motor'):
         WalkerConfig('unactuated', (Body('root', (Geom('sphere', (.1,), 1),)),))
+
+
+@pytest.mark.parametrize('name,joint_perm,motor_perm,contact_perm', [
+    ('basic', (2, 3, 0, 1), (2, 3, 0, 1), (1, 0)),
+    ('biped', (2, 3, 0, 1), (2, 3, 0, 1), (1, 0)),
+    ('quadruped', (2, 3, 0, 1, 6, 7, 4, 5), (2, 3, 0, 1, 6, 7, 4, 5), (1, 0, 3, 2)),
+])
+def test_mirror_permutations_symmetric_walkers(name, joint_perm, motor_perm, contact_perm):
+    walker = WalkerConfig.load(Path('configs/walkers') / f'{name}.toml')
+    perms = walker.mirror_permutations()
+    assert perms == (joint_perm, motor_perm, contact_perm)
+    for perm in perms:
+        assert tuple(perm[i] for i in perm) == tuple(range(len(perm)))
+
+
+def test_mirror_permutations_rejects_asymmetric_or_single_limbed():
+    assert custom_walker().mirror_permutations() is None
+    hopper = WalkerConfig('hopper', (
+        Body('torso', (Geom('capsule', (.08,), 2.0, fromto=(0, 0, -.1, 0, 0, .1)),)),
+        Body('leg', (Geom('capsule', (.04,), .5, fromto=(0, 0, 0, 0, 0, -.3), contact=True),),
+             'torso', (0, 0, -.1), Joint('hip', (-1, 1), motor=Motor())),
+    ))
+    assert hopper.mirror_permutations() is None

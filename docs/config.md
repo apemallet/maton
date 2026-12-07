@@ -107,6 +107,7 @@ and `run_out` to retain fixed MJX shapes. The finish line is at
 | `steps` | `256` | Total actual environment transitions; positive integer. PPO requires divisibility by `ppo.num_envs`. |
 | `learning_rate` | `0.0001` | Finite positive optimizer learning rate for either agent. |
 | `checkpoint_every` | `64` | Checkpoint interval in actual environment transitions; positive integer. Final weights are always saved. |
+| `symmetry` | `false` | Left-right mirror augmentation (`y -> -y`); requires a mirror-symmetric walker. |
 
 One transition is one action held for `env.frame_skip` physics steps. Counts sum
 across PPO environments; Dreamer reset bookkeeping does not consume the budget.
