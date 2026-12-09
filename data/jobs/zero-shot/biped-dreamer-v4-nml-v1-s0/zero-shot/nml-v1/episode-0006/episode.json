@@ -1,0 +1,24 @@
+{
+  "seed": 1006,
+  "steps": 207,
+  "reward": 0.011943431789404713,
+  "level": 0,
+  "level_name": "no-mans-land",
+  "success": false,
+  "distance": 3.8379318714141846,
+  "terminated": true,
+  "truncated": false,
+  "dt": 0.04,
+  "lidar_count": 9,
+  "lidar_range": 3.0,
+  "physics": {
+    "friction": 1.0,
+    "mass": 1.0,
+    "strength": 1.0,
+    "gravity": 1.0
+  },
+  "work_joules": 489.30302987992764,
+  "seconds": 8.28,
+  "cost_of_transport": null,
+  "upright_fraction": 0.6298076923076923
+}

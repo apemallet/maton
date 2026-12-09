@@ -4,6 +4,7 @@
 !/data/**/
 !/data/jobs/**/progress/**
 !/data/jobs/**/eval/**
+!/data/jobs/zero-shot/*/zero-shot/nml-v1/**
 !/data/jobs/**/curve/**
 !/data/jobs/**/render/**
 !/data/jobs/**/trace/preview/*.json

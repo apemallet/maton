@@ -105,6 +105,18 @@ Set `length` in `[terrain]` to author fixed geometry. Floor spans are
 floor stays at zero elevation. `overhead` boxes use `[left, right, bottom, top]`
 and can span floor obstacles. Leave 1 m clear at each end.
 
+## NML v1 zero-shot
+
+Jobs in [`configs/jobs/zero-shot/`](../configs/jobs/zero-shot/) evaluate completed
+v4 seed-0 checkpoints from `progress/` without training. Each runs NML v1 level 1
+(0.85 m pit) on seeds 1000–1009 with nominal physics and a 40.96 s limit.
+
+```sh
+uv run snakemake --cores 4 data/reports/nml-v1-zero-shot/report.md
+```
+
+The report uses the saved trajectories and links the selected replays.
+
 # Preview level geometry
 
 ```sh

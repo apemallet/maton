@@ -1,0 +1,21 @@
+seeds = [0]
+extends = "biped-sac-v4"
+continue_from = { job = "biped-sac-v4-s0", checkpoint = "final" }
+inherit_evaluations = false
+
+[evaluations.nml-v1]
+curriculum = "../../curricula/no-mans-land.toml"
+level = 1
+seed = 1000
+episodes = 10
+
+[evaluations.nml-v1.env]
+episode_length = 1024
+fall_timeout = 3.0
+terrain_relative_height = true
+control_cost = 0.0
+upright_reward = 0.0
+randomize_friction = 0.0
+randomize_mass = 0.0
+randomize_strength = 0.0
+randomize_gravity = 0.0

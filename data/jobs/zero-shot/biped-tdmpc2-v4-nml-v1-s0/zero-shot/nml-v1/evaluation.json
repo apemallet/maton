@@ -1,0 +1,46 @@
+{
+  "checkpoint": "final",
+  "level": 1,
+  "seed": 1000,
+  "episodes": 10,
+  "curriculum": {
+    "terrain": {
+      "slots": 5,
+      "spacing": 1.25,
+      "start_length": 1.0,
+      "run_out": 1.0,
+      "block_frequency": 0.35,
+      "block_height": 0.22,
+      "block_width": [
+        0.175,
+        0.35
+      ],
+      "gap_frequency": 0.0,
+      "central_gap_width": 0.85,
+      "central_gap_depth": 0.8
+    },
+    "levels": [
+      {
+        "name": "no-mans-land",
+        "successes_required": 4,
+        "window": 10,
+        "efficiency_penalty": 0.0
+      },
+      {
+        "name": "no-mans-land-efficient",
+        "efficiency_penalty": 2.0
+      }
+    ]
+  },
+  "env": {
+    "episode_length": 1024,
+    "fall_timeout": 3.0,
+    "terrain_relative_height": true,
+    "control_cost": 0.0,
+    "upright_reward": 0.0,
+    "randomize_friction": 0.0,
+    "randomize_mass": 0.0,
+    "randomize_strength": 0.0,
+    "randomize_gravity": 0.0
+  }
+}

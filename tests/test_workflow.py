@@ -26,10 +26,9 @@ from pathlib import Path
 import sys
 from maton.jobs import Job, fingerprint
 
-# `uv run python -m maton.workflow <stage> ...` or `uv run python -m maton.<module> ...`
-workflow = sys.argv[4] == 'maton.workflow'
-stage = sys.argv[5] if workflow else sys.argv[4]
-rest = sys.argv[6:] if workflow else sys.argv[5:]
+# Skip uv options before the Python command.
+module, *rest = sys.argv[sys.argv.index('-m') + 1:]
+stage = rest.pop(0) if module == 'maton.workflow' else module
 args = dict(zip(rest[::2], rest[1::2]))
 output = Path(args['--output'])
 if stage == 'train':
@@ -100,6 +99,31 @@ def test_evaluation_overrides_rerun_evaluations_but_never_training(workflow):
     assert 'rule evaluate:' in planned and 'rule train:' not in planned
     run()
     assert (root / 'data/jobs/smoke-ppo/eval/ood-nml/summary.json').is_file()
+
+
+def test_zero_shot_uses_shared_checkpoint_without_training(workflow):
+    root, run = workflow
+    progress = root / 'data/jobs/biped-ppo-v4-s0/progress'
+    progress.mkdir(parents=True)
+    for name in ('policy.eqx', 'policy.json', 'run.json'):
+        (progress / name).write_text('stand-in artifact')
+
+    args = ('--config', 'job=zero-shot/biped-ppo-v4-nml-v1')
+    built = run(*args)
+    assert 'localrule zero_shot:' in built and 'localrule train:' not in built
+    assert '--train data/jobs/biped-ppo-v4-s0/progress' in built
+    output = root / 'data/jobs/zero-shot/biped-ppo-v4-nml-v1-s0/zero-shot'
+    assert (output / 'nml-v1/summary.json').is_file()
+    assert 'Nothing to be done' in run('-n', *args)
+    config = root / 'configs/jobs/zero-shot/biped-ppo-v4-nml-v1.toml'
+    config.write_text(config.read_text().replace('episodes = 10', 'episodes = 10\nrender = [7]'))
+    rendered = run(*args)
+    assert 'localrule render:' in rendered and 'localrule zero_shot:' not in rendered
+    assert '--episode data/jobs/zero-shot/biped-ppo-v4-nml-v1-s0/zero-shot/nml-v1/episode-0007' in rendered
+    assert output.parent.joinpath('render/nml-v1-seed1007.mp4').is_file()
+    config.write_text(config.read_text().replace('episodes = 10', 'episodes = 11'))
+    planned = run('-n', *args)
+    assert 'rule zero_shot:' in planned and 'rule train:' not in planned
 
 
 def test_protected_training_and_preview_target(workflow):

@@ -1,6 +1,8 @@
 from pathlib import Path
 
+from maton.algorithms import algorithm
 from maton.jobs import Job, NAME, JOB_NAME, fingerprint
+from maton.nml_report import METHODS as NML_METHODS
 from maton.plots import comparison_sources
 from maton.talk import media
 
@@ -36,18 +38,23 @@ def evaluation_signature(wildcards):
     return {name: evaluation.spec() for name, evaluation in job(wildcards).evaluations.items()}
 
 
+def evaluation_directory(name):
+    stage = "zero-shot" if name.startswith("zero-shot/") else "eval"
+    return f"data/jobs/{name}/{stage}"
+
+
 def saved_episode(wildcards):
     """Episode i of an evaluation uses seed `evaluation.seed + i`; videos are named by seed."""
     protocol = job(wildcards).evaluations[wildcards.evaluation]
     index = int(wildcards.seed) - protocol.seed
     if not 0 <= index < protocol.episodes:
         raise ValueError(f"Seed {wildcards.seed} is not one of {wildcards.evaluation}'s episodes")
-    return f"data/jobs/{wildcards.job}/eval/{wildcards.evaluation}/episode-{index:04d}"
+    return f"{evaluation_directory(wildcards.job)}/{wildcards.evaluation}/episode-{index:04d}"
 
 
 def render_input(wildcards):
     saved_episode(wildcards)  # validate before depending on the job's evaluations
-    return f"data/jobs/{wildcards.job}/eval"
+    return evaluation_directory(wildcards.job)
 
 
 def targets(name):
@@ -56,14 +63,17 @@ def targets(name):
 
 def run_targets(experiment):
     name = experiment.name
-    return [f"data/jobs/{name}/train", f"data/jobs/{name}/plots/training.png"] + [
-        f"data/jobs/{name}/eval"
-    ] * bool(experiment.evaluations) + [
-        f"data/jobs/{name}/curve"
-    ] * (experiment.curve is not None) + [
+    videos = [
         f"data/jobs/{name}/render/{evaluation}-seed{protocol.seed + index}.mp4"
         for evaluation, protocol in experiment.evaluations.items() for index in protocol.render
     ]
+    if name.startswith("zero-shot/"):
+        return [evaluation_directory(name), *videos]
+    return [f"data/jobs/{name}/train", f"data/jobs/{name}/plots/training.png"] + [
+        evaluation_directory(name)
+    ] * bool(experiment.evaluations) + [
+        f"data/jobs/{name}/curve"
+    ] * (experiment.curve is not None) + videos
 
 
 rule all:
@@ -111,6 +121,39 @@ rule evaluate:
     shell:
         "uv run python -m maton.workflow evaluate --config {input.config:q} "
         "--seed {params.seed} --train {input.train:q} --output {output:q}"
+
+
+def zero_shot_checkpoint(wildcards):
+    experiment = job(wildcards)
+    if experiment.source is None or experiment.source_checkpoint != "final":
+        raise ValueError("Zero-shot jobs require a final checkpoint in continue_from")
+    progress = Path("data/jobs") / experiment.source.name / "progress"
+    weights = progress / algorithm(experiment.algorithm).final
+    metadata = weights.with_suffix(".json")
+    return [str(weights), str(progress / "run.json")] + (
+        [str(metadata)] if weights.suffix == ".eqx" else []
+    )
+
+
+rule zero_shot:
+    input:
+        # Evaluation settings are tracked by the protocol. Render selections do not invalidate rollouts.
+        configs=lambda w: [ancient(str(path)) for path in job(w).config_paths],
+        weights=zero_shot_checkpoint
+    output:
+        directory("data/jobs/{job}/zero-shot")
+    params:
+        config=job_config,
+        protocol=evaluation_signature,
+        seed=lambda w: job(w).seed,
+        progress=lambda w: str(Path(zero_shot_checkpoint(w)[0]).parent)
+    threads: 1
+    resources:
+        mem_mb=2048,
+        runtime=120
+    shell:
+        "uv run --no-sync python -m maton.workflow evaluate --config {params.config:q} "
+        "--seed {params.seed} --train {params.progress:q} --output {output:q}"
 
 
 rule curve:
@@ -226,12 +269,35 @@ rule report:
     params:
         jobs=report_jobs,
         folder=lambda w: f"data/reports/{w.report}"
+    wildcard_constraints:
+        report=rf"(?!nml-v1-zero-shot/){NAME}"
     threads: 1
     resources:
         mem_mb=1024,
         runtime=5
     shell:
         "uv run python -m maton.plots --compare {params.jobs:q} --output {params.folder:q}"
+
+
+NML_V1_JOBS = [f"zero-shot/biped-{method}-v4-nml-v1-s0" for method in NML_METHODS]
+
+
+rule nml_v1_report:
+    input:
+        rollouts=[evaluation_directory(name) for name in NML_V1_JOBS],
+        videos=lambda w: [target for name in NML_V1_JOBS for target in targets(name)
+                          if target.endswith(".mp4")]
+    output:
+        ensure("data/reports/nml-v1-zero-shot/report.md", non_empty=True)
+    params:
+        evaluations=[f"{evaluation_directory(name)}/nml-v1" for name in NML_V1_JOBS]
+    threads: 1
+    resources:
+        mem_mb=1024,
+        runtime=5
+    shell:
+        "uv run python -m maton.nml_report --output {output:q} "
+        "--evaluations {params.evaluations:q} --videos {input.videos:q}"
 
 
 def report_progress(wildcards):
