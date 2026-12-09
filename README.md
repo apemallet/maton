@@ -22,6 +22,7 @@ just job biped-ppo-v4           # all configured seeds
 just build data/jobs/biped-ppo-v4-s0/render/level-1-seed1000.mp4 -n
 just view-walker quadruped neutral
 just talk                       # status deck: talk/slides.html → data/talk/
+just web                        # replay site (web/), live at bottwalker.pages.dev
 ```
 
 Experiments live in [configs/jobs](configs/jobs). A job selects an algorithm,
@@ -37,6 +38,9 @@ Snakemake owns all generated artifacts under `data/`. Completed training is
 protected; changed experiments receive new job names. Evaluations save exact
 physics trajectories, sampled course XML, and summary metrics. Videos rebuild
 from those trajectories without loading a policy.
+
+Watch the walkers at [bottwalker.pages.dev](https://bottwalker.pages.dev); see the
+[replay site](docs/web.md).
 
 See [workflow and naming](docs/workflow.md) for targets, rebuild policy, and
 execution profiles; [configuration](docs/config.md) lists model and environment options.

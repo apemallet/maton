@@ -138,6 +138,29 @@ report name="v4" *args:
     @uv run snakemake "data/reports/{{ name }}/report.md" "data/reports/{{ name }}/comparison.png" {{ args }}
 
 # INFO: --------------
+#         web
+# --------------------
+
+# run the replay site locally (needs node; `nix develop` provides it)
+[group("web")]
+web:
+    @npm --prefix web install
+    @npm --prefix web run dev
+
+# rebuild the site's replay data from recorded episodes; commit data/web to publish
+[group("web")]
+web-data:
+    @uv run snakemake data/web --forcerun web_data
+
+# typecheck, test and build the site, as CI does
+[group("web")]
+web-test:
+    @npm --prefix web ci
+    @npm --prefix web run check
+    @npm --prefix web test
+    @npm --prefix web run build
+
+# INFO: --------------
 #         util
 # --------------------
 

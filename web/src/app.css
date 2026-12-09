@@ -1,0 +1,191 @@
+@import '@fontsource-variable/montserrat';
+@import '@fontsource-variable/merriweather';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/600.css';
+@import 'tailwindcss';
+
+/* Same tokens as the talk deck (limestone paper and charcoal), plus a sky for the scenery. */
+:root {
+  --bg: #efebe3; --bg-2: #e4dfd4; --panel: #f6f3ed; --line: #24211d; --rule: #c9c2b5;
+  --text: #24211d; --muted: #5c564d;
+  --rock: #cfc7b8; --strata: #a89e8d; --terrain: #24211d;
+  --lidar: #c27c0e; --walker: #2d4fa3; --walker-near: #1f3a80; --walker-far: #93a3cf;
+  --accent: #b04a2a; --good: #2f7a3b; --bad: #b3332b;
+  --dreamer: #6a44c2; --tdmpc2: #008a78; --sac: #a8710a; --ppo: #b6345f;
+  --sky: #e6cfab; --sun: #d9773f; --hill-1: #e0cdb0; --hill-2: #d4bb99; --hill-3: #c5a784; --cloud: #f6efe2;
+  --heat: #b04a2a;
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --bg: #1c1b19; --bg-2: #262421; --panel: #22201d; --line: #d9d3c7; --rule: #47433c;
+  --text: #ece7dd; --muted: #aca597;
+  --rock: #34312c; --strata: #4b4740; --terrain: #d9d3c7;
+  --lidar: #e3ac46; --walker: #8fa6f2; --walker-near: #b5c5fa; --walker-far: #56659a;
+  --accent: #e5875f; --good: #74c483; --bad: #ee7a6c;
+  --dreamer: #9674e6; --tdmpc2: #1fa294; --sac: #bc8614; --ppo: #d35c87;
+  --sky: #12131f; --sun: #e9dfc4; --hill-1: #23211f; --hill-2: #292522; --hill-3: #302a25; --cloud: #33323a;
+  --heat: #e5875f;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-rule: var(--rule);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+  --font-head: 'Montserrat Variable', 'Helvetica Neue', Arial, sans-serif;
+  --font-serif: 'Merriweather Variable', Georgia, serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  --ease-deck: cubic-bezier(0.2, 0.75, 0.2, 1);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-serif);
+    transition: background 0.3s, color 0.3s;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-head);
+  }
+  button, summary, label:has(input) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* paper grain */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  opacity: 0.28;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .4 0 0 0 .18 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+:root[data-theme='dark'] body::after {
+  mix-blend-mode: screen;
+  opacity: 0.1;
+}
+
+@layer components {
+  /* slabs: square, ink-edged, a hard step of shadow */
+  .slab {
+    background: var(--panel);
+    border: 1.5px solid var(--line);
+    box-shadow: 5px 5px 0 var(--rule);
+  }
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1.5px solid var(--line);
+    background: var(--panel);
+    box-shadow: 3px 3px 0 var(--rule);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.6rem 1rem;
+    transition: transform 0.15s var(--ease-deck), box-shadow 0.15s var(--ease-deck), background 0.2s;
+  }
+  .button:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 5px 5px 0 var(--rule);
+  }
+  .button:active {
+    transform: translate(2px, 2px);
+    box-shadow: 0 0 0 var(--rule);
+  }
+  .button.primary {
+    background: var(--text);
+    color: var(--bg);
+  }
+  /* kicker: a three-step staircase, the course in miniature */
+  .kicker {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .kicker::before {
+    content: '';
+    width: 24px;
+    height: 13px;
+    margin-bottom: 3px;
+    flex: none;
+    background: currentColor;
+    clip-path: polygon(0 100%, 0 66%, 33% 66%, 33% 33%, 66% 33%, 66% 0, 100% 0, 100% 100%);
+  }
+  .swatch {
+    display: inline-block;
+    width: 0.7rem;
+    height: 0.7rem;
+    flex: none;
+    border: 1px solid var(--line);
+  }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(22px); filter: blur(5px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes stamp {
+  0% { opacity: 0; transform: rotate(-14deg) scale(2.4); }
+  60% { opacity: 1; transform: rotate(-5deg) scale(0.92); }
+  100% { opacity: 1; transform: rotate(-6deg) scale(1); }
+}
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(5px); }
+}
+
+.rise {
+  animation: rise 0.9s var(--ease-deck) both;
+  animation-delay: calc(120ms + var(--i, 0) * 110ms);
+}
+/* use:reveal — rise into place when scrolled into view */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  filter: blur(4px);
+  transition: opacity 0.8s var(--ease-deck), transform 0.8s var(--ease-deck), filter 0.8s var(--ease-deck);
+}
+.reveal.shown {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
