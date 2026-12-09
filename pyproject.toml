@@ -40,6 +40,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "basedpyright>=1.40.2",
+    "pytest-xdist>=3.8.0",
     "snakemake>=9,<10",
 ]
 

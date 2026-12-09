@@ -27,11 +27,11 @@ install:
     @uv sync
     @git lfs install --local
 
-# typecheck, then run the test suite
+# typecheck, then run the test suite in parallel (`just test -n 0` to debug serially)
 [group("core")]
 test *args: typecheck
     @just bprint "🧪 Running tests..."
-    @uv run pytest {{ args }}
+    @uv run pytest -n 4 --dist worksteal {{ args }}
 
 # typecheck sources with basedpyright
 [group("core")]
