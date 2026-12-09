@@ -341,7 +341,8 @@ def plot_comparison(summary: dict[str, dict[str, list[float]]], output: Path) ->
             labelled.add(learner)
             axes.scatter(np.full(len(values), x), values, s=30, color=color, edgecolors=SURFACE,
                          linewidths=1.2, zorder=3)
-    axes.set_xticks(range(len(SUITES)), list(SUITES.values()))
+    labels = SUITES | {"ood-nml": "OOD wide-pit terrain"}
+    axes.set_xticks(range(len(labels)), list(labels.values()))
     axes.set_ylim(0, 1.02)
     axes.yaxis.set_major_formatter(PercentFormatter(1.0))
     axes.set_ylabel("Success rate (bar: mean; dots: seeds)", color=MUTED, fontsize=10)
