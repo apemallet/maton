@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from maton.jobs import Job, NAME, JOB_NAME, fingerprint
+from maton.plots import comparison_sources
 from maton.talk import media
 
 
@@ -198,8 +199,44 @@ rule plot:
 
 def report_jobs(wildcards):
     """Every seed of the report's main jobs: biped-{learner}-{report}-s{seed} (no variants)."""
-    return sorted(run.name for path in JOBS.glob(f"biped-*-{wildcards.report}.toml") for run in Job.runs(path)
-                  if Path(f"data/jobs/{run.name}/progress/run.json").is_file())
+    return sorted(run.name for path in JOBS.glob(f"biped-*-{wildcards.report}.toml") for run in Job.runs(path))
+
+
+def comparison_inputs(wildcards):
+    """Use available evaluations, including shared runs without local train/."""
+    paths = []
+    for name in report_jobs(wildcards):
+        sources = comparison_sources(Path("data/jobs") / name)
+        if sources is not None:
+            run, progress, summaries = sources
+            paths.extend([run, *summaries])
+            if progress is not None:
+                paths.append(progress)
+    if not paths:
+        raise ValueError(f"No evaluated runs available for report {wildcards.report!r}")
+    return [path.as_posix() for path in paths]
+
+
+rule report:
+    input:
+        comparison_inputs
+    output:
+        markdown=ensure("data/reports/{report}/report.md", non_empty=True),
+        figure=ensure("data/reports/{report}/comparison.png", non_empty=True)
+    params:
+        jobs=report_jobs,
+        folder=lambda w: f"data/reports/{w.report}"
+    threads: 1
+    resources:
+        mem_mb=1024,
+        runtime=5
+    shell:
+        "uv run python -m maton.plots --compare {params.jobs:q} --output {params.folder:q}"
+
+
+def report_progress(wildcards):
+    paths = [Path(f"data/jobs/{name}/progress") for name in report_jobs(wildcards)]
+    return [ancient(path.as_posix()) for path in paths if (path / "run.json").is_file()]
 
 
 def curriculum_size(wildcards):
@@ -210,7 +247,7 @@ def curriculum_size(wildcards):
 rule levels:
     input:
         # Shared progress logs; a job still training contributes its metrics so far.
-        progress=lambda w: [ancient(f"data/jobs/{name}/progress") for name in report_jobs(w)]
+        progress=report_progress
     output:
         ensure("data/reports/{report}/levels.png", non_empty=True)
     params:

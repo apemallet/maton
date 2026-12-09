@@ -10,7 +10,7 @@ job + walker + curriculum → train/
 train/ + evaluation settings → eval/{evaluation}/ (all built by one process per job)
 train/ snapshots → curve/curve.{json,png}   ([curve]: every-level success at each `every` transitions)
 train/ metrics → plots/training.png   (return and curriculum level vs transitions)
-finished jobs' eval/ + train/ → data/reports/v4/   (`just report`: multi-seed comparison, outside the DAG)
+biped-*-{report}-s{N} eval/ summaries + training metadata → data/reports/{report}/{report.md,comparison.png}
 biped-*-{report}-s{N} progress/ → data/reports/{report}/levels.png   (curriculum level vs transitions, every seed)
 saved episode → render/{evaluation}-seed{seed}.mp4   (episode i uses seed evaluation.seed + i)
 saved episode → trace/{evaluation}-seed{seed}.json   (2D geometry for the talk's replay canvas)
@@ -18,6 +18,9 @@ walker → data/walkers/{walker}/{zero,neutral}.png
 eval, curriculum, or job TOML → data/{source}/levels/level-{level}-seed{seed}.png
 talk/slides.html + referenced data/ media → data/talk/index.html   (`--config draft=1`: on-disk media only, placeholders for the rest)
 ```
+
+`just report` builds the v4 comparison from evaluations already on disk.
+Use `just report <name>` for other configured suites and `just report v4 -f` to refresh v4.
 
 Evaluations step one walker at a time, so PPO, SAC and Dreamer evaluate on the CPU
 (~85 s for seven evaluations vs ~8 min of per-step GPU launches); TD-MPC2's planner

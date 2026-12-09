@@ -139,23 +139,33 @@ def suite(evaluation: str) -> str | None:
     return "ood-physics" if evaluation.startswith("ood-") else None
 
 
+def comparison_sources(folder: Path) -> tuple[Path, Path | None, list[Path]] | None:
+    """Files for one evaluated run, preferring published training metadata."""
+    summaries = sorted((folder / "eval").glob("*/summary.json"))
+    if not summaries:
+        return None
+    for training in (folder / "train", folder / "progress"):
+        run, progress = training / "run.json", training / "progress.json"
+        if run.is_file():
+            return run, progress if progress.is_file() else None, summaries
+    return None
+
+
 def seed_results(jobs: Path, patterns: list[str]) -> list[dict]:
     """One row per (learner, finished job): mean success rate per suite, seed, and hours,
     from `eval/` plus `train/` (or shared `progress/`). Jobs without evaluations are skipped."""
     rows = []
     folders = sorted({folder for pattern in patterns for folder in jobs.glob(pattern)})
     for folder in folders:
-        # Published train/ is local to the machine that built it; shared jobs carry progress/.
-        train = next((d for d in (folder / "train", folder / "progress") if (d / "run.json").is_file()), None)
-        evaluations = folder / "eval"
-        if train is None or not evaluations.is_dir():
+        sources = comparison_sources(folder)
+        if sources is None:
             continue
-        run = json.loads((train / "run.json").read_text(encoding="utf-8"))
-        progress = train / "progress.json"
-        hours = json.loads(progress.read_text(encoding="utf-8"))["hours"] if progress.is_file() else None
+        run_path, progress, summaries = sources
+        run = json.loads(run_path.read_text(encoding="utf-8"))
+        hours = json.loads(progress.read_text(encoding="utf-8"))["hours"] if progress is not None else None
         rates: dict[str, dict[str, list[float]]] = {}
         each: dict[str, dict[str, float]] = {}
-        for summary in sorted(evaluations.glob("*/summary.json")):
+        for summary in summaries:
             name = summary.parent.name
             learner: str = LEARNERS.get(run["algorithm"]) or run["algorithm"]
             if name.startswith("nompc-"):

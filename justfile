@@ -132,10 +132,10 @@ pack dir="data/repomix":
     @uv run --no-project python -c "import shutil; shutil.rmtree('{{ dir }}', ignore_errors=True)"
     @repomix --quiet --output {{ dir }}/repomix.xml --split-output 73kb --ignore "data/**,uv.lock,flake.lock,talk/**,**/*.png,**/*.jpg,**/*.jpeg,**/*.svg,**/*.mp4,**/*.pdf,**/*.html"
 
-# tabulate and plot finished v4 seeds: data/reports/v4/{report.md,comparison.png}
-[group("tools")]
-report pattern="biped-*-v4-s*" output="data/reports/v4":
-    @uv run python -m maton.plots --compare "{{ pattern }}" --output {{ output }}
+# tabulate and plot available seed evaluations under data/reports/<name>/
+[group("workflow")]
+report name="v4" *args:
+    @uv run snakemake "data/reports/{{ name }}/report.md" "data/reports/{{ name }}/comparison.png" {{ args }}
 
 # INFO: --------------
 #         util

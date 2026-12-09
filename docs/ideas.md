@@ -11,3 +11,4 @@
 - level where he has to duck
 - let's add a work BONUS so that it goes berserk
 - add a ton of agents with a hivemind where it can spend an agent off a cliff and the second agent could jump over it with foresight
+- mysterious pit that leads to utopia "huh why are they all juumping in this one?" and there are hella walkers down there
