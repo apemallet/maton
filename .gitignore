@@ -1,16 +1,18 @@
 /.direnv
 /data/**
-# Track resumable progress, evaluations, videos and plots; replay buffers and snapshots stay local.
+# Track resumable progress, evaluations, plots and web replay data; replay buffers and
+# snapshots stay local. Videos are not tracked: they rebuild from eval/, and web/ replays traces.
 !/data/**/
 !/data/jobs/**/progress/**
 !/data/jobs/**/eval/**
 !/data/jobs/zero-shot/*/zero-shot/nml-v1/**
 !/data/jobs/**/curve/**
-!/data/jobs/**/render/**
 !/data/jobs/**/trace/preview/*.json
 !/data/jobs/**/plots/**
 !/data/highlights/**
 !/data/reports/**
+!/data/web/**
+/data/web/.snakemake_timestamp
 /data/jobs/**/progress/checkpoints/
 /data/jobs/**/progress/dreamer-*.pkl
 /data/jobs/**/progress/resume/replay.*
@@ -23,3 +25,8 @@ job.sbatch
 
 /.snakemake/
 /.venv/
+
+/web/node_modules/
+/web/.svelte-kit/
+/web/build/
+/web/static/data/

@@ -14,6 +14,7 @@ biped-*-{report}-s{N} eval/ summaries + training metadata → data/reports/{repo
 biped-*-{report}-s{N} progress/ → data/reports/{report}/levels.png   (curriculum level vs transitions, every seed)
 saved episode → render/{evaluation}-seed{seed}.mp4   (episode i uses seed evaluation.seed + i)
 saved episode → trace/{evaluation}-seed{seed}.json   (2D geometry for the talk's replay canvas)
+recorded episodes of every job → data/web/   (the replay site; see web.md)
 walker → data/walkers/{walker}/{zero,neutral}.png
 eval, curriculum, or job TOML → data/{source}/levels/level-{level}-seed{seed}.png
 talk/slides.html + referenced data/ media → data/talk/index.html   (`--config draft=1`: on-disk media only, placeholders for the rest)
@@ -218,15 +219,15 @@ Training happens in `data/jobs/{run}/progress/`, resumable on any machine.
 ```sh
 just train biped-tdmpc2-v4-s0 2   # train for 2 hours (blank: to completion); Ctrl-C pauses
 just status                    # transitions, %, hours, sessions, level, return, machines
-just share biped-tdmpc2-v4-s0     # commit progress, plus built eval/, render/, plots/ (binaries via Git LFS)
+just share biped-tdmpc2-v4-s0     # commit progress, plus built eval/ and plots/ (binaries via Git LFS)
 just job biped-tdmpc2-v4-s0       # resume to the full budget, then publish train/, evaluate, render
 ```
 
 - Trainers save exact state in `progress/resume/` at every checkpoint interval and on pause.
   Same-machine resumes match uninterrupted training; PPO, SAC, and TD-MPC2 are bit-identical.
 - `progress.json` logs each session: steps, hours, machine, device, git revision.
-- Shared: progress log, metrics, run settings, resume state, latest model, evaluations, videos, plots. Local only: replay
-  buffers, numbered snapshots, published `train/`. Off-policy resumes elsewhere refill replay
+- Shared: progress log, metrics, run settings, resume state, latest model, evaluations, plots. Local only: videos
+  (rebuild from `eval/`, or watch on the [replay site](web.md)), replay buffers, numbered snapshots, published `train/`. Off-policy resumes elsewhere refill replay
   with the current policy for `seed_steps` before updating; Dreamer always restarts replay.
 - One machine trains a job at a time: `just share` and push when you stop; `git pull` before resuming.
 - Changed training settings refuse to resume; use a new job name.

@@ -5,6 +5,7 @@ from maton.jobs import Job, NAME, JOB_NAME, fingerprint
 from maton.nml_report import METHODS as NML_METHODS
 from maton.plots import comparison_sources
 from maton.talk import media
+from maton.web import sources as web_sources
 
 
 wildcard_constraints:
@@ -383,6 +384,20 @@ rule preview_level:
     shell:
         "uv run python -m maton.workflow preview-level --curriculum {input.curriculum:q} "
         "--level {wildcards.level:q} --seed {wildcards.seed:q} --output {output:q}"
+
+
+rule web_data:
+    input:
+        # Rollouts already on disk, as for reports: never triggers training or evaluation.
+        lambda w: [path.as_posix() for path in web_sources()]
+    output:
+        directory("data/web")
+    threads: 1
+    resources:
+        mem_mb=1024,
+        runtime=10
+    shell:
+        "uv run python -m maton.web --output {output:q}"
 
 
 # `--config draft=1`: build nothing, take whatever media is on disk, placeholder the rest.
