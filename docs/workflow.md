@@ -117,6 +117,10 @@ uv run snakemake --cores 4 data/reports/nml-v1-zero-shot/report.md
 
 The report uses the saved trajectories and links the selected replays.
 
+The Dreamer NML v2 and v3 return figures use the first 3 million transitions.
+Build either from its saved training log, for example with
+`just build data/jobs/advanced/biped-dreamer-NML-v2-s0/plots/training-return-3000000.pdf`.
+
 # Preview level geometry
 
 ```sh

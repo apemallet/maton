@@ -16,7 +16,7 @@ def training_curve(folder: Path) -> dict[str, np.ndarray]:
     """Points with a completed-episode return, normalized across the trainers' metric files.
     PPO: one CSV row per update. SAC/TD-MPC2: one JSONL row per log window.
     Dreamer: one JSONL row per episode, interleaved with loss rows (skipped)."""
-    steps, returns, levels = [], [], []
+    steps, returns, levels, episode_levels = [], [], [], []
     if (folder / "metrics.csv").exists():
         with (folder / "metrics.csv").open(newline="", encoding="utf-8") as stream:
             for row in csv.DictReader(stream):
@@ -24,6 +24,7 @@ def training_curve(folder: Path) -> dict[str, np.ndarray]:
                     steps.append(int(row["steps"]))
                     returns.append(float(row["episode_return_mean"]))
                     levels.append(int(row["curriculum_level"]))
+                    episode_levels.append(levels[-1])
     else:
         for line in (folder / "metrics.jsonl").read_text(encoding="utf-8").splitlines():
             row = json.loads(line)
@@ -31,7 +32,9 @@ def training_curve(folder: Path) -> dict[str, np.ndarray]:
                 steps.append(int(row.get("steps", row.get("step"))))
                 returns.append(float(row["episode_return"]))
                 levels.append(int(row["curriculum"]["level"]))
-    return dict(steps=np.array(steps, int), returns=np.array(returns, float), levels=np.array(levels, int))
+                episode_levels.append(int(row.get("episode_level", levels[-1])))
+    return dict(steps=np.array(steps, int), returns=np.array(returns, float),
+                levels=np.array(levels, int), episode_levels=np.array(episode_levels, int))
 
 
 def _subtitle(folder: Path, window: int) -> str:
@@ -88,6 +91,72 @@ def plot_training(folder: Path, output: Path, title: str | None = None) -> Path:
 
     output.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output, facecolor=SURFACE, bbox_inches="tight")
+    return output
+
+
+def plot_nml_return(folder: Path, output: Path, through: int) -> Path:
+    """Paper figure for Dreamer on the NML curriculum."""
+    from matplotlib import rc_context
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+    from matplotlib.ticker import MultipleLocator
+
+    window = 250
+    curve = training_curve(folder)
+    keep = curve["steps"] <= through
+    x = curve["steps"][keep] / 1e6
+    returns = curve["returns"][keep]
+    phases = curve["episode_levels"][keep]
+    if not len(x):
+        raise ValueError(f"{folder}: no completed episodes through {through:,} transitions")
+    figure = Figure(figsize=(6.05, 2.85), facecolor="white", layout="constrained")
+    FigureCanvasAgg(figure)
+    axes = figure.subplots()
+    axes.scatter(x, returns, s=2.5, color=SERIES, alpha=0.15, linewidths=0,
+                 rasterized=True, label="Episode return")
+    active = curve["levels"][keep]
+    starts_on_hard_pit = active[0] == 3
+    if starts_on_hard_pit and through >= 425_000:
+        axes.axvline(0.425, color="#a45416", linestyle=":", lw=1.2,
+                     label="Early rise in finishes (0.425M)")
+    labels = ("0.25 m", "0.45 m", "0.65 m", "0.85 m", "0.85 m + inefficiency penalty")
+    changes = np.flatnonzero(np.diff(active)) + 1
+    limit = through / 1e6
+    edges = [0.0, *(float(x[index]) for index in changes), limit]
+    mean_label = "250-episode trailing mean"
+    for level, left, right in zip(active[np.r_[0, changes]], edges[:-1], edges[1:], strict=True):
+        if left > 0:
+            axes.axvline(left, color=MUTED, linestyle=(0, (3, 3)), lw=0.9)
+        in_phase = phases == level
+        phase_x, phase_returns = x[in_phase], returns[in_phase]
+        if len(phase_x) >= window:
+            mean = np.convolve(phase_returns, np.ones(window) / window, mode="valid")
+            axes.plot(phase_x[window - 1:], mean, color="#153a61", lw=1.35, label=mean_label)
+            mean_label = None
+        midpoint = (left + right) / 2
+        if right - left < 0.05 * limit:
+            axes.annotate(labels[level], (midpoint, 1), xycoords=axes.get_xaxis_transform(),
+                          xytext=(8, -12), textcoords="offset points", fontsize=8, color=INK,
+                          arrowprops={"arrowstyle": "-", "color": MUTED, "lw": 0.7})
+        else:
+            axes.text(midpoint, 1.035, labels[level], transform=axes.get_xaxis_transform(),
+                      ha="center", va="bottom", fontsize=9, color=INK)
+
+    axes.axhline(0, color="#aaa9a6", lw=0.7, zorder=0)
+    axes.grid(axis="y", color=GRID, lw=0.65)
+    axes.set_axisbelow(True)
+    axes.spines[["top", "right"]].set_visible(False)
+    axes.spines[["bottom", "left"]].set_color("#a7a6a3")
+    axes.tick_params(labelsize=8.5, length=3, color="#a7a6a3")
+    axes.set(xlim=(0, limit), xlabel="Environment transitions (millions)", ylabel="Episode return")
+    if starts_on_hard_pit:
+        axes.set_ylim(bottom=0)
+    axes.xaxis.set_major_locator(MultipleLocator(1))
+    axes.legend(loc="lower right" if starts_on_hard_pit else "upper right",
+                frameon=False, fontsize=8.5, markerscale=2.5)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with rc_context({"pdf.fonttype": 42}):
+        figure.savefig(output, dpi=300)
     return output
 
 
@@ -378,6 +447,8 @@ def main() -> None:
     source.add_argument("--levels", nargs="+", type=Path, metavar="DIR",
                         help="progress/ or train/ directories: curriculum level per learner and seed")
     parser.add_argument("--curriculum-size", type=int, help="With --levels: y axis up to this level")
+    parser.add_argument("--nml-return-through", type=int, metavar="TRANSITIONS",
+                        help="With --train: plot NML episode returns through this transition")
     parser.add_argument("--output", type=Path, required=True, help="Plot path, or report directory with --compare")
     args = parser.parse_args()
     if args.compare:
@@ -389,6 +460,8 @@ def main() -> None:
         staged = Path(temporary) / args.output.name
         if args.levels:
             stage = plot_levels(args.levels, staged, args.curriculum_size)
+        elif args.nml_return_through is not None:
+            stage = plot_nml_return(args.train, staged, args.nml_return_through)
         else:
             stage = plot_training(args.train, staged)
         stage.replace(args.output)

@@ -240,6 +240,25 @@ rule plot:
         "uv run python -m maton.plots --train {input.train:q} --output {output:q}"
 
 
+rule nml_training_return:
+    input:
+        "data/jobs/{job}/progress/metrics.jsonl"
+    output:
+        ensure("data/jobs/{job}/plots/training-return-{through}.pdf", non_empty=True)
+    wildcard_constraints:
+        job=r"advanced/biped-dreamer-NML-v[23]-s[0-9]+",
+        through=r"[1-9][0-9]*"
+    params:
+        progress=lambda w: f"data/jobs/{w.job}/progress"
+    threads: 1
+    resources:
+        mem_mb=1024,
+        runtime=5
+    shell:
+        "uv run python -m maton.plots --train {params.progress:q} "
+        "--nml-return-through {wildcards.through} --output {output:q}"
+
+
 def report_jobs(wildcards):
     """Every seed of the report's main jobs: biped-{learner}-{report}-s{seed} (no variants)."""
     return sorted(run.name for path in JOBS.glob(f"biped-*-{wildcards.report}.toml") for run in Job.runs(path))

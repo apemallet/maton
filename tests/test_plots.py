@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from maton.plots import (aggregate, compare, evaluation_table, plot_training, seed_results, suite,
+from maton.plots import (aggregate, compare, evaluation_table, plot_nml_return, plot_training, seed_results, suite,
                          training_curve)
 
 LEVEL = {"level": 1, "name": "x", "successes": 0, "successes_required": 5, "complete": False}
@@ -47,6 +47,39 @@ def test_plot_writes_png_and_rejects_empty_metrics(tmp_path):
     write_jsonl(tmp_path / "metrics.jsonl", [{"steps": 2048, "episode_return": None, "curriculum": LEVEL}])
     with pytest.raises(ValueError, match="no completed episodes"):
         plot_training(tmp_path, tmp_path / "empty.png")
+
+
+def test_nml_return_filters_before_smoothing_and_splits_reward_phases(tmp_path, monkeypatch):
+    from matplotlib.axes import Axes
+
+    rows = [
+        {"step": step, "episode_return": value, "episode_level": level,
+         "curriculum": dict(LEVEL, level=active)}
+        for step, value, level, active in (
+            *[(i, 10, 3, 3) for i in range(1, 250)],
+            (250, 10, 3, 4),  # The episode that promotes still uses the old reward.
+            *[(i, 20, 4, 4) for i in range(251, 501)],
+            (501, 999, 4, 4),
+        )
+    ]
+    write_jsonl(tmp_path / "metrics.jsonl", rows)
+    scatter, means = [], []
+    original_scatter, original_plot = Axes.scatter, Axes.plot
+
+    def record_scatter(axes, x, y, **kwargs):
+        scatter.extend(y)
+        return original_scatter(axes, x, y, **kwargs)
+
+    def record_plot(axes, x, y, **kwargs):
+        means.extend(y)
+        return original_plot(axes, x, y, **kwargs)
+
+    monkeypatch.setattr(Axes, "scatter", record_scatter)
+    monkeypatch.setattr(Axes, "plot", record_plot)
+    result = plot_nml_return(tmp_path, tmp_path / "return.pdf", through=500)
+    assert result.read_bytes().startswith(b"%PDF")
+    assert len(scatter) == 500 and max(scatter) == 20
+    assert means == pytest.approx([10, 20])
 
 
 def test_curve_heatmap(tmp_path):
