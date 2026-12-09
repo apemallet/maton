@@ -1,0 +1,58 @@
+# Reset-free continual training: one lifetime that cycles through five regimes of terrain
+# and physics. See docs/curriculum.md.
+regime_steps = 20_000  # actions per environment before the next regime (160k transitions at 8 envs)
+replay = 0.0
+pain_penalty = 0.5
+efficiency_penalty = 0.5
+
+[terrain]
+slots = 8
+spacing = 1.0
+start_length = 1.0
+run_out = 1.0
+block_frequency = 0.0
+gap_frequency = 0.0
+head_hitter_clearance = [1.04, 1.12]
+head_hitter_thickness = 0.22
+
+[[levels]]
+name = "flat"
+
+[[levels]]
+name = "blocks-and-steps"
+[levels.terrain]
+block_frequency = 0.4
+block_height = 0.14
+block_width = [0.2, 0.5]
+step_frequency = 0.4
+step_height = [0.05, 0.12]
+elevation = [-0.3, 0.3]
+
+[[levels]]
+name = "low-friction"
+friction_scale = 0.5
+[levels.terrain]
+block_frequency = 0.35
+block_height = 0.10
+block_width = [0.15, 0.4]
+
+[[levels]]
+name = "head-hitters-and-trenches"
+[levels.terrain]
+head_hitter_frequency = 0.45
+block_width = [0.2, 0.35]
+gap_frequency = 0.30
+gap_height = 0.25
+gap_width = [0.4, 0.75]
+
+[[levels]]
+name = "heavy-weak"
+mass_scale = 1.25
+strength_scale = 0.75
+[levels.terrain]
+block_frequency = 0.35
+block_height = 0.14
+block_width = [0.2, 0.5]
+step_frequency = 0.3
+step_height = [0.05, 0.12]
+elevation = [-0.3, 0.3]

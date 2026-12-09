@@ -1,0 +1,30 @@
+# The continual job shrunk to run end to end on a CPU: training, plot, evaluation, video.
+extends = "continual/biped-dreamer"
+inherit_evaluations = false
+
+[training]
+steps = 64
+checkpoint_every = 32
+
+[dreamer]
+platform = "cpu"
+num_envs = 2
+batch_size = 2
+batch_length = 4
+train_every = 8
+replay_size = 256
+hidden = 16
+deter = 16
+stoch = 2
+classes = 2
+imag_length = 2
+layers = 1
+blocks = 4
+
+[evaluations.flat]
+curriculum = "../../evals/flat.toml"
+level = 1
+seed = 1000
+episodes = 1
+render = [0]
+env = { continual = false, episode_length = 16, finish_reward = 0.0 }

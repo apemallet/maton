@@ -463,3 +463,34 @@ def test_v4_evaluation_environments_build_with_matching_shapes():
     assert envs['ood-low-gravity'].config.gravity_scale == 0.8
     assert envs['ood-nml-wide'] is envs['nompc-ood-nml-wide']
     assert len({id(env) for env in envs.values()}) == 6  # nominal, four physics variants, NML
+
+
+def test_continual_job_is_ready_to_train_and_evaluate():
+    from maton.workflow import evaluation_environments
+
+    job = Job.load('configs/jobs/continual/biped-dreamer.toml')
+    assert job.name == 'continual/biped-dreamer-s0' and job.seed == 0
+    config = job.config()
+    resolved = config.resolved()
+    training, trainer = resolved['training'], resolved['dreamer']
+    assert resolved['env']['continual'] and training['symmetry'] and trainer['platform'] == 'cuda'
+    for value in (training['steps'], training['checkpoint_every'], trainer['train_every']):
+        assert value % trainer['num_envs'] == 0
+    # Two full cycles of the five regimes.
+    curriculum = resolved['curriculum']
+    cycle = curriculum['regime_steps'] * trainer['num_envs'] * len(curriculum['levels'])
+    assert training['steps'] == 2 * cycle
+    # Building raises if any evaluation changes the observation or action size.
+    envs = evaluation_environments(config, job.evaluations)
+    assert sorted(envs) == sorted(['flat', 'small-blocks', 'stairs', 'shallow-trenches', 'duck',
+                                   'low-friction', 'heavy-weak', 'stand-up'])
+    assert not any(env.config.continual for env in envs.values())
+    assert all(env.config.world_frame_lidar and env.config.linear_velocities for env in envs.values())
+    assert envs['stand-up'].config.spawn_pitch == 1.45
+
+
+def test_continual_training_is_rejected_for_other_trainers(tmp_path):
+    path = copy_job(tmp_path)
+    path.write_text(path.read_text().replace('[env]', '[env]\ncontinual = true'))
+    with pytest.raises(ValueError, match='only by dreamer'):
+        Job.load(path).config()

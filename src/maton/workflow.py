@@ -93,7 +93,8 @@ def run_session(job: Job, hours: float | None = None, steps: int | None = None) 
                        hours=round(sum(session['hours'] for session in log['sessions']), 4),
                        curriculum=summary['curriculum'],
                        latest={key: value for key, value in (summary.get('last') or {}).items()
-                               if key in ('episode_return', 'episode_return_mean', 'successes', 'steps')})
+                               if key in ('episode_return', 'episode_return_mean', 'successes', 'steps',
+                                          'window_return', 'mean_speed')})
             (progress / 'progress.json').write_text(json.dumps(log, indent=2) + '\n')
     return log
 
@@ -139,13 +140,14 @@ def status(jobs: list[Job]) -> list[dict]:
         state = ('published' if published else 'complete' if log and log['complete']
                  else 'paused' if steps else 'not started')
         latest = (log or {}).get('latest', {})
-        reward = latest.get('episode_return', latest.get('episode_return_mean'))
+        # Continual runs have no episodes: show the latest window's return and speed instead.
+        reward = latest.get('episode_return', latest.get('episode_return_mean', latest.get('window_return')))
         rows.append(dict(job=job.name, algorithm=job.algorithm, state=state, steps=steps, total=total,
                          percent=100 * steps / total, hours=log['hours'] if log else 0.0,
                          sessions=len(log['sessions']) if log else 0,
                          machines=sorted({s['machine'] for s in log['sessions']}) if log else [],
                          level=log['curriculum']['level'] + 1 if log and 'curriculum' in log else None,
-                         episode_return=reward))
+                         episode_return=reward, mean_speed=latest.get('mean_speed')))
     return rows
 
 
@@ -154,7 +156,8 @@ def format_status(rows: list[dict]) -> str:
     table = [header] + [(row['job'], row['algorithm'], row['state'], f"{row['steps']:,}/{row['total']:,}",
                          f"{row['percent']:.1f}", f"{row['hours']:.2f}", str(row['sessions']),
                          str(row['level'] or '-'),
-                         '-' if row['episode_return'] is None else f"{row['episode_return']:.2f}",
+                         ('-' if row['episode_return'] is None else f"{row['episode_return']:.2f}")
+                         + ('' if row.get('mean_speed') is None else f" @ {row['mean_speed']:.2f} m/s"),
                          ', '.join(row['machines']) or '-') for row in rows]
     widths = [max(len(line[i]) for line in table) for i in range(len(header))]
     return '\n'.join('  '.join(cell.ljust(width) for cell, width in zip(line, widths)).rstrip() for line in table)

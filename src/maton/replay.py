@@ -39,6 +39,7 @@ def record(env: Any, policy: Callable, output: Path, seed: int, level: int = 0) 
     positions = [np.asarray(state.data.qpos)]
     velocities = [np.asarray(state.data.qvel)]
     actions, rewards, observations, work = [], [], [], []
+    moved, fallen = [], [bool(state.fallen)]
     for _ in range(env.config.episode_length):
         obs = np.asarray(observe(state))
         control = np.asarray(policy(obs), dtype=np.float32)
@@ -49,6 +50,8 @@ def record(env: Any, policy: Callable, output: Path, seed: int, level: int = 0) 
         observations.append(obs)
         actions.append(control)
         rewards.append(float(state.reward))
+        moved.append(float(state.dx))
+        fallen.append(bool(state.fallen))
         positions.append(np.asarray(state.data.qpos))
         velocities.append(np.asarray(state.data.qvel))
         if bool(state.terminated) or bool(state.truncated):
@@ -63,13 +66,16 @@ def record(env: Any, policy: Callable, output: Path, seed: int, level: int = 0) 
                         rewards=np.asarray(rewards), observations=np.asarray(observations),
                         terrain=np.asarray(state.terrain), work_joules=np.asarray(work),
                         physics=physics)
+    # Continual coordinates shift back as the terrain scrolls, so only per-action distances add up.
+    distance = sum(moved) if env.config.continual else float(positions[-1][0] - positions[0][0])
     summary: dict[str, Any] = dict(seed=seed, steps=len(rewards), reward=sum(rewards),
                    level=level, level_name=env.curriculum.levels[level].name,
                    success=bool(state.success),
-                   distance=float(positions[-1][0] - positions[0][0]),
+                   distance=distance,
                    terminated=bool(state.terminated), truncated=bool(state.truncated),
                    dt=env.config.timestep * env.config.frame_skip,
                    lidar_count=env.config.lidar_count, lidar_range=env.config.lidar_range,
+                   world_frame_lidar=env.config.world_frame_lidar,
                    physics=dict(zip(("friction", "mass", "strength", "gravity"), physics.tolist())))
     summary['work_joules'] = sum(work)
     summary['seconds'] = len(rewards) * summary['dt']
@@ -77,18 +83,7 @@ def record(env: Any, policy: Callable, output: Path, seed: int, level: int = 0) 
     weight = float(env.episode_weight(physics))  # this episode's mass and gravity
     summary['cost_of_transport'] = (sum(work) / (weight * summary['distance'])
                                     if summary['success'] and summary['distance'] > 0 else None)
-    poses = np.asarray(positions)
-    heights = poses[:, 1] + env.walker.spawn_height
-    from maton.terrain import floor_elevation, rectangles
-    if not env.config.terrain_relative_height:  # base floor, matching WalkerEnv.height
-        heights -= np.asarray(floor_elevation(jnp.asarray(poses[:, 0]), state.terrain, env.terrain_config))
-    else:
-        rect = np.asarray(rectangles(state.terrain, env.terrain_config))
-        inside = (poses[:, 0, None] >= rect[:, 0]) & (poses[:, 0, None] <= rect[:, 1])
-        floor = np.max(np.where(inside, rect[:, 2], -np.inf), axis=1)
-        heights -= np.where(np.isfinite(floor), floor, 0.0)
-    summary["upright_fraction"] = float(np.mean((heights >= 0.5 * env.walker.spawn_height) &
-                                                (np.cos(poses[:, 2]) >= np.cos(1.4))))
+    summary["upright_fraction"] = float(1.0 - np.mean(fallen))
     (output / "episode.json").write_text(json.dumps(summary, indent=2) + "\n")
     return output
 

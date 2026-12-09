@@ -19,6 +19,8 @@ trains the upstream world model, imagination policy, and value function.
   training metrics one update asynchronously behind the update counter.
 - `dreamer.pkl`: final checkpoint; `dreamer-XXXXXXXX.pkl`: periodic snapshots.
 - Upright course finishes advance the curriculum; falls may recover before timeout.
+- Continual environments never reset and log per window instead of per episode:
+  see [continual training](curriculum.md#reset-free-continual-training).
 - Checkpoints include curriculum progress and default evaluation level.
 - Checkpoints contain model, optimizer, RNG counters, and architecture settings.
 - Sessions resume weights, optimizer, counters, and curriculum; replay restarts empty

@@ -11,6 +11,8 @@ from jaxtyping import Array
 
 Range = tuple[float, float]
 BEYOND_FINISH = 2.0  # floor past the finish line, so no course ends in a drop
+SLIDING_START = -2.0  # left edge of the continual window's first slot
+FLAT_START_SLOTS = 3  # level ground around the spawn at the start of a continual lifetime
 
 
 def _range(value) -> Range:
@@ -141,22 +143,54 @@ class FixedTerrain:
 Terrain = TerrainConfig | FixedTerrain
 
 
-def _elevation(key: Array, config: TerrainConfig) -> Array:
+def _elevation(key: Array, config: TerrainConfig, count: int, start: Array | float) -> Array:
     """Random walk of floor heights: each slot may step up or down, staying in the elevation range."""
     change_key, sign_key, size_key = jax.random.split(key, 3)
-    change = jax.random.uniform(change_key, (config.slots,)) < config.step_frequency
-    up = jax.random.uniform(sign_key, (config.slots,)) < 0.5
-    size = jax.random.uniform(size_key, (config.slots,), minval=config.step_height[0], maxval=config.step_height[1])
+    change = jax.random.uniform(change_key, (count,)) < config.step_frequency
+    up = jax.random.uniform(sign_key, (count,)) < 0.5
+    size = jax.random.uniform(size_key, (count,), minval=config.step_height[0], maxval=config.step_height[1])
 
     def walk(level, x):
         change, up, size = x
+        # A floor carried over from another range walks back toward this one, never jumps.
+        low, high = jnp.minimum(config.elevation[0], level), jnp.maximum(config.elevation[1], level)
         # Step the other way rather than leave the allowed band.
-        low, high = config.elevation
         up = jnp.where(level + size > high, False, jnp.where(level - size < low, True, up))
         level = jnp.where(change, jnp.clip(level + jnp.where(up, size, -size), low, high), level)
         return level, level
 
-    return jax.lax.scan(walk, jnp.float32(0), (change, up, size))[1]
+    return jax.lax.scan(walk, jnp.asarray(start, jnp.float32), (change, up, size))[1]
+
+
+def _sample_slots(key: Array, config: TerrainConfig, count: int, start: Array | float, head_hitters: bool) -> Array:
+    """`count` slot rows whose floor continues from elevation `start`."""
+    kind_key, height_key, block_key, gap_key, step_key, place_key = jax.random.split(key, 6)
+    kind = jax.random.uniform(kind_key, (count,))
+    scale = jax.random.uniform(height_key, (count,), minval=0.5, maxval=1.0)
+    block = kind < config.block_frequency
+    gap_end = config.block_frequency + config.gap_frequency
+    gap = (kind >= config.block_frequency) & (kind < gap_end)
+    suspended = (kind >= gap_end) & (kind < gap_end + config.head_hitter_frequency)
+    if config.central_gap_width:
+        suspended = suspended.at[count // 2].set(False)
+    height = jnp.where(block, config.block_height, jnp.where(gap, -config.gap_height, 0.0)) * scale
+    block_width = jax.random.uniform(block_key, (count,), minval=config.block_width[0], maxval=config.block_width[1])
+    gap_width = jax.random.uniform(gap_key, (count,), minval=config.gap_width[0], maxval=config.gap_width[1])
+    width = jnp.where(block | suspended, block_width, gap_width)
+    elevation = (_elevation(step_key, config, count, start) if config.step_frequency
+                 else jnp.full(count, start, jnp.float32))
+    free = jnp.maximum((config.spacing - width) / 2 - config.jitter_margin, 0.0) * config.jitter
+    offset = jax.random.uniform(place_key, (count,), minval=-1.0, maxval=1.0) * free
+    terrain = jnp.stack((elevation, height, width, offset), axis=-1)
+    if config.central_gap_width:
+        middle = count // 2
+        terrain = terrain.at[middle, 1:].set(jnp.array([-config.central_gap_depth, config.central_gap_width, 0.0]))
+    if head_hitters or config.head_hitter_frequency:
+        clearance = jax.random.uniform(jax.random.fold_in(key, 1), (count,),
+                                       minval=config.head_hitter_clearance[0], maxval=config.head_hitter_clearance[1])
+        thickness = jnp.where(suspended, config.head_hitter_thickness, 0.0)
+        terrain = jnp.column_stack((terrain, clearance, thickness))
+    return terrain
 
 
 def sample_terrain(key: Array, config: Terrain, *, head_hitters: bool = False) -> Array:
@@ -169,32 +203,21 @@ def sample_terrain(key: Array, config: Terrain, *, head_hitters: bool = False) -
     if isinstance(config, FixedTerrain):
         overhead = tuple((left, right, bottom, top, True) for left, right, bottom, top in config.overhead)
         return jnp.asarray(config.floor + overhead, dtype=jnp.float32)
-    kind_key, height_key, block_key, gap_key, step_key, place_key = jax.random.split(key, 6)
-    kind = jax.random.uniform(kind_key, (config.slots,))
-    scale = jax.random.uniform(height_key, (config.slots,), minval=0.5, maxval=1.0)
-    block = kind < config.block_frequency
-    gap_end = config.block_frequency + config.gap_frequency
-    gap = (kind >= config.block_frequency) & (kind < gap_end)
-    suspended = (kind >= gap_end) & (kind < gap_end + config.head_hitter_frequency)
-    if config.central_gap_width:
-        suspended = suspended.at[config.slots // 2].set(False)
-    height = jnp.where(block, config.block_height, jnp.where(gap, -config.gap_height, 0.0)) * scale
-    block_width = jax.random.uniform(block_key, (config.slots,), minval=config.block_width[0], maxval=config.block_width[1])
-    gap_width = jax.random.uniform(gap_key, (config.slots,), minval=config.gap_width[0], maxval=config.gap_width[1])
-    width = jnp.where(block | suspended, block_width, gap_width)
-    elevation = _elevation(step_key, config) if config.step_frequency else jnp.zeros(config.slots)
-    free = jnp.maximum((config.spacing - width) / 2 - config.jitter_margin, 0.0) * config.jitter
-    offset = jax.random.uniform(place_key, (config.slots,), minval=-1.0, maxval=1.0) * free
-    terrain = jnp.stack((elevation, height, width, offset), axis=-1)
-    if config.central_gap_width:
-        middle = config.slots // 2
-        terrain = terrain.at[middle, 1:].set(jnp.array([-config.central_gap_depth, config.central_gap_width, 0.0]))
-    if head_hitters or config.head_hitter_frequency:
-        clearance = jax.random.uniform(jax.random.fold_in(key, 1), (config.slots,),
-                                       minval=config.head_hitter_clearance[0], maxval=config.head_hitter_clearance[1])
-        thickness = jnp.where(suspended, config.head_hitter_thickness, 0.0)
-        terrain = jnp.column_stack((terrain, clearance, thickness))
-    return terrain
+    return _sample_slots(key, config, config.slots, 0.0, head_hitters)
+
+
+def sample_slot(key: Array, config: TerrainConfig, prev_elevation: Array | float, *,
+                head_hitters: bool = False) -> Array:
+    """One slot row continuing the floor from `prev_elevation`: the next stretch of a sliding window."""
+    return _sample_slots(key, config, 1, prev_elevation, head_hitters)[0]
+
+
+def sample_sliding_terrain(key: Array, config: TerrainConfig, *, head_hitters: bool = False) -> Array:
+    """A continual lifetime's first window: flat ground around the spawn, sampled slots ahead."""
+    ahead = _sample_slots(key, config, config.slots - FLAT_START_SLOTS, 0.0, head_hitters)
+    # Zero obstacle height (and thickness); a positive width keeps every collider well formed.
+    row = [0.0, 0.0, config.block_width[0], 0.0, config.head_hitter_clearance[0], 0.0][:ahead.shape[1]]
+    return jnp.concatenate((jnp.tile(jnp.array(row, jnp.float32), (FLAT_START_SLOTS, 1)), ahead))
 
 
 def rectangle_count(config: Terrain) -> int:
@@ -203,11 +226,9 @@ def rectangle_count(config: Terrain) -> int:
     return 2 + 3 * config.slots
 
 
-def rectangles(terrain: Array, config: Terrain) -> Array:
-    """Return the floor's (left, right, top) bounds for each rectangle."""
-    if isinstance(config, FixedTerrain):
-        return terrain[:len(config.floor), (0, 1, 3)]
-    middle = config.start_length + (jnp.arange(config.slots) + 0.5) * config.spacing
+def _slot_tiles(terrain: Array, config: TerrainConfig, first_edge: float) -> Array:
+    """Each slot's (left, right, top) before-obstacle, obstacle, and after-obstacle tiles."""
+    middle = first_edge + (jnp.arange(config.slots) + 0.5) * config.spacing
     start = middle - config.spacing / 2
     end = middle + config.spacing / 2
     elevation, center = terrain[:, 0], middle + terrain[:, 3]
@@ -216,10 +237,27 @@ def rectangles(terrain: Array, config: Terrain) -> Array:
     tiles = jnp.stack((jnp.stack((start, left, elevation), -1),
                        jnp.stack((left, right, elevation + terrain[:, 1]), -1),
                        jnp.stack((right, end, elevation), -1)), axis=1)
-    flat = cast(Array, einx.id("slot part coord -> (slot part) coord", tiles))  # pyright: ignore[reportPrivateImportUsage]
+    return cast(Array, einx.id("slot part coord -> (slot part) coord", tiles))  # pyright: ignore[reportPrivateImportUsage]
+
+
+def rectangles(terrain: Array, config: Terrain) -> Array:
+    """Return the floor's (left, right, top) bounds for each rectangle."""
+    if isinstance(config, FixedTerrain):
+        return terrain[:len(config.floor), (0, 1, 3)]
     slots_end = config.start_length + config.slots * config.spacing
-    finish = jnp.stack((jnp.float32(slots_end), jnp.float32(config.length + BEYOND_FINISH), elevation[-1]))
-    return jnp.concatenate((jnp.array([[-2.0, config.start_length, 0.0]]), flat, finish[None]))
+    finish = jnp.stack((jnp.float32(slots_end), jnp.float32(config.length + BEYOND_FINISH), terrain[-1, 0]))
+    start = jnp.array([[-2.0, config.start_length, 0.0]])
+    return jnp.concatenate((start, _slot_tiles(terrain, config, config.start_length), finish[None]))
+
+
+def sliding_rectangles(terrain: Array, config: TerrainConfig, *, start_x: float = SLIDING_START,
+                       wall_height: float = 3.0) -> Array:
+    """Continual floor, shaped like `rectangles`: a backstop wall, the slots from `start_x`,
+    then a flat run-out."""
+    slots_end = start_x + config.slots * config.spacing
+    finish = jnp.stack((jnp.float32(slots_end), jnp.float32(slots_end + BEYOND_FINISH), terrain[-1, 0]))
+    wall = jnp.array([[start_x - 0.5, start_x, wall_height]])
+    return jnp.concatenate((wall, _slot_tiles(terrain, config, start_x), finish[None]))
 
 
 def floor_elevation(x: Array, terrain: Array, config: Terrain) -> Array:
@@ -233,9 +271,20 @@ def floor_elevation(x: Array, terrain: Array, config: Terrain) -> Array:
     return jnp.where(slot < 0, 0.0, terrain[jnp.maximum(slot, 0), 0])
 
 
-def course_boxes(terrain: Array, config: Terrain, floor_bottom: float) -> Array:
+def sliding_floor_elevation(x: Array, terrain: Array, config: TerrainConfig, *,
+                            start_x: float = SLIDING_START) -> Array:
+    """Base floor height under x in a sliding window, held constant past either end."""
+    slot = jnp.clip(jnp.floor((x - start_x) / config.spacing), 0, config.slots - 1).astype(jnp.int32)
+    return terrain[slot, 0]
+
+
+def course_boxes(terrain: Array, config: Terrain, floor_bottom: float, *, sliding: bool = False) -> Array:
     """Return (left, right, bottom, top) bounds for physics, inspection, and lidar."""
-    floor = rectangles(terrain, config)
+    if sliding:
+        assert isinstance(config, TerrainConfig)
+        floor = sliding_rectangles(terrain, config)
+    else:
+        floor = rectangles(terrain, config)
     ground = jnp.column_stack((floor[:, :2], jnp.full(len(floor), floor_bottom), floor[:, 2]))
     if isinstance(config, FixedTerrain):
         return jnp.concatenate((ground, terrain[len(floor):, :4]))

@@ -1,0 +1,119 @@
+algorithm = "dreamer"
+# One model, one lifetime: reset-free continual training. Train on a GPU host with
+# `just job continual/biped-dreamer`; try it locally with continual/smoke-dreamer.
+seeds = [0]
+walker = "../../walkers/biped-continual.toml"
+curriculum = "../../curricula/continual.toml"
+
+[env]
+continual = true
+world_frame_lidar = true
+linear_velocities = true
+terrain_relative_height = true
+timestep = 0.01
+frame_skip = 4
+episode_length = 512
+lidar_count = 13
+lidar_range = 3.0
+reset_noise = 0.01
+control_mode = "position"
+progress_mode = "distance"
+progress_scale = 10.0
+fall_penalty = 5.0
+control_cost = 0.0
+upright_reward = 0.0
+finish_reward = 0.0
+friction = 1.2
+physics_ramp_steps = 50
+
+[training]
+steps = 1_600_000  # two full cycles of the five regimes
+learning_rate = 0.0001
+checkpoint_every = 160_000  # one per regime
+symmetry = true
+
+[dreamer]
+# Upstream size12m world model, as in biped-dreamer-v4.
+num_envs = 8
+batch_size = 16
+batch_length = 64
+train_every = 32
+replay_size = 1_048_576
+hidden = 256
+deter = 2048
+stoch = 32
+classes = 16
+imag_length = 15
+layers = 3
+blocks = 8
+policy_minstd = 0.03
+policy_maxstd = 0.3
+optimizer_warmup = 1000
+learning_rate = 1e-4
+platform = "cuda"
+
+# Frozen weights on ordinary episodic courses. Observations match training.
+
+[evaluations.flat]
+curriculum = "../../evals/flat.toml"
+level = 1
+seed = 1000
+episodes = 10
+render = [0]
+env = { continual = false, episode_length = 1024, finish_reward = 0.0 }
+
+[evaluations.small-blocks]
+curriculum = "../../evals/small-blocks.toml"
+level = 1
+seed = 1000
+episodes = 10
+render = [0]
+env = { continual = false, episode_length = 1024, finish_reward = 0.0 }
+
+[evaluations.stairs]
+curriculum = "../../evals/stairs.toml"
+level = 1
+seed = 1000
+episodes = 10
+render = [0]
+env = { continual = false, episode_length = 1024, finish_reward = 0.0 }
+
+[evaluations.shallow-trenches]
+curriculum = "../../evals/shallow-trenches.toml"
+level = 1
+seed = 1000
+episodes = 10
+render = [0]
+env = { continual = false, episode_length = 1024, finish_reward = 0.0 }
+
+[evaluations.duck]
+curriculum = "../../evals/duck.toml"
+level = 1
+seed = 1000
+episodes = 10
+render = [0]
+env = { continual = false, episode_length = 1024, finish_reward = 0.0 }
+
+[evaluations.low-friction]
+curriculum = "../../evals/small-blocks.toml"
+level = 1
+seed = 1000
+episodes = 10
+render = [0]
+env = { continual = false, episode_length = 1024, finish_reward = 0.0, friction = 0.6 }
+
+[evaluations.heavy-weak]
+curriculum = "../../evals/small-blocks.toml"
+level = 1
+seed = 1000
+episodes = 10
+render = [0]
+env = { continual = false, episode_length = 1024, finish_reward = 0.0, mass_scale = 1.25, strength_scale = 0.75 }
+
+[evaluations.stand-up]
+curriculum = "../../evals/flat.toml"
+level = 1
+seed = 1000
+episodes = 10
+render = [0]
+env = { continual = false, episode_length = 1024, finish_reward = 0.0, spawn_pitch = 1.45, fall_timeout = 10.0 }

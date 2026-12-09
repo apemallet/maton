@@ -11,6 +11,7 @@ import time
 import types
 from typing import Any, Callable
 
+import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -22,6 +23,7 @@ from maton.curriculum import CurriculumProgress
 
 UPSTREAM_COMMIT = "e01491fad6434b2245a3b8ca201dd7faedcc458c"
 LOG_EVERY_UPDATES = 64  # update-loss rows in metrics.jsonl; every episode is still logged
+WINDOW = 2048  # transitions summarised per metrics row in continual training, which has no episodes
 
 
 @dataclass(frozen=True)
@@ -228,13 +230,17 @@ def _save_resume(agent, output: Path, host: dict[str, Any]) -> None:
 def train(env: Any, config: DreamerConfig, training: TrainingConfig, output: Path, seed: int = 0,
           pause: Callable[[int], bool] = sessions.never, checkpoint: Path | None = None):
     """Collect MJX transitions and optimize upstream world model and actor/value. Resumes
-    weights, optimizer, counters, and curriculum from `output/resume`; replay starts empty."""
+    weights, optimizer, counters, and curriculum from `output/resume`; replay starts empty.
+
+    Continual environments never reset: replay is kept across regimes, and progress is
+    logged per window of transitions."""
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     envs = config.num_envs
     if training.steps % envs:
         raise ValueError("training.steps must be divisible by num_envs")
     symmetry = resolve_symmetry(env, training)
+    continual = getattr(getattr(env, "config", None), "continual", False)
     _, embodied, Agent = _runtime()
     key = jax.random.key(seed)
     key, reset_key = jax.random.split(key)
@@ -260,7 +266,9 @@ def train(env: Any, config: DreamerConfig, training: TrainingConfig, output: Pat
     @jax.jit
     def advance(states, actions):
         states = step_fn(states, actions)
-        return states, (observe(states), states.reward, states.done, states.terminated, states.success, states.level)
+        travel = (states.dx, states.fallen) if continual else ()
+        return states, (observe(states), states.reward, states.done, states.terminated, states.success, states.level,
+                        travel)
 
     states, vector = reset_all(reset_key, curriculum.level)
     obs_size = vector.shape[-1]
@@ -294,6 +302,8 @@ def train(env: Any, config: DreamerConfig, training: TrainingConfig, output: Pat
     policy_carry = agent.init_policy(envs)
     episode_return = np.zeros(envs)
     episodes, updates, step, prior_seconds = 0, 0, 0, 0.0
+    window = {"reward": 0.0, "dx": 0.0, "fallen": 0, "steps": 0}  # summed over workers
+    last: dict[str, Any] | None = None  # newest episode or window row
     resumed = sessions.resuming(output)
     if resumed:
         host = json.loads((sessions.directory(output) / "state.json").read_text())
@@ -301,9 +311,13 @@ def train(env: Any, config: DreamerConfig, training: TrainingConfig, output: Pat
             agent.load(pickle.load(file))
         step, episodes, updates, prior_seconds = host["step"], host["episodes"], host["updates"], host["seconds"]
         curriculum.restore(host["curriculum"])
+        window, last = host.get("window", window), host.get("last")
         key = sessions.unkeys(jnp.asarray(host["key"], jnp.uint32))
         key, reset_key = jax.random.split(key)
         states, vector = reset_all(reset_key, curriculum.level)
+        if continual:
+            # The regime schedule counts actions over the whole lifetime, not since this reset.
+            states = eqx.tree_at(lambda s: s.steps, states, jnp.full_like(states.steps, step // envs))
         print(f"Dreamer: resuming at {step}/{training.steps} transitions with empty replay", flush=True)
     sym_rng = np.random.default_rng(seed + step)
 
@@ -345,7 +359,21 @@ def train(env: Any, config: DreamerConfig, training: TrainingConfig, output: Pat
         _save_resume(agent, output, dict(step=step, episodes=episodes, updates=updates,
                                          seconds=prior_seconds + time.perf_counter() - started,
                                          key=np.asarray(sessions.keys(key)).tolist(),
-                                         curriculum=curriculum.state()))
+                                         curriculum=curriculum.state(), window=window, last=last))
+
+    def log_window(metrics) -> None:
+        """Write and clear the open window. Rates make partial windows comparable to full ones."""
+        nonlocal last
+        if not window["steps"]:
+            return
+        seconds = window["steps"] * env.config.timestep * env.config.frame_skip
+        last = {"step": step, "window_return": window["reward"] / window["steps"] * (WINDOW / envs),
+                "mean_speed": window["dx"] / seconds, "fallen_fraction": window["fallen"] / window["steps"],
+                "regime": curriculum.level, "regime_name": env.curriculum.levels[curriculum.level].name,
+                "curriculum": curriculum.snapshot()}
+        metrics.write(json.dumps(last) + "\n")
+        metrics.flush()
+        window.update(reward=0.0, dx=0.0, fallen=0, steps=0)
 
     metrics_file = output / "metrics.jsonl"
     with metrics_file.open("a" if resumed else "w") as metrics:
@@ -362,7 +390,7 @@ def train(env: Any, config: DreamerConfig, training: TrainingConfig, output: Pat
             actions = np.asarray(actions["action"], np.float32)
             record_rows(obs, actions, extras, range(envs))
             states, result = advance(states, actions)
-            vector, reward, done, terminated, success, level = jax.device_get(result)
+            vector, reward, done, terminated, success, level, travel = jax.device_get(result)
             step += envs
             obs = _observation(vector, reward=reward, last=done, terminal=terminated)
             episode_return += reward
@@ -370,11 +398,24 @@ def train(env: Any, config: DreamerConfig, training: TrainingConfig, output: Pat
             for index in np.flatnonzero(done):
                 episodes += 1
                 curriculum.record(bool(success[index]), int(level[index]))
-                metrics.write(json.dumps({"step": step, "episode_return": episode_return[index], "episodes": episodes,
-                                          "success": bool(success[index]), "episode_level": int(level[index]),
-                                          "curriculum": curriculum.snapshot()}) + "\n")
+                last = {"step": step, "episode_return": float(episode_return[index]), "episodes": episodes,
+                        "success": bool(success[index]), "episode_level": int(level[index]),
+                        "curriculum": curriculum.snapshot()}
+                metrics.write(json.dumps(last) + "\n")
                 episode_return[index] = 0.0
-            if curriculum.efficiency_weight != prior_efficiency:
+            if continual:
+                dx, fallen = travel
+                window["reward"] += float(reward.sum())
+                window["dx"] += float(dx.sum())
+                window["fallen"] += int(fallen.sum())
+                window["steps"] += envs
+                regime = int(level[0])  # every worker follows the same schedule
+                # Each row covers one regime, so a switch closes the window early.
+                if regime != curriculum.level or step // WINDOW > (step - envs) // WINDOW:
+                    log_window(metrics)
+                curriculum.level = regime
+            # A continual lifetime keeps its replay and workers when the regime's reward changes.
+            if not continual and curriculum.efficiency_weight != prior_efficiency:
                 # Switch all workers to the new objective and sample only its rewards.
                 replay = new_replay()
                 discard_prefetch = batches is not None
@@ -412,11 +453,12 @@ def train(env: Any, config: DreamerConfig, training: TrainingConfig, output: Pat
                 save_checkpoint()
                 break
         if step >= training.steps:
+            log_window(metrics)
             _save(agent, output / "dreamer.pkl", config, training, obs_size, env.action_size, seed, training.steps, curriculum)
     summary = {"steps": step, "complete": step >= training.steps, "updates": updates, "episodes": episodes,
                "seconds": prior_seconds + time.perf_counter() - started,
                "checkpoint": str(output / "dreamer.pkl"), "upstream_commit": UPSTREAM_COMMIT,
-               "curriculum": curriculum.snapshot()}
+               "curriculum": curriculum.snapshot(), "last": last}
     (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     return summary
 

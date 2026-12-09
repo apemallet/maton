@@ -38,6 +38,11 @@ See [workflow](workflow.md) for names, artifact paths, evaluations, and rebuild 
 | `randomize_friction`, `randomize_mass`, `randomize_strength`, `randomize_gravity` | `0.0` | Per-episode physics scales drawn from `1 ± fraction`, in `[0, 1)`. Mass also scales inertia; strength scales motor torque. Observations do not reveal them. |
 | `mass_scale`, `strength_scale`, `gravity_scale` | `1.0` | Fixed physics multipliers in `(0, 10)`, applied on top of the randomized scales; for held-out evaluations. Friction has its own `friction` setting. |
 | `upright_reward` | `0.0` | Optional posture reward per simulated second; nonnegative. |
+| `world_frame_lidar` | `false` | Rays keep fixed world angles, down to 30° above forward, so leaning does not blind the walker. Default rays tilt with the torso. |
+| `linear_velocities` | `false` | Angular rates as `clip(rad/s, ±20) / 10`, one per angle, instead of Fourier features. Changes observation size. |
+| `continual` | `false` | Reset-free: never terminates or truncates ([details](curriculum.md#reset-free-continual-training)). Dreamer only; needs `progress_mode = "distance"`, no `upright_reward`/`finish_reward`, sampled terrain with `slots >= 6`, `spacing >= 1`. |
+| `physics_ramp_steps` | `50` | Continual only: actions over which physics blends into a new regime; positive integer. |
+| `spawn_pitch` | `0.0` | Initial torso pitch offset in radians; `1.45` starts prone. |
 
 Position mode uses each joint's motor target range, neutral, gains, and torque cap
 from the walker file. Negative/positive actions interpolate from neutral toward
@@ -58,7 +63,7 @@ The posture score multiplies `clip((root_height / spawn_height - 0.4) / 0.4, 0, 
 
 Both fields saturate at the finish to prevent runoff rewards. The effort penalty
 is per action. Observation content is the same in both progress modes.
-Rays span downward to 15° above forward.
+Rays span from straight down to 15° above forward (30° with `world_frame_lidar`).
 
 ## Curriculum TOML: levels and procedural course
 
@@ -69,6 +74,9 @@ with a `name`, optional `successes_required` and `window`, and `[levels.terrain]
 A level promotes after `successes_required` (default 4) successes among its last `window` (default 10) episodes.
 Top-level `replay` (default 0, below 1) is the chance a training episode plays a uniformly chosen
 earlier level instead; replayed episodes never count toward promotion.
+Levels may scale physics with `friction_scale`, `mass_scale`, `strength_scale`, and `gravity_scale`
+(default 1, in `(0, 10)`), on top of `[env]`. Top-level `regime_steps` makes continual training cycle
+levels every that many actions per environment, instead of promoting.
 
 All lengths are in metres. Each slot independently selects a block, gap, or flat
 floor, and may step the floor up or down. Frequencies are probabilities **per slot**.

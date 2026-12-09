@@ -173,6 +173,7 @@ def test_budget_and_checkpoint_units_exclude_episode_reset_bookkeeping(tmp_path,
     assert result['steps'] == 8
     assert result['episodes'] == 4
     assert result['updates'] == 4
+    assert result['last']['episode_return'] == 2.0 and result['last']['step'] == 8
     assert result['curriculum']['complete']
     assert result['curriculum']['level'] == 1
     assert sorted(p.name for p in tmp_path.glob('dreamer-*.pkl')) == [
@@ -374,3 +375,115 @@ def test_dreamer_symmetry_augmentation(tmp_path, monkeypatch):
     # Unflipped samples have vector[..., 0] > 0 and action[..., 0] > 0; flipped have both < 0.
     assert np.any(vectors[:, 0, 0] > 0) and np.any(vectors[:, 0, 0] < 0)
     assert np.any(actions[:, 0, 0] > 0) and np.any(actions[:, 0, 0] < 0)
+
+
+def test_replay_samples_endless_streams_across_chunks_and_eviction():
+    """Continual workers never send is_last: upstream replay must still sample and evict."""
+    _, embodied, _ = dreamer._runtime()
+    replay = embodied.Replay(length=4, capacity=16, chunksize=8, seed=0)
+    for step in range(200):
+        for worker in range(2):
+            replay.add(dict(vector=np.float32([step]), is_first=np.bool_(step == 0), is_last=np.bool_(False)),
+                       worker=worker)
+    assert len(replay) == 16 and len(replay.chunks) < 8  # old chunks are freed
+    batch = replay.sample(8)
+    np.testing.assert_array_equal(np.diff(batch['vector'][..., 0], axis=1), 1)
+    assert not batch['is_last'].any()
+
+
+def test_continual_training_keeps_one_replay_across_regimes(tmp_path, monkeypatch):
+    import json
+    from maton.env import EnvConfig, WalkerEnv
+    from maton.plots import plot_training
+    from maton.walker import WalkerConfig
+
+    elements, embodied, _ = dreamer._runtime()
+    observed, batches, buffers, resets = [], [], [], []
+
+    class Agent:
+        def __init__(self, obs_space, act_space, config):
+            pass
+
+        def init_train(self, size):
+            return None
+
+        def init_policy(self, size):
+            return None
+
+        def stream(self, stream):
+            return stream
+
+        def policy(self, carry, obs, mode):
+            observed.append((obs['is_first'].copy(), obs['is_last'].copy()))
+            return carry, {'action': np.zeros((len(obs['vector']), 4), np.float32)}, {}
+
+        def train(self, carry, batch):
+            batches.append(batch['is_last'].any())
+            return carry, {}, {'loss': np.array(1.)}
+
+        def save(self):
+            return {'params': {'weight': np.zeros(1)}}
+
+        def load(self, state):
+            pass
+
+    class Replay(embodied.Replay):
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+            buffers.append(self)
+
+    monkeypatch.setattr(embodied, 'Replay', Replay)
+    monkeypatch.setattr(dreamer, '_runtime', lambda: (elements, embodied, Agent))
+    monkeypatch.setattr(dreamer, 'WINDOW', 8)
+    flat = TerrainConfig(slots=6, spacing=1.0, block_frequency=0, gap_frequency=0)
+    curriculum = CurriculumConfig((Level('calm', 1, flat), Level('slippery', 1, flat, friction_scale=0.5,
+                                                                 efficiency_penalty=0.5)), regime_steps=6)
+    env = WalkerEnv(EnvConfig(continual=True, frame_skip=1, linear_velocities=True, world_frame_lidar=True),
+                    curriculum=curriculum, walker=WalkerConfig.load('configs/walkers/biped-continual.toml'))
+    reset = env.reset
+    monkeypatch.setattr(env, 'reset', lambda *args: resets.append(args) or reset(*args))
+    config = DreamerConfig(**TINY, num_envs=2, batch_size=2, batch_length=4, train_every=4)
+    training = TrainingConfig(steps=32, checkpoint_every=16, symmetry=True)
+
+    result = dreamer.train(env, config, training, tmp_path)
+    assert result['complete'] and result['updates'] > 0 and result['episodes'] == 0
+    assert len(buffers) == 1 and len(buffers[0]) == 32 - 2 * 3  # nothing was cleared
+    assert not any(last.any() for _, last in observed) and not any(batches)
+    assert [bool(first.any()) for first, _ in observed] == [True] + [False] * 15  # no worker ever reset
+    rows = [row for line in (tmp_path / 'metrics.jsonl').read_text().splitlines()
+            if 'window_return' in (row := json.loads(line))]
+    # Regimes switch at 6 and 12 actions per worker: 12 and 24 transitions.
+    assert [(row['step'], row['regime_name']) for row in rows] == [
+        (8, 'calm'), (12, 'calm'), (16, 'slippery'), (24, 'slippery'), (32, 'calm')]
+    assert result['last'] == rows[-1]
+    assert result['curriculum']['name'] == 'calm'
+    assert {'window_return', 'mean_speed', 'fallen_fraction'} <= rows[0].keys()
+    assert plot_training(tmp_path, tmp_path / 'training.png').read_bytes().startswith(b'\x89PNG')
+
+
+def test_continual_resume_continues_the_regime_schedule(tmp_path, monkeypatch):
+    from maton.env import EnvConfig, WalkerEnv
+
+    fake_runtime(monkeypatch)
+    elements, embodied, Base = dreamer._runtime()
+
+    class Agent(Base):
+        def __init__(self, obs_space, act_space, config):
+            pass
+
+        def policy(self, carry, obs, mode):
+            return carry, {'action': np.zeros((len(obs['vector']), 4), np.float32)}, {}
+
+    monkeypatch.setattr(dreamer, '_runtime', lambda: (elements, embodied, Agent))
+    flat = TerrainConfig(slots=6, spacing=1.0, block_frequency=0, gap_frequency=0)
+    curriculum = CurriculumConfig(tuple(Level(name, 1, flat) for name in ('a', 'b', 'c')), regime_steps=4)
+    env = WalkerEnv(EnvConfig(continual=True, frame_skip=1), curriculum=curriculum)
+    config = DreamerConfig(**TINY, batch_length=2, train_every=2)
+    training = TrainingConfig(steps=12, checkpoint_every=4)
+    paused = dreamer.train(env, config, training, tmp_path, pause=lambda step: step >= 6)
+    assert paused['curriculum']['name'] == 'b'
+    resumed = dreamer.train(env, config, training, tmp_path)
+    # Twelve actions in total reach the fourth period, which wraps to the first regime;
+    # restarting the schedule on resume would have ended in 'b'.
+    assert resumed['complete'] and resumed['curriculum']['name'] == 'a'
+    assert resumed['last']['regime_name'] == 'c'  # the regime the final window's actions ran in

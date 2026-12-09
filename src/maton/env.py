@@ -2,6 +2,7 @@
 from copy import copy
 from dataclasses import dataclass
 import math
+from typing import cast
 from xml.etree import ElementTree as ET
 
 import einx
@@ -14,7 +15,9 @@ import numpy as np
 from jaxtyping import Array
 
 from maton.walker import WalkerConfig, default_walker
-from maton.terrain import FixedTerrain, TerrainConfig, course_boxes, floor_elevation, rectangle_count, rectangles, sample_terrain
+from maton.terrain import (FixedTerrain, TerrainConfig, course_boxes, floor_elevation, rectangle_count, rectangles,
+                           sample_sliding_terrain, sample_slot, sample_terrain, sliding_floor_elevation,
+                           sliding_rectangles)
 from maton.curriculum import CurriculumConfig, Level
 
 
@@ -47,6 +50,11 @@ class EnvConfig:
     strength_scale: float = 1.0
     gravity_scale: float = 1.0
     fall_penalty: float = 0.0  # reward deducted per simulated second spent fallen
+    world_frame_lidar: bool = False  # rays keep world angles instead of tilting with the torso
+    linear_velocities: bool = False  # angular rates as clipped scalars instead of Fourier features
+    continual: bool = False  # one endless, reset-free lifetime on a sliding terrain window
+    physics_ramp_steps: int = 50  # actions to blend into a new regime's physics
+    spawn_pitch: float = 0.0  # initial torso pitch offset in radians, e.g. prone stand-up tests
 
     @property
     def randomization(self) -> tuple[float, float, float, float]:
@@ -63,8 +71,18 @@ class EnvConfig:
             raise ValueError("mass_scale, strength_scale, and gravity_scale must lie in (0, 10)")
         if not all(math.isfinite(x) and 0 <= x < 1 for x in self.randomization):
             raise ValueError("Physics randomization fractions must lie in [0, 1)")
-        if type(self.terrain_relative_height) is not bool:
-            raise ValueError("terrain_relative_height must be a boolean")
+        for name in ("terrain_relative_height", "world_frame_lidar", "linear_velocities", "continual"):
+            if type(getattr(self, name)) is not bool:
+                raise ValueError(f"{name} must be a boolean")
+        if type(self.physics_ramp_steps) is not int or self.physics_ramp_steps < 1:
+            raise ValueError("physics_ramp_steps must be a positive integer")
+        if not math.isfinite(self.spawn_pitch):
+            raise ValueError("spawn_pitch must be finite")
+        if self.continual and self.progress_mode == "upright":
+            # x * posture grows without bound, and the reward would depend on the hidden position.
+            raise ValueError("continual environments need progress_mode = distance")
+        if self.continual and (self.upright_reward or self.finish_reward):
+            raise ValueError("continual rewards have no upright_reward or finish_reward; set them to 0")
         if not (self.fall_timeout > 0 and self.sink_depth > 0):
             raise ValueError("fall_timeout and sink_depth must be positive")
         if self.timestep <= 0 or self.frame_skip < 1 or self.episode_length < 1:
@@ -100,7 +118,11 @@ class State(eqx.Module):
     level: Array
     success: Array
     fallen_steps: Array  # consecutive steps fallen
-    physics: Array  # [friction, mass, strength, gravity] scales for this episode
+    physics: Array  # [friction, mass, strength, gravity] scales now in effect
+    physics_noise: Array  # this episode's randomization factors, kept across regimes
+    rng_data: Array  # raw PRNG key data (typed keys do not serialise) for new terrain
+    dx: Array  # forward distance covered by the last action
+    fallen: Array
 
     @property
     def done(self):
@@ -134,6 +156,12 @@ class WalkerEnv:
         self.walker = walker or default_walker()
         self.curriculum = curriculum or CurriculumConfig((Level("course", 1, terrain),))
         self.terrain_config = self.curriculum.levels[0].terrain
+        if config.continual:
+            for level in self.curriculum.levels:
+                if isinstance(level.terrain, FixedTerrain) or level.terrain.central_gap_width:
+                    raise ValueError("continual environments need sampled terrain without a central gap")
+                if level.terrain.slots < 6 or level.terrain.spacing < 1:
+                    raise ValueError("continual terrain needs slots >= 6 and spacing >= 1")
         self._floor_bottom = self.curriculum.floor_bottom
         self._head_hitters = self.curriculum.has_head_hitters
         self._ground_count = rectangle_count(self.terrain_config)
@@ -149,7 +177,10 @@ class WalkerEnv:
         self._geom_bodies = jnp.asarray(self.model.geom_bodyid)
         self.weight = float(self.model.body_mass.sum()) * 9.81
         self.action_size = self.model.nu
-        self.observation_size = 4 * (self.model.nq - 2) * config.angle_harmonics + 2 + self.model.nsensordata + config.lidar_count
+        rate_width = 1 if config.linear_velocities else 2 * config.angle_harmonics
+        self.observation_size = ((2 * config.angle_harmonics + rate_width) * (self.model.nq - 2)
+                                 + 2 + self.model.nsensordata + config.lidar_count)
+        self._level_physics = jnp.array([level.physics_scales for level in self.curriculum.levels])
         joint_ids = self.model.actuator_trnid[:, 0]
         self._motor_qpos = jnp.asarray(self.model.jnt_qposadr[joint_ids])
         self._motor_qvel = jnp.asarray(self.model.jnt_dofadr[joint_ids])
@@ -179,13 +210,22 @@ class WalkerEnv:
                               body_mass=model.body_mass * mass, body_inertia=model.body_inertia * mass,
                               actuator_gear=model.actuator_gear.at[:, 0].multiply(strength),
                               opt=model.opt.replace(gravity=model.opt.gravity * gravity))
-        boxes = course_boxes(terrain, self.terrain_config, self._floor_bottom)
+        boxes = self._boxes(terrain)
         left, right, bottom, top = boxes.T
         pos = jnp.stack(((left + right) / 2, jnp.zeros(len(boxes)), (top + bottom) / 2), -1)
         size = jnp.stack(((right - left) / 2, jnp.full(len(boxes), 0.6), (top - bottom) / 2), -1)
         return model.replace(geom_pos=model.geom_pos.at[:len(boxes)].set(pos),
                              geom_size=model.geom_size.at[:len(boxes)].set(size),
                              geom_rbound=model.geom_rbound.at[:len(boxes)].set(jnp.linalg.norm(size, axis=-1)))
+
+    @property
+    def _window(self) -> TerrainConfig:
+        """The sliding window's shape; continual environments only have sampled terrain."""
+        assert isinstance(self.terrain_config, TerrainConfig)
+        return self.terrain_config
+
+    def _boxes(self, terrain: Array) -> Array:
+        return course_boxes(terrain, self.terrain_config, self._floor_bottom, sliding=self.config.continual)
 
     def reset(self, key: Array, level=0, replay: bool = True) -> State:
         """Start an episode at `level`. Training resets may instead replay an earlier level
@@ -197,14 +237,20 @@ class WalkerEnv:
             level = jnp.where(jax.random.uniform(replay_key) < self.curriculum.replay, earlier, level)
         terrain_key, pose_key, physics_key = jax.random.split(key, 3)
         spread = jnp.array(self.config.randomization)
-        physics = jnp.array(self.config.scales) * (1 + spread * jax.random.uniform(physics_key, (4,), minval=-1.0, maxval=1.0))
-        terrain = jnp.stack([sample_terrain(terrain_key, x.terrain, head_hitters=self._head_hitters)
-                             for x in self.curriculum.levels])[level]
+        noise = 1 + spread * jax.random.uniform(physics_key, (4,), minval=-1.0, maxval=1.0)
+        physics = jnp.array(self.config.scales) * self._level_physics[level] * noise
+        terrain = jnp.stack([
+            sample_sliding_terrain(terrain_key, cast(TerrainConfig, x.terrain), head_hitters=self._head_hitters)
+            if self.config.continual else sample_terrain(terrain_key, x.terrain, head_hitters=self._head_hitters)
+            for x in self.curriculum.levels])[level]
         pose = jax.random.uniform(pose_key, (self.model.nq,), minval=-self.config.reset_noise, maxval=self.config.reset_noise)
+        pose = pose.at[2].add(self.config.spawn_pitch)
         data = self._data.replace(qpos=pose, qvel=jnp.zeros(self.model.nv), ctrl=jnp.zeros(self.action_size))
         data = mjx.forward(self._model(terrain, physics), data)
         return State(data, terrain, jnp.array(0), jnp.float32(0), jnp.array(False), jnp.array(False),
-                     jnp.zeros(self.action_size), jnp.asarray(level), jnp.array(False), jnp.array(0), physics)
+                     jnp.zeros(self.action_size), jnp.asarray(level), jnp.array(False), jnp.array(0), physics,
+                     noise, jax.random.key_data(jax.random.fold_in(key, 2)), jnp.float32(0),
+                     self.is_fallen(data, terrain))
 
     def motor_control(self, data: mjx.Data, action: Array) -> Array:
         """Map normalized commands to normalized motor torque at each physics step."""
@@ -220,13 +266,28 @@ class WalkerEnv:
         """Torso height above the local base floor (steps included), or above whatever
         surface lies beneath when `relative` (default: terrain_relative_height; pits included)."""
         relative = self.config.terrain_relative_height if relative is None else relative
-        floor = 0.0 if terrain is None else floor_elevation(data.qpos[0], terrain, self.terrain_config)
-        if relative and terrain is not None:
-            rect = rectangles(terrain, self.terrain_config)
-            inside = (data.qpos[0] >= rect[:, 0]) & (data.qpos[0] <= rect[:, 1])
+        x = data.qpos[0]
+        if terrain is None:
+            floor = 0.0
+        elif not relative:
+            floor = (sliding_floor_elevation(x, terrain, self._window) if self.config.continual
+                     else floor_elevation(x, terrain, self.terrain_config))
+        else:
+            if self.config.continual:
+                # Row 0 is the backstop wall: touching it must not raise the floor under the torso.
+                rect = sliding_rectangles(terrain, self._window)[1:]
+                outside = sliding_floor_elevation(x, terrain, self._window)
+            else:
+                rect, outside = rectangles(terrain, self.terrain_config), 0.0
+            inside = (x >= rect[:, 0]) & (x <= rect[:, 1])
             floor = jnp.max(jnp.where(inside, rect[:, 2], -jnp.inf))
-            floor = jnp.where(jnp.isfinite(floor), floor, 0.0)
+            floor = jnp.where(jnp.isfinite(floor), floor, outside)
         return self.walker.spawn_height + data.qpos[1] - floor
+
+    def is_fallen(self, data: mjx.Data, terrain: Array) -> Array:
+        """Torso below half standing height, or pitched past 1.4 rad."""
+        low = self.height(data, terrain) < 0.5 * self.walker.spawn_height
+        return low | (jnp.cos(data.qpos[2]) < jnp.cos(1.4))
 
     def posture_score(self, data: mjx.Data, terrain: Array | None = None, relative: bool | None = None) -> Array:
         height = jnp.clip((self.height(data, terrain, relative) - 0.4 * self.walker.spawn_height)
@@ -268,7 +329,10 @@ class WalkerEnv:
         return jnp.any((block_first | blocks[second]) & (body != 0) & (contact.dist <= 0) & ~sole)
 
     def transition(self, state: State, action: Array, efficiency_weight: Array | float = 0.0) -> tuple[State, Array]:
-        """Step physics and integrate absolute actuator work (J), including braking work."""
+        """Step physics and integrate absolute actuator work (J), including braking work.
+
+        Continual environments never end: the terrain window scrolls under the walker, regimes
+        cycle on a schedule, and reward is forward distance minus costs."""
         action = jnp.clip(jnp.nan_to_num(action), -1.0, 1.0)
         model = self._model(state.terrain, state.physics)
         pain_penalty = self.curriculum.pain_penalty
@@ -296,8 +360,12 @@ class WalkerEnv:
                                            (state.data, jnp.float32(0), jnp.array(False)))
         work = jnp.where(jnp.isfinite(work), work, 0.0)
         finite = jnp.all(jnp.isfinite(data.qpos)) & jnp.all(jnp.isfinite(data.qvel))
-        # The progress field saturates at the goal: running off the course earns no extra reward.
-        reward = self.potential(data, state.terrain) - self.potential(state.data, state.terrain)
+        dx = jnp.where(finite, data.qpos[0] - state.data.qpos[0], 0.0)
+        if self.config.continual:
+            reward = self.config.progress_scale * dx
+        else:
+            # The progress field saturates at the goal: running off the course earns no extra reward.
+            reward = self.potential(data, state.terrain) - self.potential(state.data, state.terrain)
         reward -= self.config.control_cost * jnp.mean(data.ctrl ** 2)
         duration = self.config.timestep * self.config.frame_skip
         if self.config.upright_reward:
@@ -305,31 +373,71 @@ class WalkerEnv:
         reward -= efficiency_weight * work / self.episode_weight(state.physics)
         reward -= pain_penalty * hit
         reward = jnp.where(finite, reward, -1.0)
-        # Preserve a finite terminal observation so a failed simulation cannot poison replay.
-        data = jax.lax.cond(finite, lambda: data, lambda: state.data)
-        height = self.height(data, state.terrain)
-        fallen = (height < 0.5 * self.walker.spawn_height) | (jnp.cos(data.qpos[2]) < jnp.cos(1.4))
+        # Preserve a finite observation so a failed simulation cannot poison replay.
+        previous = state.data
+        if self.config.continual:
+            # No reset will follow, so stop the walker or it would diverge again from the same state.
+            previous = previous.replace(qvel=jnp.zeros_like(previous.qvel),
+                                        qacc_warmstart=jnp.zeros_like(previous.qacc_warmstart))
+        data = jax.lax.cond(finite, lambda: data, lambda: previous)
+        fallen = self.is_fallen(data, state.terrain)
         reward -= jnp.where(fallen & finite, self.config.fall_penalty * duration, 0.0)
         fallen_steps = jnp.where(fallen, state.fallen_steps + 1, 0)
-        # Hopeless states end the episode: fallen for too long, or sunk into a pit.
-        stuck = fallen_steps >= self._fall_steps
-        sunk = height < -self.config.sink_depth
-        # The finish line always ends the episode; crossing it fallen is a failure.
-        finished = data.qpos[0] >= self.terrain_config.length
-        success = finished & ~fallen & finite
-        reward += jnp.where(success, self.config.finish_reward, 0.0)
-        terminated = finished | stuck | sunk | ~finite | (data.qpos[0] < -1.5)
         steps = state.steps + 1
-        return State(data, state.terrain, steps, reward, terminated,
-                     (steps >= self.config.episode_length) & ~terminated, action,
-                     state.level, success, fallen_steps, state.physics), work
+        terrain, rng_data, level, physics = state.terrain, state.rng_data, state.level, state.physics
+        if self.config.continual:
+            terminated = truncated = success = jnp.array(False)
+            if self.curriculum.regime_steps:
+                level, physics = self._regime(steps, state)
+            data, terrain, rng_data = self._scroll(data, terrain, rng_data, level, physics)
+        else:
+            # Hopeless states end the episode: fallen for too long, or sunk into a pit.
+            stuck = fallen_steps >= self._fall_steps
+            sunk = self.height(data, state.terrain) < -self.config.sink_depth
+            # The finish line always ends the episode; crossing it fallen is a failure.
+            finished = data.qpos[0] >= self.terrain_config.length
+            success = finished & ~fallen & finite
+            reward += jnp.where(success, self.config.finish_reward, 0.0)
+            terminated = finished | stuck | sunk | ~finite | (data.qpos[0] < -1.5)
+            truncated = (steps >= self.config.episode_length) & ~terminated
+        return State(data, terrain, steps, reward, terminated, truncated, action, level, success, fallen_steps,
+                     physics, state.physics_noise, rng_data, dx, fallen), work
+
+    def _regime(self, steps: Array, state: State) -> tuple[Array, Array]:
+        """The level scheduled after `steps` actions, and physics ramped linearly toward it."""
+        period = self.curriculum.regime_steps
+        assert period is not None
+        level = (steps // period) % len(self.curriculum.levels)
+        target = jnp.array(self.config.scales) * self._level_physics[level] * state.physics_noise
+        remaining = jnp.maximum(self.config.physics_ramp_steps - steps % period, 1)
+        return level, state.physics + (target - state.physics) / remaining
+
+    def _scroll(self, data: mjx.Data, terrain: Array, rng_data: Array, level: Array,
+                physics: Array) -> tuple[mjx.Data, Array, Array]:
+        """Once the walker is a slot ahead, drop the slot behind, sample a new one in front,
+        and shift the walker back with it. Nothing the policy observes changes."""
+        spacing = self._window.spacing
+
+        def shift():
+            key, slot_key = jax.random.split(jax.random.wrap_key_data(rng_data))
+            slot = jnp.stack([sample_slot(slot_key, cast(TerrainConfig, x.terrain), terrain[-1, 0],
+                                          head_hitters=self._head_hitters) for x in self.curriculum.levels])[level]
+            scrolled = jnp.concatenate((terrain[1:], slot[None]))
+            moved = mjx.forward(self._model(scrolled, physics), data.replace(qpos=data.qpos.at[0].add(-spacing)))
+            # Touch sensors keep the values this action produced.
+            return moved.replace(sensordata=data.sensordata), scrolled, jax.random.key_data(key)
+
+        return jax.lax.cond(data.qpos[0] >= spacing, shift, lambda: (data, terrain, rng_data))
 
     def lidar(self, state: State) -> Array:
         """Exact planar ray intersections with the same boxes used by physics."""
-        boxes = course_boxes(state.terrain, self.terrain_config, self._floor_bottom)
+        boxes = self._boxes(state.terrain)
         low = boxes[:, (0, 2)]
         high = boxes[:, (1, 3)]
-        angle = jnp.linspace(-jnp.pi / 2, jnp.pi / 12, self.config.lidar_count) - state.data.qpos[2]
+        if self.config.world_frame_lidar:
+            angle = jnp.linspace(-jnp.pi / 2, jnp.pi / 6, self.config.lidar_count)
+        else:
+            angle = jnp.linspace(-jnp.pi / 2, jnp.pi / 12, self.config.lidar_count) - state.data.qpos[2]
         direction = jnp.stack((jnp.cos(angle), jnp.sin(angle)), -1)
         origin = jnp.stack((state.data.qpos[0], self.walker.spawn_height + state.data.qpos[1]))
         direction = jnp.where(jnp.abs(direction) < 1e-6, 1e-6, direction)
@@ -351,13 +459,15 @@ class WalkerEnv:
 
     def observation(self, state: State) -> Array:
         """Absolute pitch and joint angles (parent-relative) as Fourier features; angular
-        rates as Fourier features of the angle change per action; world-frame root velocity,
-        foot contacts, lidar. No height, course position, or previous action."""
+        rates as Fourier features of the angle change per action, or as rad/s / 10 with
+        linear_velocities; world-frame root velocity, foot contacts, lidar. No height,
+        course position, or previous action."""
         qpos, qvel = state.data.qpos, state.data.qvel
         dt = self.config.timestep * self.config.frame_skip
         angles = self.fourier(qpos[2:]).ravel()
-        steps = self.fourier(jnp.clip(qvel[2:], -20, 20) * dt).ravel()
-        observation = jnp.concatenate((angles, steps, jnp.clip(qvel[:2], -20, 20) / 5.0,
+        speeds = jnp.clip(qvel[2:], -20, 20)
+        rates = speeds / 10.0 if self.config.linear_velocities else self.fourier(speeds * dt).ravel()
+        observation = jnp.concatenate((angles, rates, jnp.clip(qvel[:2], -20, 20) / 5.0,
                                        jnp.tanh(state.data.sensordata / 100.0), self.lidar(state)))
         return observation.astype(jnp.float32)
 
@@ -371,8 +481,12 @@ class WalkerEnv:
         angle_perm = np.arange((1 + len(joint_perm)) * k, dtype=np.int32)
         for j, mirror_j in enumerate(joint_perm):
             angle_perm[(1 + j) * k:(2 + j) * k] = np.arange((1 + mirror_j) * k, (2 + mirror_j) * k, dtype=np.int32)
-        rate_perm = len(angle_perm) + angle_perm
-        vel_offset = 2 * len(angle_perm)
+        if self.config.linear_velocities:  # one rate each for pitch and every joint
+            joints = np.concatenate(([0], 1 + np.asarray(joint_perm, dtype=np.int32)))
+            rate_perm = len(angle_perm) + joints.astype(np.int32)
+        else:
+            rate_perm = len(angle_perm) + angle_perm
+        vel_offset = len(angle_perm) + len(rate_perm)
         vel_perm = np.arange(vel_offset, vel_offset + 2, dtype=np.int32)
         contact_offset = vel_offset + 2
         contacts = contact_offset + np.asarray(contact_perm, dtype=np.int32)
@@ -389,7 +503,7 @@ class WalkerEnv:
     def cpu_model(self, state: State) -> mujoco.MjModel:  # pyright: ignore[reportAttributeAccessIssue]
         """Build the corresponding CPU model, terrain and randomized physics included, for
         saved-episode inspection."""
-        boxes = np.asarray(course_boxes(state.terrain, self.terrain_config, self._floor_bottom))
+        boxes = np.asarray(self._boxes(state.terrain))
         if self._head_hitters:
             active = np.asarray(state.terrain[:, 5]) > 0
             boxes = np.concatenate((boxes[:self._ground_count], boxes[self._ground_count:][active]))

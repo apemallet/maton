@@ -97,6 +97,7 @@ def test_no_motors_rejected():
 @pytest.mark.parametrize('name,joint_perm,motor_perm,contact_perm', [
     ('basic', (2, 3, 0, 1), (2, 3, 0, 1), (1, 0)),
     ('biped', (2, 3, 0, 1), (2, 3, 0, 1), (1, 0)),
+    ('biped-continual', (2, 3, 0, 1), (2, 3, 0, 1), (1, 0)),
     ('quadruped', (2, 3, 0, 1, 6, 7, 4, 5), (2, 3, 0, 1, 6, 7, 4, 5), (1, 0, 3, 2)),
 ])
 def test_mirror_permutations_symmetric_walkers(name, joint_perm, motor_perm, contact_perm):

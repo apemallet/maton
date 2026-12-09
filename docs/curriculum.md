@@ -30,7 +30,8 @@ PPO shares one progression counter across environments. Promotion affects new
 episodes only. Already-running episodes retain their level, and their later
 finishes cannot count toward a different level. Dreamer changes level on reset.
 Trainers retain the policy and optimizer across promotions. Dreamer, TD-MPC2, and
-SAC restart all environments and clear replay when the efficiency penalty changes.
+SAC restart all environments and clear replay when the efficiency penalty changes
+(continual Dreamer keeps it; see [below](#reset-free-continual-training)).
 
 Episodes end (terminate) when the walker:
 - crosses the finish line: a success only if upright;
@@ -142,3 +143,35 @@ efficiency_penalty = 2.0
   Evaluation returns use the selected level’s reward; the advanced job evaluates level 2.
 
 Mechanical work measures motion efficiency; it is not an electrical battery model.
+
+# Reset-free continual training
+
+One walker, one lifetime, no resets (`env.continual`).
+[curricula/continual.toml](../configs/curricula/continual.toml) cycles five regimes, 160k
+transitions each (`regime_steps = 20_000` × 8 environments):
+
+| Regime | Change |
+| --- | --- |
+| `flat` | Nominal |
+| `blocks-and-steps` | 7–14 cm blocks, ±0.3 m steps |
+| `low-friction` | Half friction, small blocks |
+| `head-hitters-and-trenches` | Roofs at 1.04–1.12 m, shallow trenches |
+| `heavy-weak` | 1.25× mass, 0.75× motor strength, blocks and steps |
+
+- **Endless terrain:** a window of slots with a backstop wall behind. Each slot walked, one is
+  dropped, one is sampled ahead, and `x` shifts back. The policy cannot tell.
+- **Regime switches:** new slots use the new regime (old ones stay until passed); physics ramps
+  over `env.physics_ramp_steps`.
+- **Reward:** `progress_scale × Δx − control − effort − pain − fall penalty`. No finish bonus
+  or posture potential, so there is nothing to farm by falling and recovering.
+- **No rescue:** falling is not terminal; the walker must get up. A numerical blow-up restores
+  the previous pose at rest, with reward −1.
+- **Replay is never cleared.** `metrics.jsonl` has one row per 2048 transitions (and per regime
+  switch): `window_return`, `mean_speed`, `fallen_fraction`, `regime`.
+- **Pause/resume** keeps the regime schedule; terrain, pose, and replay start fresh.
+- **Evaluation** is episodic (`continual = false`) on [configs/evals/](../configs/evals/).
+
+```sh
+just job continual/smoke-dreamer   # CPU end-to-end check, under a minute
+just job continual/biped-dreamer   # the real run: 1.6M transitions, needs a CUDA GPU
+```

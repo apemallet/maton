@@ -47,6 +47,9 @@ class Config:
     def resolved(self) -> dict[str, Any]:
         from maton.env import EnvConfig
         from maton.training import TrainingConfig
+        env = EnvConfig(**self.env)
+        if env.continual and self.algorithm != "dreamer":
+            raise ValueError("env.continual is currently supported only by dreamer")
 
         training = TrainingConfig(**self.training)
         walker = WalkerConfig.from_dict(self.walker)
@@ -54,7 +57,7 @@ class Config:
             raise ValueError("training.symmetry requires a mirror-symmetric walker")
         return {"algorithm": self.algorithm, "seed": self.seed,
                 "training": asdict(training),
-                "env": asdict(EnvConfig(**self.env)),
+                "env": asdict(env),
                 "curriculum": CurriculumConfig.from_dict(self.curriculum).to_dict(),
                 "walker": walker.to_dict(),
                 self.algorithm: asdict(self.trainer_config())}

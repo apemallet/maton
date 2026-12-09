@@ -24,10 +24,12 @@ def limb_colors(model: Any) -> np.ndarray:
     return colors
 
 
-def eye_rays(model: Any, data: Any, count: int, reach: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def eye_rays(model: Any, data: Any, count: int, reach: float,
+             world_frame: bool = False) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Planar lidar segments against saved terrain, excluding the walker's body."""
     origin = np.asarray(data.xpos[1])[[0, 2]]
-    angle = np.linspace(-np.pi / 2, np.pi / 12, count) - data.qpos[2]
+    angle = (np.linspace(-np.pi / 2, np.pi / 6, count) if world_frame
+             else np.linspace(-np.pi / 2, np.pi / 12, count) - data.qpos[2])
     direction = np.stack((np.cos(angle), np.sin(angle)), axis=-1)
     # Match the sensor's slab intersection, including nearly parallel rays.
     direction = np.where(np.abs(direction) < 1e-6, 1e-6, direction)
@@ -42,9 +44,9 @@ def eye_rays(model: Any, data: Any, count: int, reach: float) -> tuple[np.ndarra
     return origin, origin + direction * distance[:, None], distance < reach
 
 
-def draw_eye_rays(model: Any, data: Any, axes: Any, count: int, reach: float) -> None:
+def draw_eye_rays(model: Any, data: Any, axes: Any, count: int, reach: float, world_frame: bool = False) -> None:
     """Faint gold rays; terrain hits brighten and end in a small luminous dot."""
-    origin, endpoints, hits = eye_rays(model, data, count, reach)
+    origin, endpoints, hits = eye_rays(model, data, count, reach, world_frame)
     for endpoint, hit in zip(endpoints, hits, strict=True):
         proximity = 1 - np.clip(np.linalg.norm(endpoint - origin) / reach, 0, 1)
         axes.plot([origin[0], endpoint[0]], [origin[1], endpoint[1]],
@@ -147,7 +149,8 @@ def trace_episode(episode: Path, digits: int = 4) -> dict[str, Any]:
               "points": len(outline(geom)), "depth": float(data.geom_xpos[geom][1])} for geom in walker]
     return {
         "dt": metadata["dt"],
-        "lidar": {"count": metadata.get("lidar_count", 9), "range": metadata.get("lidar_range", 3.0)},
+        "lidar": {"count": metadata.get("lidar_count", 9), "range": metadata.get("lidar_range", 3.0)}
+                 | ({"world_frame": True} if metadata.get("world_frame_lidar") else {}),
         # Curriculum level 1-based, as in evaluation names and the CLI.
         "episode": {key: metadata[key] for key in ("seed", "level_name", "success", "distance", "steps")
                     if key in metadata} | {"level": metadata["level"] + 1},
@@ -181,6 +184,7 @@ def render_episode(episode: Path, output: Path | None = None) -> Path:
     metadata = json.loads((episode / "episode.json").read_text())
     dt = metadata["dt"]
     lidar_count, lidar_range = metadata.get("lidar_count", 9), metadata.get("lidar_range", 3.0)
+    world_frame = metadata.get("world_frame_lidar", False)
     with context("dark_background"), imageio.get_writer(
         str(output), fps=1 / dt, codec="libx264", macro_block_size=2,
     ) as writer:
@@ -195,7 +199,7 @@ def render_episode(episode: Path, output: Path | None = None) -> Path:
             axes.set(xlim=(center - 3, center + 4), ylim=ROLLOUT_HEIGHT_LIMITS,
                      xlabel="distance (m)", ylabel="height (m)", aspect="equal")
             draw_model(model, data, axes, colors=colors)
-            draw_eye_rays(model, data, axes, lidar_count, lidar_range)
+            draw_eye_rays(model, data, axes, lidar_count, lidar_range, world_frame)
             score = float(np.sum(rewards[:index]))
             axes.set_title(f"t={index * dt:.2f}s   x={qpos[0]:.2f}m   return={score:.3f}")
             canvas.draw()

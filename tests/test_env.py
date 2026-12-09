@@ -119,15 +119,17 @@ def test_fallen_beyond_finish_gets_no_runoff_reward(env):
     assert not bool(state.success) and bool(state.terminated)
 
 
-@pytest.mark.parametrize('walker_name', ['biped', 'quadruped'])
-def test_mirror_physics_and_observation_invariance(walker_name):
+@pytest.mark.parametrize('walker_name', ['biped', 'quadruped', 'biped-continual'])
+@pytest.mark.parametrize('linear_velocities', [False, True])
+def test_mirror_physics_and_observation_invariance(walker_name, linear_velocities):
     walker = WalkerConfig.load(Path('configs/walkers') / f'{walker_name}.toml')
     perms = walker.mirror_permutations()
     assert perms is not None
     joint_perm = np.asarray(perms[0], dtype=np.int32)
     terrain = TerrainConfig(slots=4, block_frequency=0.4, step_frequency=0.3, gap_frequency=0.0, head_hitter_frequency=0.3)
     curriculum = CurriculumConfig((Level('course', 1, terrain),))
-    env = WalkerEnv(EnvConfig(reset_noise=0, episode_length=32), curriculum=curriculum, walker=walker)
+    env = WalkerEnv(EnvConfig(reset_noise=0, episode_length=32, linear_velocities=linear_velocities),
+                    curriculum=curriculum, walker=walker)
     sym = env.symmetry()
     assert sym is not None
     obs_perm, act_perm = sym
@@ -363,3 +365,139 @@ def test_head_hitters_are_visible_and_penalize_side_and_torso_contacts():
     assert reward_delta(ground_state, 1.18, block_top - 0.16) == pytest.approx(-0.5)  # toes
     assert reward_delta(overhead_state, 1.5, 0) == pytest.approx(-0.5)  # torso
     assert reward_delta(flat_state, 0, -0.7) == pytest.approx(-0.05)  # one fallen action
+
+
+def continual_curriculum(**kwargs):
+    flat = TerrainConfig(slots=6, spacing=1.0, block_frequency=0, gap_frequency=0)
+    rough = dataclasses.replace(flat, block_frequency=1.0, block_height=0.1)
+    return CurriculumConfig((Level('flat', 1, flat), Level('slippery-blocks', 1, rough, friction_scale=0.5)), **kwargs)
+
+
+@pytest.fixture(scope='module')
+def lifetime():
+    config = EnvConfig(continual=True, reset_noise=0, progress_scale=10, control_cost=0, fall_penalty=5,
+                       terrain_relative_height=True, fall_timeout=0.1, episode_length=3)
+    env = WalkerEnv(config, curriculum=continual_curriculum())
+    return env, jax.jit(env.reset), jax.jit(env.step)
+
+
+def at(state, x, velocity=0.0):
+    return eqx.tree_at(lambda s: (s.data.qpos, s.data.qvel), state,
+                       (state.data.qpos.at[0].set(x), state.data.qvel.at[0].set(velocity)))
+
+
+def test_scrolling_is_invisible_to_reward_and_observation(lifetime):
+    env, reset, step = lifetime
+    start = at(reset(jax.random.key(0), 1), 0.99, velocity=1.0)
+    state = step(start, jnp.zeros(4))
+    assert 0 <= float(state.data.qpos[0]) < 0.1  # shifted back by one slot
+    travelled = float(state.data.qpos[0]) + 1.0 - 0.99
+    assert float(state.dx) == pytest.approx(travelled, abs=1e-6)
+    assert float(state.reward) == pytest.approx(10 * travelled, abs=1e-5)  # no spike
+    np.testing.assert_array_equal(state.terrain[:-1], start.terrain[1:])
+    assert not np.array_equal(state.rng_data, start.rng_data)
+    # The same instant in the old coordinates looks identical to the policy.
+    unshifted = dataclasses.replace(state, terrain=start.terrain,
+                                    data=state.data.replace(qpos=state.data.qpos.at[0].add(1.0)))
+    np.testing.assert_allclose(env.observation(state), env.observation(unshifted), atol=1e-5)
+
+
+def test_a_continual_lifetime_never_ends(lifetime):
+    env, reset, step = lifetime
+    state = reset(jax.random.key(0))
+    lying = state.data.qpos.at[2].set(jnp.pi / 2)
+    for _ in range(8):  # far past fall_timeout and episode_length
+        state = step(eqx.tree_at(lambda s: s.data.qpos, state, lying), jnp.zeros(4))
+        assert not bool(state.done) and not bool(state.success) and bool(state.fallen)
+    assert int(state.steps) == 8 and int(state.fallen_steps) == 8
+
+
+def test_backstop_wall_is_not_mistaken_for_the_floor(lifetime):
+    env, reset, step = lifetime
+    state = reset(jax.random.key(0))
+    for x in (-2.0, -2.01, -1.99):
+        pressed = at(state, x)
+        assert float(env.height(pressed.data, pressed.terrain)) == pytest.approx(env.walker.spawn_height)
+        assert not bool(env.is_fallen(pressed.data, pressed.terrain))
+
+
+def test_numerical_failure_keeps_the_lifetime_going_from_a_finite_state(lifetime):
+    env, reset, step = lifetime
+    state = step(at(reset(jax.random.key(0)), 0.0, velocity=jnp.nan), jnp.zeros(4))
+    assert not bool(state.done)
+    assert float(state.dx) == 0 and float(state.reward) == -1
+    assert np.isfinite(state.data.qpos).all() and np.isfinite(state.data.qvel).all()
+    assert np.isfinite(env.observation(step(state, jnp.zeros(4)))).all()
+
+
+def test_regimes_cycle_with_ramped_physics_and_kept_randomization():
+    env = WalkerEnv(EnvConfig(continual=True, reset_noise=0, physics_ramp_steps=2, randomize_mass=0.2),
+                    curriculum=continual_curriculum(regime_steps=4))
+    state = jax.jit(env.reset)(jax.random.key(1))
+    noise = float(state.physics_noise[1])
+    assert noise != pytest.approx(1.0)
+    step = jax.jit(env.step)
+    levels, friction = [], []
+    for _ in range(10):
+        state = step(state, jnp.zeros(4))
+        levels.append(int(state.level))
+        friction.append(float(state.physics[0]))
+        assert float(state.physics[1]) == pytest.approx(noise)
+    assert levels == [0, 0, 0, 1, 1, 1, 1, 0, 0, 0]
+    np.testing.assert_allclose(friction, [1, 1, 1, .75, .5, .5, .5, .75, 1, 1], atol=1e-6)
+
+
+def test_level_physics_scales_apply_from_reset():
+    env = WalkerEnv(EnvConfig(reset_noise=0), curriculum=continual_curriculum())
+    np.testing.assert_allclose(env.reset(jax.random.key(0), 1).physics, [0.5, 1, 1, 1])
+    with pytest.raises(ValueError, match='physics scales'):
+        Level('bad', 1, TerrainConfig(), mass_scale=0.0)
+
+
+@pytest.mark.parametrize('kwargs,message', [
+    (dict(progress_mode='upright'), 'distance'),
+    (dict(upright_reward=0.5), 'upright_reward'),
+    (dict(finish_reward=1.0), 'finish_reward'),
+    (dict(physics_ramp_steps=0), 'physics_ramp_steps'),
+    (dict(spawn_pitch=float('nan')), 'spawn_pitch'),
+])
+def test_invalid_continual_settings(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        EnvConfig(continual=True, **kwargs)
+
+
+def test_continual_needs_a_wide_enough_sampled_window():
+    from maton.terrain import FixedTerrain
+    for terrain in (TerrainConfig(slots=5, spacing=1.0), FixedTerrain(16.0)):
+        with pytest.raises(ValueError, match='continual'):
+            WalkerEnv(EnvConfig(continual=True), terrain)
+
+
+def test_linear_velocities_replace_fourier_rates(env):
+    linear = WalkerEnv(EnvConfig(linear_velocities=True, reset_noise=0), env.terrain_config)
+    assert linear.observation_size == 5 * 5 + 2 + linear.model.nsensordata + 9
+    state = linear.reset(jax.random.key(0))
+    state = eqx.tree_at(lambda s: s.data.qvel, state, state.data.qvel.at[2:].set(jnp.array([-30, -5, 0, 5, 30.])))
+    np.testing.assert_allclose(linear.observation(state)[20:25], [-2, -.5, 0, .5, 2], atol=1e-6)
+
+
+@pytest.mark.parametrize('world_frame', [True, False])
+def test_world_frame_lidar_ignores_torso_pitch(env, world_frame):
+    sensing = WalkerEnv(EnvConfig(reset_noise=0, world_frame_lidar=world_frame, lidar_count=13), env.terrain_config)
+    state = sensing.reset(jax.random.key(0))
+    leaning = eqx.tree_at(lambda s: s.data.qpos, state, state.data.qpos.at[2].set(0.3))
+    assert np.allclose(sensing.lidar(state), sensing.lidar(leaning)) == world_frame
+
+
+def test_prone_continual_walker_steps_without_blowing_up():
+    walker = WalkerConfig.load(Path('configs/walkers/biped-continual.toml'))
+    env = WalkerEnv(EnvConfig(continual=True, control_mode='position', frame_skip=4, spawn_pitch=1.45, reset_noise=0),
+                    curriculum=continual_curriculum(), walker=walker)
+    state = jax.jit(env.reset)(jax.random.key(0))
+    assert float(state.data.qpos[2]) == pytest.approx(1.45) and bool(state.fallen)
+    step = jax.jit(env.step)
+    rng = np.random.default_rng(0)
+    for _ in range(60):
+        state = step(state, jnp.asarray(rng.uniform(-1, 1, 4), jnp.float32))
+        assert not (float(state.reward) == -1 and float(state.dx) == 0)  # the numerical guard never fired
+        assert np.isfinite(env.observation(state)).all()

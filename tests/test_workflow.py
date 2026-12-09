@@ -237,3 +237,16 @@ def test_advanced_job_and_profile_include_parent_training(workflow):
     assert 'mem_mb=16384' in planned and 'runtime=4320' in planned
     assert 'evaluation=level-7' not in planned
     assert 'evaluation=no-mans-land' in planned
+
+
+def test_status_shows_window_return_and_speed_for_continual_runs(monkeypatch):
+    from maton import workflow
+    from maton.jobs import Job
+
+    job = Job.load('configs/jobs/continual/biped-dreamer.toml')
+    log = dict(steps=800_000, complete=False, hours=1.0, sessions=[], curriculum=dict(level=2),
+               latest=dict(window_return=12.5, mean_speed=0.75))
+    monkeypatch.setattr(workflow, 'read_progress', lambda _: log)
+    rows = workflow.status([job])
+    assert rows[0]['episode_return'] == 12.5 and rows[0]['mean_speed'] == 0.75
+    assert '12.50 @ 0.75 m/s' in workflow.format_status(rows)

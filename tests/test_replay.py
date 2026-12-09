@@ -209,3 +209,40 @@ def test_trace_matches_simulated_geometry(tmp_path):
         if spec["points"] == 2:  # capsule: the axis keeps its full length
             assert np.linalg.norm(points[1] - points[0]) == pytest.approx(2 * model.geom_size[geom][1], abs=1e-3)
     assert {spec["points"] for spec in trace["geoms"]} == {1, 2}  # spheres and capsules
+
+
+@pytest.mark.parametrize("pitch", [0.0, 0.6, -1.2])
+def test_world_frame_eye_rays_match_the_sensor(pitch):
+    env = WalkerEnv(EnvConfig(lidar_count=13, reset_noise=0, world_frame_lidar=True),
+                    TerrainConfig(slots=1, block_frequency=0, gap_frequency=1, gap_height=5))
+    state = jax.jit(env.reset)(jax.random.key(4))
+    state = eqx.tree_at(lambda s: s.data.qpos, state, state.data.qpos.at[0].set(2.7).at[2].set(pitch))
+    model = env.cpu_model(state)
+    data = mujoco.MjData(model)
+    data.qpos[:] = np.asarray(state.data.qpos)
+    mujoco.mj_forward(model, data)
+    origin, endpoints, hits = eye_rays(model, data, 13, 3, world_frame=True)
+    np.testing.assert_allclose(np.linalg.norm(endpoints - origin, axis=-1) / 3, env.lidar(state), atol=1e-6)
+    # The top ray looks up and ahead whatever the torso does.
+    assert endpoints[-1, 1] > origin[1]
+
+
+def test_record_continual_distance_survives_scrolling_and_marks_world_frame_lidar(tmp_path):
+    terrain = TerrainConfig(slots=6, spacing=1.0, block_frequency=0, gap_frequency=0)
+    env = WalkerEnv(EnvConfig(continual=True, world_frame_lidar=True, episode_length=6, reset_noise=0), terrain)
+    reset = env.reset
+
+    def moving_start(key, level=0, replay=True):
+        state = reset(key, level, replay)
+        return eqx.tree_at(lambda s: (s.data.qpos, s.data.qvel), state,
+                           (state.data.qpos.at[0].set(0.97), state.data.qvel.at[0].set(2.0)))
+
+    env.reset = moving_start
+    episode = record(env, lambda _: np.zeros(4), tmp_path / "episode", 0)
+    metadata = json.loads((episode / "episode.json").read_text())
+    qpos = np.load(episode / "trajectory.npz")["qpos"]
+    assert qpos[-1, 0] < qpos[0, 0]  # the window scrolled under the walker
+    assert metadata["distance"] == pytest.approx(qpos[-1, 0] + 1.0 - qpos[0, 0], abs=1e-5)
+    assert metadata["distance"] > 0.1
+    assert metadata["world_frame_lidar"] and metadata["upright_fraction"] == 1.0
+    assert trace_episode(episode)["lidar"]["world_frame"] is True

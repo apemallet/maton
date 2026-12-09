@@ -150,3 +150,21 @@ def test_levels_plot_one_panel_per_learner(tmp_path):
     assert plot_levels(folders, tmp_path / "levels.png", levels=7).read_bytes().startswith(b"\x89PNG")
     with pytest.raises(ValueError, match="no runs"):
         plot_levels([], tmp_path / "empty.png")
+
+
+def test_continual_windows_plot_speed_by_regime(tmp_path, monkeypatch):
+    from matplotlib.axes import Axes
+
+    write_jsonl(tmp_path / "metrics.jsonl", [{"step": 8, "updates": 1}] + [
+        {"step": 2048 * i, "window_return": float(i), "mean_speed": i / 100, "regime": i // 20,
+         "regime_name": "x", "curriculum": LEVEL} for i in range(60)])
+    curve = training_curve(tmp_path)
+    assert curve["speeds"][-1] == pytest.approx(0.59) and curve["levels"].tolist()[::20] == [0, 1, 2]
+    markers, labels = [], []
+    axvline, set_ylabel = Axes.axvline, Axes.set_ylabel
+    monkeypatch.setattr(Axes, "axvline", lambda self, x, *a, **k: markers.append(x) or axvline(self, x, *a, **k))
+    monkeypatch.setattr(Axes, "set_ylabel",
+                        lambda self, text, *a, **k: labels.append(text) or set_ylabel(self, text, *a, **k))
+    assert plot_training(tmp_path, tmp_path / "training.png").read_bytes().startswith(b"\x89PNG")
+    assert sorted(set(markers)) == [2048 * 20, 2048 * 40]
+    assert labels == ["Forward speed (m/s)", "Regime"]

@@ -15,8 +15,12 @@ SURFACE, INK, MUTED, GRID, SERIES = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df", 
 def training_curve(folder: Path) -> dict[str, np.ndarray]:
     """Points with a completed-episode return, normalized across the trainers' metric files.
     PPO: one CSV row per update. SAC/TD-MPC2: one JSONL row per log window.
-    Dreamer: one JSONL row per episode, interleaved with loss rows (skipped)."""
-    steps, returns, levels, episode_levels = [], [], [], []
+    Dreamer: one JSONL row per episode, interleaved with loss rows (skipped).
+
+    Continual runs have no episodes: their points are windows, with `speeds` (m/s, empty
+    otherwise), window returns, and the active regime as the level."""
+    steps, returns, levels, episode_levels, speeds = [], [], [], [], []
+    windows = []
     if (folder / "metrics.csv").exists():
         with (folder / "metrics.csv").open(newline="", encoding="utf-8") as stream:
             for row in csv.DictReader(stream):
@@ -33,8 +37,18 @@ def training_curve(folder: Path) -> dict[str, np.ndarray]:
                 returns.append(float(row["episode_return"]))
                 levels.append(int(row["curriculum"]["level"]))
                 episode_levels.append(int(row.get("episode_level", levels[-1])))
+            elif row.get("window_return") is not None:
+                windows.append(row)
+    if not steps:
+        for row in windows:
+            steps.append(int(row["step"]))
+            returns.append(float(row["window_return"]))
+            levels.append(int(row["regime"]))
+            episode_levels.append(levels[-1])
+            speeds.append(float(row["mean_speed"]))
     return dict(steps=np.array(steps, int), returns=np.array(returns, float),
-                levels=np.array(levels, int), episode_levels=np.array(episode_levels, int))
+                levels=np.array(levels, int), episode_levels=np.array(episode_levels, int),
+                speeds=np.array(speeds, float))
 
 
 def _subtitle(folder: Path, window: int) -> str:
@@ -56,7 +70,8 @@ def plot_training(folder: Path, output: Path, title: str | None = None) -> Path:
     from matplotlib.ticker import FuncFormatter, MaxNLocator
 
     curve = training_curve(folder)
-    x, y = curve["steps"], curve["returns"]
+    continual = len(curve["speeds"]) > 0
+    x, y = curve["steps"], curve["speeds" if continual else "returns"]
     if not len(x):
         raise ValueError(f"{folder}: no completed episodes to plot")
     window = max(1, len(y) // 25)
@@ -70,6 +85,11 @@ def plot_training(folder: Path, output: Path, title: str | None = None) -> Path:
     else:
         top.plot(x, y, color=SERIES, lw=2)
     bottom.step(x, curve["levels"] + 1, where="post", color=SERIES, lw=2)  # 1-based, as in `just status`
+    if continual:
+        bottom.set_ylim(0.5, curve["levels"].max() + 1.5)  # integer ticks even before the first switch
+        for change in x[1:][np.diff(curve["levels"]) != 0]:
+            for axes in (top, bottom):
+                axes.axvline(change, color=MUTED, linestyle=(0, (3, 3)), lw=0.9)
 
     for axes in (top, bottom):
         axes.set_facecolor(SURFACE)
@@ -80,8 +100,8 @@ def plot_training(folder: Path, output: Path, title: str | None = None) -> Path:
         for side in ("left", "bottom"):
             axes.spines[side].set_color(GRID)
         axes.tick_params(colors=MUTED, labelsize=9, length=0)
-    top.set_ylabel("Episode return", color=MUTED, fontsize=10)
-    bottom.set_ylabel("Curriculum level", color=MUTED, fontsize=10)
+    top.set_ylabel("Forward speed (m/s)" if continual else "Episode return", color=MUTED, fontsize=10)
+    bottom.set_ylabel("Regime" if continual else "Curriculum level", color=MUTED, fontsize=10)
     bottom.set_xlabel("Environment transitions", color=MUTED, fontsize=10)
     bottom.yaxis.set_major_locator(MaxNLocator(integer=True))
     bottom.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value / 1000:g}k" if value else "0"))

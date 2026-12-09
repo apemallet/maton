@@ -17,8 +17,20 @@ class Level:
     terrain: Terrain
     window: int = 10
     efficiency_penalty: float = 0.0  # reward per J/(body mass * gravity), active throughout this level
+    # Physics multipliers while this level is active, on top of the environment's own.
+    friction_scale: float = 1.0
+    mass_scale: float = 1.0
+    strength_scale: float = 1.0
+    gravity_scale: float = 1.0
+
+    @property
+    def physics_scales(self) -> tuple[float, float, float, float]:
+        """Multipliers in PHYSICS order: friction, mass, strength, gravity."""
+        return (self.friction_scale, self.mass_scale, self.strength_scale, self.gravity_scale)
 
     def __post_init__(self):
+        if not all(math.isfinite(x) and 0 < x < 10 for x in self.physics_scales):
+            raise ValueError("Level physics scales must lie in (0, 10)")
         if not math.isfinite(self.efficiency_penalty) or self.efficiency_penalty < 0:
             raise ValueError("efficiency_penalty must be finite and nonnegative")
         if not self.name:
@@ -34,8 +46,11 @@ class CurriculumConfig:
     levels: tuple[Level, ...]
     replay: float = 0.0  # chance a training episode replays a uniformly chosen earlier level
     pain_penalty: float = 0.0  # reward deducted once per action with a non-sole block contact
+    regime_steps: int | None = None  # continual only: actions per environment before the next level
 
     def __post_init__(self):
+        if self.regime_steps is not None and (type(self.regime_steps) is not int or self.regime_steps < 1):
+            raise ValueError("regime_steps must be a positive integer")
         if not self.levels:
             raise ValueError("Curriculum needs at least one level")
         if not (math.isfinite(self.replay) and 0 <= self.replay < 1):
@@ -62,22 +77,25 @@ class CurriculumConfig:
     @classmethod
     def from_dict(cls, values: dict[str, Any]) -> "CurriculumConfig":
         if values.keys() - {"levels", "terrain", "successes_required", "window", "replay",
-                            "efficiency_penalty", "pain_penalty"}:
+                            "efficiency_penalty", "pain_penalty", "regime_steps"}:
             raise ValueError("Unknown curriculum settings")
         shared = values.get("terrain", {})
         required, window = values.get("successes_required", 4), values.get("window", 10)
         efficiency = values.get("efficiency_penalty", 0.0)
         if not math.isfinite(efficiency) or efficiency < 0:
             raise ValueError("efficiency_penalty must be finite and nonnegative")
+        scales = ("friction_scale", "mass_scale", "strength_scale", "gravity_scale")
         levels = []
         for entry in values.get("levels", []):
-            if entry.keys() - {"name", "successes_required", "window", "terrain", "efficiency_penalty"}:
+            if entry.keys() - {"name", "successes_required", "window", "terrain", "efficiency_penalty", *scales}:
                 raise ValueError("Unknown curriculum level settings")
             terrain = shared | entry.get("terrain", {})
             geometry = FixedTerrain(**terrain) if "length" in terrain else TerrainConfig(**terrain)
             levels.append(Level(entry["name"], entry.get("successes_required", required), geometry,
-                                entry.get("window", window), entry.get("efficiency_penalty", efficiency)))
-        return cls(tuple(levels), values.get("replay", 0.0), values.get("pain_penalty", 0.0))
+                                entry.get("window", window), entry.get("efficiency_penalty", efficiency),
+                                **{name: entry[name] for name in scales if name in entry}))
+        return cls(tuple(levels), values.get("replay", 0.0), values.get("pain_penalty", 0.0),
+                   values.get("regime_steps"))
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
