@@ -12,7 +12,12 @@ from maton.terrain import TerrainConfig
 from maton.walker import Body, Geom, Joint, Motor, WalkerConfig, default_walker
 
 
-@pytest.mark.parametrize('name,motors,contacts', [('basic', 4, 2), ('biped', 4, 2), ('quadruped', 8, 4)])
+@pytest.mark.parametrize('name,motors,contacts', [
+    ('basic', 4, 2),
+    ('biped', 4, 2),
+    ('quadruped', 8, 4),
+    ('human', 15, 2),
+])
 def test_example_assembly(name, motors, contacts):
     walker = WalkerConfig.load(Path('configs/walkers') / f'{name}.toml')
     env = WalkerEnv(EnvConfig(frame_skip=1, reset_noise=0), TerrainConfig(slots=1), walker=walker)
@@ -24,6 +29,16 @@ def test_example_assembly(name, motors, contacts):
     assert env.observation(state).shape == (4 * (1 + motors) * 2 + 2 + contacts + 9,)
     assert np.isfinite(env.observation(state)).all()
     assert env.cpu_model(state).nu == motors
+
+
+def test_human_head_moves_with_neck():
+    walker = WalkerConfig.load('configs/walkers/human.toml')
+    bodies = {body.name: body for body in walker.bodies}
+    assert bodies['head'].parent == 'neck'
+    assert bodies['head'].joint is None
+    neck = bodies['neck']
+    assert neck.parent == 'chest'
+    assert neck.joint is not None and neck.joint.motor is not None
 
 
 def custom_walker():
@@ -98,6 +113,8 @@ def test_no_motors_rejected():
     ('basic', (2, 3, 0, 1), (2, 3, 0, 1), (1, 0)),
     ('biped', (2, 3, 0, 1), (2, 3, 0, 1), (1, 0)),
     ('quadruped', (2, 3, 0, 1, 6, 7, 4, 5), (2, 3, 0, 1, 6, 7, 4, 5), (1, 0, 3, 2)),
+    ('human', (0, 1, 2, 6, 7, 8, 3, 4, 5, 12, 13, 14, 9, 10, 11),
+     (0, 1, 2, 6, 7, 8, 3, 4, 5, 12, 13, 14, 9, 10, 11), (1, 0)),
 ])
 def test_mirror_permutations_symmetric_walkers(name, joint_perm, motor_perm, contact_perm):
     walker = WalkerConfig.load(Path('configs/walkers') / f'{name}.toml')

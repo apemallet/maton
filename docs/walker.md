@@ -6,12 +6,21 @@ Examples live in [configs/walkers](../configs/walkers):
 - `basic.toml`: original four-motor biped with spherical feet.
 - `biped.toml`: capsule feet and straight neutral position targets; used by the walking job.
 - `quadruped.toml`: four legs, eight motors; select it by changing the job's `walker` path.
+- `human.toml` models a pelvis, articulated torso and neck, and paired arms and legs.
+  The head is fixed to the neck. The walker has 15 pitch motors, rigid hands
+  and feet, and a contact sensor on each foot.
+  Position targets approximate typical adult sagittal motion. Each physical
+  limit is 15% farther from neutral. References include [CDC limb measurements](https://archive.cdc.gov/www_cdc_gov/ncbddd/jointrom/index_1704899060.html),
+  [shoulder flexion](https://doi.org/10.1186/s12891-020-03665-9) and [extension](https://ora.ox.ac.uk/objects/uuid%3Aa937bb8e-26e3-44e4-b5d5-e245d58414ca/files/scz30ps99t#page=153),
+  [wrist motion](https://doi.org/10.2340/1650197719861857), and
+  [neck](https://doi.org/10.4274/jtss.galenos.2023.33042) and [back motion](https://doi.org/10.4184/jkss.1997.4.2.187).
 
 Preview a structure without training or a display server:
 
 ```sh
 just view-walker                              # default biped
 just view-walker quadruped
+just view-walker human
 just view-walker basic neutral
 ```
 

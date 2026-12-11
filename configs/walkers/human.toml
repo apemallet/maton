@@ -1,0 +1,311 @@
+# Metres, kilograms, radians. Body positions are relative to parents.
+# The model faces +x. Positive pitch moves a downward link backward.
+# Motor targets approximate typical adult sagittal motion.
+# Physical limits extend each target endpoint by 15% from neutral.
+name = "human"
+spawn_height = 0.98
+
+[[bodies]]
+name = "pelvis"
+[[bodies.geoms]]
+type = "capsule"
+fromto = [0, -0.07, 0, 0, 0.07, 0]
+size = [0.095]
+mass = 11.0
+
+[[bodies]]
+name = "abdomen"
+parent = "pelvis"
+pos = [0, 0, 0.08]
+[bodies.joint]
+name = "lumbar"
+range = [-0.5018, 1.4050]
+[bodies.joint.motor]
+torque_limit = 140.0
+kp = 220.0
+kd = 18.0
+target_range = [-0.4363, 1.2217]
+neutral = 0.0
+[[bodies.geoms]]
+type = "capsule"
+fromto = [0, 0, 0.015, 0, 0, 0.175]
+size = [0.088]
+mass = 8.0
+
+[[bodies]]
+name = "chest"
+parent = "abdomen"
+pos = [0, 0, 0.20]
+[bodies.joint]
+name = "thoracic"
+range = [-0.2609, 0.3412]
+[bodies.joint.motor]
+torque_limit = 100.0
+kp = 160.0
+kd = 12.0
+target_range = [-0.2269, 0.2967]
+neutral = 0.0
+[[bodies.geoms]]
+type = "box"
+pos = [0, 0, 0.1075]
+size = [0.09, 0.15, 0.1275]
+mass = 17.0
+
+[[bodies]]
+name = "neck"
+parent = "chest"
+pos = [0, 0, 0.23]
+[bodies.joint]
+name = "lower_neck"
+range = [-1.1842, 1.1641]
+[bodies.joint.motor]
+torque_limit = 25.0
+kp = 40.0
+kd = 4.0
+target_range = [-1.0297, 1.0123]
+neutral = 0.0
+[[bodies.geoms]]
+type = "capsule"
+fromto = [0, 0, 0, 0, 0, 0.095]
+size = [0.044]
+mass = 1.0
+
+[[bodies]]
+name = "head"
+parent = "neck"
+pos = [0, 0, 0.095]
+[[bodies.geoms]]
+type = "capsule"
+fromto = [0.015, 0, 0.045, 0.015, 0, 0.105]
+size = [0.085]
+mass = 5.0
+
+[[bodies]]
+name = "upper_arm_left"
+parent = "chest"
+pos = [0, -0.174, 0.19]
+[bodies.joint]
+name = "shoulder_left"
+range = [-3.2114, 1.0036]
+[bodies.joint.motor]
+torque_limit = 70.0
+kp = 100.0
+kd = 7.0
+target_range = [-2.7925, 0.8727]
+neutral = 0.0
+[[bodies.geoms]]
+type = "capsule"
+fromto = [0, 0, 0, 0, -0.045, -0.325]
+size = [0.043]
+mass = 2.1
+
+[[bodies]]
+name = "forearm_left"
+parent = "upper_arm_left"
+pos = [0, -0.045, -0.325]
+[bodies.joint]
+name = "elbow_left"
+range = [-2.9505, 0.0602]
+[bodies.joint.motor]
+torque_limit = 45.0
+kp = 65.0
+kd = 4.0
+target_range = [-2.5656, 0.0524]
+neutral = 0.0
+[[bodies.geoms]]
+type = "capsule"
+fromto = [0, 0, 0, 0, 0, -0.275]
+size = [0.03]
+mass = 1.25
+
+[[bodies]]
+name = "hand_left"
+parent = "forearm_left"
+pos = [0, 0, -0.275]
+[bodies.joint]
+name = "wrist_left"
+range = [-1.5455, 1.4652]
+[bodies.joint.motor]
+torque_limit = 12.0
+kp = 22.0
+kd = 2.0
+target_range = [-1.3439, 1.2741]
+neutral = 0.0
+[[bodies.geoms]]
+type = "box"
+pos = [0, 0, -0.075]
+size = [0.038, 0.021, 0.08]
+mass = 0.45
+
+[[bodies]]
+name = "upper_arm_right"
+parent = "chest"
+pos = [0, 0.174, 0.19]
+[bodies.joint]
+name = "shoulder_right"
+range = [-3.2114, 1.0036]
+[bodies.joint.motor]
+torque_limit = 70.0
+kp = 100.0
+kd = 7.0
+target_range = [-2.7925, 0.8727]
+neutral = 0.0
+[[bodies.geoms]]
+type = "capsule"
+fromto = [0, 0, 0, 0, 0.045, -0.325]
+size = [0.043]
+mass = 2.1
+
+[[bodies]]
+name = "forearm_right"
+parent = "upper_arm_right"
+pos = [0, 0.045, -0.325]
+[bodies.joint]
+name = "elbow_right"
+range = [-2.9505, 0.0602]
+[bodies.joint.motor]
+torque_limit = 45.0
+kp = 65.0
+kd = 4.0
+target_range = [-2.5656, 0.0524]
+neutral = 0.0
+[[bodies.geoms]]
+type = "capsule"
+fromto = [0, 0, 0, 0, 0, -0.275]
+size = [0.03]
+mass = 1.25
+
+[[bodies]]
+name = "hand_right"
+parent = "forearm_right"
+pos = [0, 0, -0.275]
+[bodies.joint]
+name = "wrist_right"
+range = [-1.5455, 1.4652]
+[bodies.joint.motor]
+torque_limit = 12.0
+kp = 22.0
+kd = 2.0
+target_range = [-1.3439, 1.2741]
+neutral = 0.0
+[[bodies.geoms]]
+type = "box"
+pos = [0, 0, -0.075]
+size = [0.038, 0.021, 0.08]
+mass = 0.45
+
+[[bodies]]
+name = "thigh_left"
+parent = "pelvis"
+pos = [0, -0.095, -0.04]
+[bodies.joint]
+name = "hip_left"
+range = [-2.6494, 0.3613]
+[bodies.joint.motor]
+torque_limit = 220.0
+kp = 330.0
+kd = 22.0
+target_range = [-2.3038, 0.3142]
+neutral = 0.0
+[[bodies.geoms]]
+type = "capsule"
+fromto = [0, 0, -0.02, 0, 0, -0.40]
+size = [0.067]
+mass = 8.0
+
+[[bodies]]
+name = "shin_left"
+parent = "thigh_left"
+pos = [0, 0, -0.43]
+[bodies.joint]
+name = "knee_left"
+range = [-0.0301, 2.8100]
+[bodies.joint.motor]
+torque_limit = 180.0
+kp = 290.0
+kd = 19.0
+target_range = [-0.0262, 2.4435]
+neutral = 0.0
+[[bodies.geoms]]
+type = "capsule"
+fromto = [0, 0, -0.015, 0, 0, -0.39]
+size = [0.048]
+mass = 3.6
+
+[[bodies]]
+name = "foot_left"
+parent = "shin_left"
+pos = [0, 0, -0.43]
+[bodies.joint]
+name = "ankle_left"
+range = [-0.2609, 1.1641]
+[bodies.joint.motor]
+torque_limit = 140.0
+kp = 230.0
+kd = 14.0
+target_range = [-0.2269, 1.0123]
+neutral = 0.0
+[[bodies.geoms]]
+type = "box"
+pos = [0.06, 0, -0.04]
+size = [0.125, 0.048, 0.035]
+mass = 1.05
+contact = true
+
+[[bodies]]
+name = "thigh_right"
+parent = "pelvis"
+pos = [0, 0.095, -0.04]
+[bodies.joint]
+name = "hip_right"
+range = [-2.6494, 0.3613]
+[bodies.joint.motor]
+torque_limit = 220.0
+kp = 330.0
+kd = 22.0
+target_range = [-2.3038, 0.3142]
+neutral = 0.0
+[[bodies.geoms]]
+type = "capsule"
+fromto = [0, 0, -0.02, 0, 0, -0.40]
+size = [0.067]
+mass = 8.0
+
+[[bodies]]
+name = "shin_right"
+parent = "thigh_right"
+pos = [0, 0, -0.43]
+[bodies.joint]
+name = "knee_right"
+range = [-0.0301, 2.8100]
+[bodies.joint.motor]
+torque_limit = 180.0
+kp = 290.0
+kd = 19.0
+target_range = [-0.0262, 2.4435]
+neutral = 0.0
+[[bodies.geoms]]
+type = "capsule"
+fromto = [0, 0, -0.015, 0, 0, -0.39]
+size = [0.048]
+mass = 3.6
+
+[[bodies]]
+name = "foot_right"
+parent = "shin_right"
+pos = [0, 0, -0.43]
+[bodies.joint]
+name = "ankle_right"
+range = [-0.2609, 1.1641]
+[bodies.joint.motor]
+torque_limit = 140.0
+kp = 230.0
+kd = 14.0
+target_range = [-0.2269, 1.0123]
+neutral = 0.0
+[[bodies.geoms]]
+type = "box"
+pos = [0.06, 0, -0.04]
+size = [0.125, 0.048, 0.035]
+mass = 1.05
+contact = true
