@@ -1,6 +1,6 @@
 // Canvas rendering of one moment of a replay, grown from the talk deck's renderer.
 import { rng } from './random';
-import { cameraLeft, castRay, duration, lidarAngles, overheadBoxes, sample } from './replay';
+import { cameraLeft, castRay, duration, lidarAngles, overheadBoxes, sample, sampleFrames } from './replay';
 import { drawBackdrop } from './scenery';
 import type { Box, Trace } from './types';
 
@@ -147,6 +147,19 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
     ctx.globalAlpha = 1;
   }
   drawWalker(ctx, trace, state, X, Y, ppm, c, true);
+  if (trace.face) {
+    const points = sampleFrames(trace.face.frames, time / trace.dt);
+    ctx.strokeStyle = '#fff1b8';
+    ctx.lineWidth = 1.5;
+    let k = 0;
+    for (const length of trace.face.paths) {
+      ctx.beginPath();
+      ctx.moveTo(X(points[k]), Y(points[k + 1]));
+      k += 2;
+      for (let j = 1; j < length; j++, k += 2) ctx.lineTo(X(points[k]), Y(points[k + 1]));
+      ctx.stroke();
+    }
+  }
 
   if (scene.success && after > 0 && isFinite(floor)) drawBurst(ctx, X(scene.finish), Y(floor + 0.65), ppm, after, c);
 }

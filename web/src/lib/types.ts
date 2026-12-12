@@ -49,4 +49,6 @@ export interface Trace {
   geoms: { radius: number; points: number; depth: number }[];
   /** [torso x, torso z, pitch, ...x,z of every geom point] */
   frames: number[][];
+  /** World-space face polylines. Paths gives the point count of each stroke. */
+  face?: { paths: number[]; frames: number[][] };
 }

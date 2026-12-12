@@ -2,6 +2,11 @@
 name = "biped"
 spawn_height = 1.0
 
+[face]
+body = "torso"
+pos = [0.018, 0, 0.15]
+size = 0.085
+
 [[bodies]]
 name = "torso"
 [[bodies.geoms]]

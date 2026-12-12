@@ -14,18 +14,27 @@ from dataclasses import dataclass
 import importlib
 from pathlib import Path
 from types import ModuleType
-from typing import Protocol
+from typing import NamedTuple, Protocol
 
 import numpy as np
+
+
+class Decision(NamedTuple):
+    action: np.ndarray
+    value: float
+    entropy: float  # nats per motor
 
 
 class Agent(Protocol):
     """Evaluation controller: deterministic for a fixed checkpoint and reset."""
     curriculum_level: int
+    discount: float
 
     def reset(self) -> None: ...
 
     def __call__(self, observation: np.ndarray) -> np.ndarray: ...
+
+    def decision(self, observation: np.ndarray) -> Decision: ...
 
 
 @dataclass(frozen=True)

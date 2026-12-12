@@ -22,6 +22,10 @@ def test_preview_walker(name, neutral, tmp_path):
     for view in np.array_split(frame, 3, axis=1):
         blue = (view[..., 2].astype(float) > view[..., 0].astype(float) + 50) & (view[..., 0] < 100)
         assert blue.sum() > 100
+    if name == "biped":
+        face_gold = np.all(frame[..., :3] == [255, 241, 184], axis=-1)
+        assert face_gold[:, :600].sum() > 10
+        assert not face_gold[:, 600:].any()
 
 
 def test_cli_preview_default_destination(tmp_path, monkeypatch, capsys):

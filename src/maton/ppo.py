@@ -20,6 +20,8 @@ import optax
 from maton.training import TrainingConfig, environment_step, resolve_symmetry, training_devices
 from maton import sessions
 from maton.curriculum import CurriculumProgress
+from maton.algorithms import Decision
+from maton.diagnostics import squashed_entropy
 
 
 @dataclass(frozen=True)
@@ -96,6 +98,13 @@ def log_probability(mean, log_std, raw_action):
 @eqx.filter_jit
 def action(policy: Policy, observation: jax.Array):
     return jnp.tanh(policy.actor(jnp.asarray(observation, dtype=jnp.float32)))
+
+
+@eqx.filter_jit
+def _decision(policy: Policy, observation):
+    mean, value = policy(jnp.asarray(observation, dtype=jnp.float32))
+    entropy = squashed_entropy(mean, jnp.clip(policy.log_std, -5, 2))
+    return jnp.tanh(mean), value, entropy
 
 
 @eqx.filter_jit
@@ -193,19 +202,24 @@ def _save(policy: Policy, path: Path, step: int, config: PPOConfig, training: Tr
 
 
 def load_policy(path: str | Path) -> Policy:
-    path = Path(path)
+    return _load_policy(Path(path))[0]
+
+
+def _load_policy(path: Path) -> tuple[Policy, float]:
     if path.is_dir():
-        path = path / "policy.eqx"
+        path /= "policy.eqx"
     metadata = json.loads(path.with_suffix(".json").read_text())
     policy = Policy(metadata["observation_size"], metadata["action_size"],
                     metadata["hidden_size"], jax.random.PRNGKey(0), metadata["curriculum"]["level"])
-    return eqx.tree_deserialise_leaves(path, policy)
+    discount = float(metadata.get("ppo", {}).get("gamma", PPOConfig.gamma))
+    return eqx.tree_deserialise_leaves(path, policy), discount
 
 
 class PPOAgent:
     """Deterministic evaluation controller: the tanh of the actor mean."""
-    def __init__(self, policy: Policy):
+    def __init__(self, policy: Policy, discount: float = PPOConfig.gamma):
         self.policy = policy
+        self.discount = discount
         self.curriculum_level = policy.curriculum_level
 
     def reset(self) -> None:
@@ -214,9 +228,13 @@ class PPOAgent:
     def __call__(self, observation) -> np.ndarray:
         return np.asarray(action(self.policy, observation))
 
+    def decision(self, observation) -> Decision:
+        control, value, entropy = _decision(self.policy, observation)
+        return Decision(np.asarray(control), float(value), float(entropy))
+
 
 def load_agent(path: str | Path) -> PPOAgent:
-    return PPOAgent(load_policy(path))
+    return PPOAgent(*_load_policy(Path(path)))
 
 
 def train(env: Any, config: PPOConfig, training: TrainingConfig, output: str | Path, seed: int = 0,

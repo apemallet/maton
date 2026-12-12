@@ -1,6 +1,7 @@
 """Record physics trajectories and summarize saved evaluations."""
 
 from collections.abc import Callable
+from dataclasses import asdict
 from functools import partial
 import json
 from pathlib import Path
@@ -39,9 +40,18 @@ def record(env: Any, policy: Callable, output: Path, seed: int, level: int = 0) 
     positions = [np.asarray(state.data.qpos)]
     velocities = [np.asarray(state.data.qvel)]
     actions, rewards, observations, work = [], [], [], []
+    face = env.walker.face
+    decision = getattr(policy, "decision", None) if face is not None else None
+    values, entropies = [], []
     for _ in range(env.config.episode_length):
         obs = np.asarray(observe(state))
-        control = np.asarray(policy(obs), dtype=np.float32)
+        if decision is not None:
+            step = decision(obs)
+            values.append(step.value)
+            entropies.append(step.entropy)
+            control = np.asarray(step.action, dtype=np.float32)
+        else:
+            control = np.asarray(policy(obs), dtype=np.float32)
         if control.shape != (env.action_size,) or not np.isfinite(control).all():
             raise ValueError(f"Policy must return {env.action_size} finite motor actions")
         state, energy = transition(state, control)
@@ -55,6 +65,19 @@ def record(env: Any, policy: Callable, output: Path, seed: int, level: int = 0) 
             break
     if not np.isfinite(positions).all():
         raise FloatingPointError("Non-finite simulation state during evaluation")
+    diagnostics = {}
+    if decision is not None:
+        if bool(state.terminated):
+            values.append(0.0)
+            entropies.append(entropies[-1])
+        else:  # Time limits still bootstrap using the final observation.
+            final = decision(np.asarray(observe(state)))
+            values.append(final.value)
+            entropies.append(final.entropy)
+        td_error = np.asarray(rewards) + getattr(policy, "discount") * np.asarray(values[1:]) - values[:-1]
+        if not np.isfinite(td_error).all() or not np.isfinite(entropies).all():
+            raise FloatingPointError("Non-finite policy diagnostics during evaluation")
+        diagnostics = dict(critic_td_error=td_error, policy_entropy=np.asarray(entropies))
     physics = np.asarray(state.physics, float)  # friction, mass, strength, gravity scales
     model = env.cpu_model(state)
     mujoco.mj_saveLastXML(str(output / "model.xml"), model)  # pyright: ignore[reportAttributeAccessIssue]
@@ -62,7 +85,7 @@ def record(env: Any, policy: Callable, output: Path, seed: int, level: int = 0) 
                         qvel=np.asarray(velocities), actions=np.asarray(actions),
                         rewards=np.asarray(rewards), observations=np.asarray(observations),
                         terrain=np.asarray(state.terrain), work_joules=np.asarray(work),
-                        physics=physics)
+                        physics=physics, **diagnostics)
     summary: dict[str, Any] = dict(seed=seed, steps=len(rewards), reward=sum(rewards),
                    level=level, level_name=env.curriculum.levels[level].name,
                    success=bool(state.success),
@@ -71,6 +94,8 @@ def record(env: Any, policy: Callable, output: Path, seed: int, level: int = 0) 
                    dt=env.config.timestep * env.config.frame_skip,
                    lidar_count=env.config.lidar_count, lidar_range=env.config.lidar_range,
                    physics=dict(zip(("friction", "mass", "strength", "gravity"), physics.tolist())))
+    if face is not None:
+        summary["face"] = asdict(face)
     summary['work_joules'] = sum(work)
     summary['seconds'] = len(rewards) * summary['dt']
     # Report efficiency only for completed crossings; failure cannot look efficient by stopping.

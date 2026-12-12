@@ -16,6 +16,7 @@ from jaxtyping import Array
 import optax
 
 from maton import offpolicy, sessions
+from maton.diagnostics import squashed_entropy
 from maton.layers import MLP
 from maton.offpolicy import Batch, OffPolicyConfig
 from maton.training import TrainingConfig
@@ -92,10 +93,14 @@ class SAC:
     def init_carry(self, envs: int) -> Array:
         return jnp.zeros((envs, 0))
 
-    def sample(self, actor: MLP, observation: Array, key: Array) -> tuple[Array, Array]:
+    def _distribution(self, actor: MLP, observation: Array) -> tuple[Array, Array]:
         c = self.config
         mean, raw = jnp.split(actor(observation), 2, -1)
         log_std = c.log_std_min + 0.5 * (c.log_std_max - c.log_std_min) * (jnp.tanh(raw) + 1)
+        return mean, log_std
+
+    def sample(self, actor: MLP, observation: Array, key: Array) -> tuple[Array, Array]:
+        mean, log_std = self._distribution(actor, observation)
         pre = mean + jnp.exp(log_std) * jax.random.normal(key, mean.shape)
         # Stable log(1 - tanh(u)^2) correction for the squashed Gaussian.
         log_prob = (-0.5 * ((pre - mean) / jnp.exp(log_std)) ** 2 - log_std - 0.5 * jnp.log(2 * jnp.pi)
@@ -105,6 +110,10 @@ class SAC:
     @staticmethod
     def values(critics: MLP, observation: Array, action: Array) -> Array:
         return critics(jnp.concatenate((observation, action), -1))[..., 0]  # [q, ...]
+
+    def diagnostics(self, model: Model, observation: Array, action: Array) -> tuple[Array, Array]:
+        value = self.values(model.critics, observation, action).min()
+        return value, squashed_entropy(*self._distribution(model.actor, observation))
 
     def act(self, model: Model, carry: Array, observation: Array, first: Array, key: Array,
             explore: bool) -> tuple[Array, Array]:

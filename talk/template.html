@@ -520,7 +520,8 @@ function walkerReplay(canvas) {
     if (tau >= duration + hold) { index = (index + 1) % runs.length; t0 = now; cam = null; tau = 0; ({ trace, label, level } = runs[index]); }
     if (shown !== index) live();
     const elapsed = last === null ? 0 : Math.min(0.1, (now - last) / 1000); last = now;
-    const state = sample(trace.frames, Math.min(tau, (trace.frames.length - 1) * trace.dt) / trace.dt);
+    const playbackFrame = Math.min(tau, (trace.frames.length - 1) * trace.dt) / trace.dt;
+    const state = sample(trace.frames, playbackFrame);
     const [tx, tz, pitch] = state;
     const c = palette(), overhead = suspended(trace);
     const h0 = bleed ? base : h, w0 = w - 2 * ex;   // the scene's box inside the canvas: offset (ex, oy)
@@ -600,6 +601,16 @@ function walkerReplay(canvas) {
         p.forEach(([x, y], j) => j ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
         if (p.length === 2) { ctx.lineWidth = 2 * geom.radius * ppm + extra; ctx.stroke(); }
         else { ctx.closePath(); ctx.fill(); if (extra) { ctx.lineWidth = extra; ctx.stroke(); } }
+      }
+    }
+    if (trace.face) {
+      const points = sample(trace.face.frames, playbackFrame);
+      ctx.strokeStyle = '#fff1b8'; ctx.lineWidth = 1.5;
+      let k = 0;
+      for (const length of trace.face.paths) {
+        ctx.beginPath(); ctx.moveTo(X(points[k]), Y(points[k + 1])); k += 2;
+        for (let j = 1; j < length; j++, k += 2) ctx.lineTo(X(points[k]), Y(points[k + 1]));
+        ctx.stroke();
       }
     }
     ctx.fillStyle = c.lidar; ctx.fillRect(X(tx) - 3, Y(tz) - 3, 6, 6);

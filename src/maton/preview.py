@@ -7,7 +7,7 @@ import mujoco
 import numpy as np
 
 from maton.curriculum import CurriculumConfig
-from maton.rendering import ROLLOUT_HEIGHT_LIMITS, draw_model
+from maton.rendering import ROLLOUT_HEIGHT_LIMITS, draw_face, draw_model
 from maton.terrain import course_boxes, rectangle_count, sample_terrain
 from maton.walker import WalkerConfig
 
@@ -105,6 +105,8 @@ def preview_walker(path: Path, output: Path | None = None, *, neutral: bool = Fa
     ]):
         axes = figure.add_subplot(1, 3, index + 1)
         draw_model(model, data, axes, plane)
+        if plane == (0, 2) and walker.face is not None:
+            draw_face(axes, data, model.body(walker.face.body).id, walker.face)
         anchors = {}
         for joint_id in range(3, model.njnt):
             position = tuple(np.round(data.xanchor[joint_id][list(plane)], 6))

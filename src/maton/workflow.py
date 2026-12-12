@@ -14,7 +14,7 @@ import time
 from collections.abc import Iterator
 from typing import Any
 
-from dataclasses import replace
+from dataclasses import asdict, replace
 
 from maton.algorithms import use_evaluation_platform
 from maton.config import Config
@@ -219,13 +219,14 @@ def evaluation_environments(config: Config, evaluations: dict[str, Evaluation]) 
     built: dict[str, Any] = {}
     result = {}
     for name, evaluation in evaluations.items():
-        if evaluation.curriculum is None and not evaluation.env:
+        if evaluation.curriculum is None and not evaluation.env and evaluation.face is None:
             result[name] = base
             continue
         curriculum = (config.curriculum if evaluation.curriculum is None
                       else CurriculumConfig.load(Path(evaluation.curriculum)).to_dict())
-        overrides = replace(config, env=config.env | evaluation.env, curriculum=curriculum)
-        key = json.dumps([overrides.env, overrides.curriculum], sort_keys=True)
+        walker = config.walker if evaluation.face is None else config.walker | {'face': asdict(evaluation.face)}
+        overrides = replace(config, env=config.env | evaluation.env, curriculum=curriculum, walker=walker)
+        key = json.dumps([overrides.env, overrides.curriculum, walker.get('face')], sort_keys=True)
         if key not in built:
             built[key] = overrides.environment()
         env = result[name] = built[key]
@@ -241,10 +242,17 @@ def build_evaluations(job: Job, train: Path, output: Path) -> None:
     from maton.algorithms import algorithm
     from maton.config import load_run
     from maton.replay import evaluate
+    from maton.walker import WalkerConfig
     checkpoints = {name: job.checkpoint(train, evaluation) for name, evaluation in job.evaluations.items()}
     if missing := sorted({str(path) for path in checkpoints.values() if not path.is_file()}):
         raise ValueError(f'Checkpoints do not exist: {missing}; use actual saved transition counts')
     config = load_run(train)
+    # The visual anchor can be edited independently of the saved training environment.
+    walker = WalkerConfig.load(job.reference('walker'))
+    if walker.name == config.walker['name']:
+        config.walker.pop('face', None)
+        if walker.face is not None:
+            config.walker['face'] = asdict(walker.face)
     envs, trainer = evaluation_environments(config, job.evaluations), algorithm(config.algorithm).load()
     agents: dict[str, Any] = {}
     with staged_directory(output) as stage:

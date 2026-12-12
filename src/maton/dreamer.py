@@ -17,6 +17,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from maton import sessions
+from maton.algorithms import Decision
 from maton.training import TrainingConfig, environment_step, resolve_symmetry, select_environments, training_devices
 from maton.curriculum import CurriculumProgress
 
@@ -94,10 +95,16 @@ def _runtime() -> tuple[Any, Any, Any]:
     class EvaluationAgent(Agent):
         def policy(self, carry, obs, mode="train"):
             carry, action, outs = super().policy(carry, obs, mode)
-            if mode == "eval":
-                distribution: Any = self.pol(self.feat2tensor(carry[1]), bdims=1)
+            if mode in ("eval", "diagnostics"):
+                features = self.feat2tensor(carry[1])
+                distribution: Any = self.pol(features, bdims=1)
                 action = {key: value.pred() for key, value in distribution.items()}
                 carry = (*carry[:3], action)
+                if mode == "diagnostics":
+                    offset, scale = self.valnorm.stats()
+                    value: Any = self.val(features, bdims=1)
+                    outs["value"] = value.pred() * scale + offset
+                    outs["entropy"] = distribution["action"].entropy() / self.act_space["action"].shape[0]
             return carry, action, outs
 
     return elements, embodied, EvaluationAgent
@@ -190,11 +197,22 @@ class DreamerPolicy:
         self.agent.n_actions.value = self.action_counter
 
     def __call__(self, observation):
+        return self._step(observation, "eval")[0]
+
+    @property
+    def discount(self) -> float:
+        return 1 - 1 / self.agent.config.horizon
+
+    def decision(self, observation) -> Decision:
+        action, outs = self._step(observation, "diagnostics")
+        return Decision(action, float(outs["value"][0]), float(outs["entropy"][0]))
+
+    def _step(self, observation, mode: str):
         obs = _observation(observation, first=self.first)
         batch = {k: v[None] for k, v in obs.items()}
-        self.carry, action, _ = self.agent.policy(self.carry, batch, mode="eval")
+        self.carry, action, outs = self.agent.policy(self.carry, batch, mode=mode)
         self.first = False
-        return np.clip(np.asarray(action["action"][0], np.float32), -1, 1)
+        return np.clip(np.asarray(action["action"][0], np.float32), -1, 1), outs
 
 
 def load_agent(checkpoint: Path | str) -> DreamerPolicy:
@@ -210,8 +228,14 @@ def load_agent(checkpoint: Path | str) -> DreamerPolicy:
     config = replace(config, platform=jax.default_backend(), multi_device=False)
     training = TrainingConfig(**payload["training"])
     _, _, Agent = _runtime()
+
+    class DiagnosticAgent(Agent):
+        @property
+        def policy_keys(self):
+            return super().policy_keys + r"|^(val|valnorm)/"
+
     obs, act = _spaces(payload["obs_size"], payload["action_size"])
-    agent = Agent(obs, act, agent_config(config, training, checkpoint.parent, payload["seed"]))
+    agent = DiagnosticAgent(obs, act, agent_config(config, training, checkpoint.parent, payload["seed"]))
     agent.load(payload["agent"])
     return DreamerPolicy(agent, curriculum_level=payload["curriculum"]["level"])
 

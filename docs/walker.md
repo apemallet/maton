@@ -29,8 +29,37 @@ joint-name key. Default pose `zero` has zero joint angles; `neutral` uses motor 
 targets, leaving passive joints at zero. CLI: `uv run maton view-walker FILE [--neutral] [--output PNG]`.
 
 Structures are assembled into MuJoCo bodies, joints, motors, and touch sensors.
-Run snapshots embed the full resolved structure, so evaluation needs no source TOML.
+Run snapshots embed the resolved physics and control settings.
 Changing structure requires a new policy with matching input/output sizes.
+
+## Replay face
+
+The biped has a profile face on its torso, and the human walker has one on its
+head. Set `[face]` with `body`, body-local `pos` in metres, and `size` in metres.
+An evaluation can override the anchor with `[evaluations.<name>.face]`.
+
+- Mouth curves with signed reward rate, smoothed over 400 ms and then z-scored
+  within the rollout. The corners lift above the lower of the mean and the
+  40th percentile.
+- Eye rests slightly open with a low, flat brow. Both react above 0.70 standard
+  deviations above the rollout mean and reach full expression at 2.8.
+
+Surprise is smoothed before z-scoring within each episode, with a 35 ms attack
+and a 640 ms release. It uses absolute critic TD error, or deviations from
+recent rewards in older recordings.
+The critic target bootstraps at time limits and uses zero future value at terminal
+states. For SAC the residual uses the evaluation action and environment reward.
+The overlay appears in MP4 and canvas replays, and the side preview shows the
+resting face. Raw diagnostics are saved in `trajectory.npz`.
+
+The four `configs/jobs/zero-shot/biped-*-face.toml` examples use the existing
+v4 biped checkpoints on Small Blocks (seed 1002) and Gauntlet (seed 1000).
+
+```sh
+uv run snakemake --cores 2 data/jobs/zero-shot/biped-{ppo,sac,tdmpc2,dreamer}-face-s0/{render/{gauntlet-seed1000,small-blocks-seed1002}.mp4,trace/{gauntlet-seed1000,small-blocks-seed1002}.json}
+```
+
+## Walker TOML example
 
 ```toml
 name = "hopper"

@@ -5,12 +5,38 @@ import json
 import os
 from pathlib import Path
 from typing import Any, cast
+from xml.etree import ElementTree as ET
 
 import numpy as np
 from scipy.spatial import ConvexHull
 
+from maton.face import Expression, expressions, strokes
+from maton.walker import Face, WalkerConfig
+
 
 ROLLOUT_HEIGHT_LIMITS = (-1.4, 2.4)  # metres relative to the starting floor
+FACE_COLOR = "#fff1b8"
+
+
+def _face_replay(model: Any, model_path: Path, metadata: dict, saved: Any):
+    if "face" in metadata:
+        face = Face(**metadata["face"])
+    elif ET.parse(model_path).getroot().get("model") == "biped":
+        # Archived biped rollouts can use the current anchor and their saved reward.
+        walker = Path(__file__).resolve().parents[2] / "configs" / "walkers" / "biped.toml"
+        face = WalkerConfig.load(walker).face
+    else:
+        face = None
+    if face is None:
+        return None
+    return model.body(face.body).id, face, expressions(
+        metadata["dt"], saved["rewards"], saved.get("critic_td_error"),
+    )
+
+
+def draw_face(axes: Any, data: Any, body: int, face: Face, expression: Expression = Expression()) -> None:
+    for path in strokes(data, body, face, expression):
+        axes.plot(*path.T, color=FACE_COLOR, linewidth=1.1, solid_capstyle="round", zorder=4)
 
 
 def limb_colors(model: Any) -> np.ndarray:
@@ -103,11 +129,13 @@ def trace_episode(episode: Path, digits: int = 4) -> dict[str, Any]:
     """
     import mujoco
 
-    model = mujoco.MjModel.from_xml_path(str(episode / "model.xml"))  # pyright: ignore[reportAttributeAccessIssue]
+    model_path = episode / "model.xml"
+    model = mujoco.MjModel.from_xml_path(str(model_path))  # pyright: ignore[reportAttributeAccessIssue]
     data = mujoco.MjData(model)  # pyright: ignore[reportAttributeAccessIssue]
+    metadata = json.loads((episode / "episode.json").read_text())
     with np.load(episode / "trajectory.npz") as saved:
         positions = saved["qpos"]
-    metadata = json.loads((episode / "episode.json").read_text())
+        face_replay = _face_replay(model, model_path, metadata, saved)
     kinds = mujoco.mjtGeom  # pyright: ignore[reportAttributeAccessIssue]
     mujoco.mj_forward(model, data)  # pyright: ignore[reportAttributeAccessIssue]
     terrain, walker = [], []
@@ -137,15 +165,22 @@ def trace_episode(episode: Path, digits: int = 4) -> dict[str, Any]:
         return np.stack((position - axis, position + axis))
 
     frames = []
-    for qpos in positions:
+    face_frames = []
+    path_lengths = []
+    for index, qpos in enumerate(positions):
         data.qpos[:] = qpos
         mujoco.mj_kinematics(model, data)  # pyright: ignore[reportAttributeAccessIssue]
         points = [outline(geom).ravel() for geom in walker]
         torso = data.xpos[1][[0, 2]]
         frames.append(np.round(np.concatenate([torso, qpos[2:3], *points]), digits).tolist())
+        if face_replay is not None:
+            body, face, expression = face_replay
+            paths = strokes(data, body, face, expression[index])
+            path_lengths = [len(path) for path in paths]
+            face_frames.append(np.round(np.concatenate(paths).ravel(), digits).tolist())
     geoms = [{"radius": 0.0 if int(model.geom_type[geom]) == kinds.mjGEOM_BOX else float(model.geom_size[geom][0]),
               "points": len(outline(geom)), "depth": float(data.geom_xpos[geom][1])} for geom in walker]
-    return {
+    trace = {
         "dt": metadata["dt"],
         "lidar": {"count": metadata.get("lidar_count", 9), "range": metadata.get("lidar_range", 3.0)},
         # Curriculum level 1-based, as in evaluation names and the CLI.
@@ -156,6 +191,9 @@ def trace_episode(episode: Path, digits: int = 4) -> dict[str, Any]:
                   for geom in geoms],
         "frames": frames,
     }
+    if face_frames:
+        trace["face"] = {"paths": path_lengths, "frames": face_frames}
+    return trace
 
 
 def render_episode(episode: Path, output: Path | None = None) -> Path:
@@ -172,13 +210,15 @@ def render_episode(episode: Path, output: Path | None = None) -> Path:
     output = output or episode / "episode.mp4"
     output.parent.mkdir(parents=True, exist_ok=True)
     # MuJoCo's compiled bindings are missing exports in its Python type metadata.
-    model = mujoco.MjModel.from_xml_path(str(episode / "model.xml"))  # pyright: ignore[reportAttributeAccessIssue]
+    model_path = episode / "model.xml"
+    model = mujoco.MjModel.from_xml_path(str(model_path))  # pyright: ignore[reportAttributeAccessIssue]
     data = mujoco.MjData(model)  # pyright: ignore[reportAttributeAccessIssue]
     colors = limb_colors(model)
+    metadata = json.loads((episode / "episode.json").read_text())
     with np.load(episode / "trajectory.npz") as saved:
         positions, velocities = saved["qpos"], saved["qvel"]
         rewards = saved["rewards"]
-    metadata = json.loads((episode / "episode.json").read_text())
+        face_replay = _face_replay(model, model_path, metadata, saved)
     dt = metadata["dt"]
     lidar_count, lidar_range = metadata.get("lidar_count", 9), metadata.get("lidar_range", 3.0)
     with context("dark_background"), imageio.get_writer(
@@ -196,6 +236,9 @@ def render_episode(episode: Path, output: Path | None = None) -> Path:
                      xlabel="distance (m)", ylabel="height (m)", aspect="equal")
             draw_model(model, data, axes, colors=colors)
             draw_eye_rays(model, data, axes, lidar_count, lidar_range)
+            if face_replay is not None:
+                body, face, expression = face_replay
+                draw_face(axes, data, body, face, expression[index])
             score = float(np.sum(rewards[:index]))
             axes.set_title(f"t={index * dt:.2f}s   x={qpos[0]:.2f}m   return={score:.3f}")
             canvas.draw()

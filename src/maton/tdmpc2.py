@@ -17,6 +17,7 @@ from jaxtyping import Array
 import optax
 
 from maton import offpolicy, sessions
+from maton.diagnostics import squashed_entropy
 from maton.layers import MLP
 from maton.offpolicy import Batch, OffPolicyConfig
 from maton.training import TrainingConfig
@@ -170,17 +171,21 @@ class TDMPC2:
     def soft_ce(self, logits: Array, target: Array) -> Array:
         return -jnp.sum(self.two_hot(target) * jax.nn.log_softmax(logits, -1), -1)
 
+    def _distribution(self, policy: MLP, z: Array) -> tuple[Array, Array]:
+        c = self.config
+        mean, raw = jnp.split(policy(z), 2, -1)
+        log_std = c.log_std_min + 0.5 * (c.log_std_max - c.log_std_min) * (jnp.tanh(raw) + 1)
+        return mean, log_std
+
     def pi(self, policy: MLP, z: Array, key: Array) -> tuple[Array, Array]:
         """Reparameterized tanh-Gaussian action and scaled entropy. Official form:
         `-action_size * log N(eps)` (the ratio form reduces to this; no tanh Jacobian).
         `entropy_jacobian` uses `-action_size * log pi(a)`, so saturating the mean costs entropy."""
-        c = self.config
-        mean, raw = jnp.split(policy(z), 2, -1)
-        log_std = c.log_std_min + 0.5 * (c.log_std_max - c.log_std_min) * (jnp.tanh(raw) + 1)
+        mean, log_std = self._distribution(policy, z)
         noise = jax.random.normal(key, mean.shape)
         pre = mean + noise * jnp.exp(log_std)
         log_prob = jnp.sum(-0.5 * noise ** 2 - log_std, -1) - 0.5 * jnp.log(2 * jnp.pi) * self.action_size
-        if c.entropy_jacobian:
+        if self.config.entropy_jacobian:
             # Stable log(1 - tanh(pre)^2), as in sac.py.
             log_prob -= jnp.sum(2 * (jnp.log(2.0) - pre - jax.nn.softplus(-2 * pre)), -1)
         return jnp.tanh(pre), -self.action_size * log_prob
@@ -255,6 +260,11 @@ class TDMPC2:
             return action, carry
         keys = jax.random.split(key, observation.shape[0])
         return jax.vmap(lambda *args: self.plan(model, *args, explore=explore))(z, carry, first, keys)
+
+    def diagnostics(self, model: Model, observation: Array, action: Array) -> tuple[Array, Array]:
+        z = model.world.encoder(observation)
+        values = self.decode(model.world.qs(jnp.concatenate((z, action), -1)))
+        return values.mean(), squashed_entropy(*self._distribution(model.policy, z))
 
     # ----- learning -----------------------------------------------------------------
     def update(self, state: TrainState, batch: Batch, key: Array) -> tuple[TrainState, dict[str, Array]]:

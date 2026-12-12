@@ -21,6 +21,7 @@ from jaxtyping import Array
 import numpy as np
 
 from maton import sessions
+from maton.algorithms import Decision
 from maton.curriculum import CurriculumProgress
 from maton.training import TrainingConfig, environment_step, resolve_symmetry, select_environments, training_devices
 
@@ -110,6 +111,7 @@ class Learner(Protocol):
     """One off-policy algorithm. `init(key).model` is the saved inference pytree."""
     config: Any
     horizon: int
+    discount: float
 
     def init_model(self, key: Array) -> Any: ...
 
@@ -119,6 +121,8 @@ class Learner(Protocol):
 
     def act(self, model, carry, observation: Array, first: Array, key: Array,
             explore: bool) -> tuple[Array, Any]: ...
+
+    def diagnostics(self, model, observation: Array, action: Array) -> tuple[Array, Array]: ...
 
     def update(self, state, batch: Batch, key: Array) -> tuple[Any, dict[str, Array]]: ...
 
@@ -384,6 +388,8 @@ class OffPolicyAgent:
         self.learner, self.model, self.seed = learner, model, seed
         self.curriculum_level = curriculum_level
         self._act = jax.jit(partial(learner.act, explore=False))
+        self._diagnostics = jax.jit(learner.diagnostics)
+        self.discount = learner.discount
         self.reset()
 
     def reset(self) -> None:
@@ -391,12 +397,21 @@ class OffPolicyAgent:
         self.first = True
         self.key = jax.random.key(self.seed)
 
-    def __call__(self, observation) -> np.ndarray:
+    def _step(self, observation: Array) -> Array:
         self.key, key = jax.random.split(self.key)
-        action, self.carry = self._act(self.model, self.carry, jnp.asarray(observation, jnp.float32)[None],
+        action, self.carry = self._act(self.model, self.carry, observation[None],
                                        jnp.array([self.first]), key)
         self.first = False
-        return np.asarray(action[0])
+        return action[0]
+
+    def __call__(self, observation) -> np.ndarray:
+        return np.asarray(self._step(jnp.asarray(observation, jnp.float32)))
+
+    def decision(self, observation) -> Decision:
+        vector = jnp.asarray(observation, jnp.float32)
+        action = self._step(vector)
+        value, entropy = self._diagnostics(self.model, vector, action)
+        return Decision(np.asarray(action), float(value), float(entropy))
 
 
 def load_agent(path: str | Path, final: str, make: MakeLearner, config_type: type,

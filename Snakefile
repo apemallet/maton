@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from maton.algorithms import algorithm
-from maton.jobs import Job, NAME, JOB_NAME, fingerprint
+from maton.jobs import Job, NAME, JOB_NAME, fingerprint, read_toml
 from maton.nml_report import METHODS as NML_METHODS
 from maton.plots import comparison_sources
 from maton.talk import media
@@ -36,7 +36,12 @@ def training_signature(wildcards):
 
 
 def evaluation_signature(wildcards):
-    return {name: evaluation.spec() for name, evaluation in job(wildcards).evaluations.items()}
+    experiment = job(wildcards)
+    protocols = {name: evaluation.spec() for name, evaluation in experiment.evaluations.items()}
+    if face := read_toml(experiment.reference("walker")).get("face"):
+        for protocol in protocols.values():
+            protocol.setdefault("face", face)
+    return protocols
 
 
 def evaluation_directory(name):

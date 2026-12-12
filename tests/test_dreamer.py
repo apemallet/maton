@@ -189,16 +189,25 @@ def test_budget_and_checkpoint_units_exclude_episode_reset_bookkeeping(tmp_path,
 def test_evaluation_uses_policy_prediction(monkeypatch):
     from types import SimpleNamespace
     from maton.dreamer import _runtime
-    from dreamerv3.agent import Agent
     _, _, EvaluationAgent = _runtime()
+    from dreamerv3.agent import Agent
+
     carry = ({}, {"feature": 1}, {}, {"action": np.array([0.9])})
     monkeypatch.setattr(Agent, "policy", lambda self, c, o, m: (carry, carry[-1], {}))
     model = object.__new__(EvaluationAgent)
     model.feat2tensor = lambda feature: feature
-    model.pol = lambda feature, bdims: {"action": SimpleNamespace(pred=lambda: np.array([0.2]))}
+    model.pol = lambda feature, bdims: {"action": SimpleNamespace(
+        pred=lambda: np.array([0.2]), entropy=lambda: np.array([0.4]))}
+    model.act_space = {"action": SimpleNamespace(shape=(1,))}
+    model.val = lambda feature, bdims: SimpleNamespace(pred=lambda: np.array([2.0]))
+    model.valnorm = SimpleNamespace(stats=lambda: (1.0, 3.0))
     updated, action, _ = model.policy(carry, {}, "eval")
     assert np.array_equal(action["action"], [0.2])
     assert updated[-1] is action
+    _, diagnosed, outs = model.policy(carry, {}, "diagnostics")
+    np.testing.assert_array_equal(diagnosed["action"], action["action"])
+    np.testing.assert_array_equal(outs["entropy"], [0.4])
+    np.testing.assert_array_equal(outs["value"], [7.0])
     _, sampled, _ = model.policy(carry, {}, "train")
     assert np.array_equal(sampled["action"], [0.9])
 

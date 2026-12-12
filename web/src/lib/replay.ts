@@ -11,11 +11,15 @@ export const duration = (trace: Trace) => (trace.frames.length - 1) * trace.dt;
 
 /** The frame at `time` seconds, interpolated; holds the first and last frames. */
 export function sample(trace: Trace, time: number): number[] {
-  const last = trace.frames.length - 1;
-  const f = Math.max(0, Math.min(last, time / trace.dt));
+  return sampleFrames(trace.frames, time / trace.dt);
+}
+
+export function sampleFrames(frames: number[][], frame: number): number[] {
+  const last = frames.length - 1;
+  const f = Math.max(0, Math.min(last, frame));
   const i = Math.floor(f);
-  const a = trace.frames[i];
-  const b = trace.frames[Math.min(i + 1, last)];
+  const a = frames[i];
+  const b = frames[Math.min(i + 1, last)];
   return a.map((v, k) => v + (b[k] - v) * (f - i));
 }
 

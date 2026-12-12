@@ -1,0 +1,16 @@
+seeds = [0]
+extends = "biped-ppo-v4"
+continue_from = { job = "biped-ppo-v4-s0", checkpoint = "final" }
+inherit_evaluations = false
+
+[evaluations.small-blocks]
+level = 2
+seed = 1002
+render = [0]
+
+[evaluations.gauntlet]
+curriculum = "../../evals/gauntlet.toml"
+level = 1
+seed = 1000
+render = [0]
+env = { episode_length = 1536, randomize_friction = 0.0, randomize_mass = 0.0, randomize_strength = 0.0, randomize_gravity = 0.0 }

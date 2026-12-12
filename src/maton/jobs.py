@@ -10,6 +10,7 @@ from typing import Any
 import tomllib
 
 from maton.algorithms import algorithm as lookup
+from maton.walker import Face
 
 
 NAME = r"[a-z0-9]+(?:-[a-z0-9]+)*"
@@ -40,6 +41,7 @@ class Evaluation:
     curriculum: str | None = None
     env: dict[str, Any] = field(default_factory=dict)
     mpc: bool | None = None
+    face: Face | None = None
 
     def __post_init__(self):
         if not isinstance(self.checkpoint, str) or not re.fullmatch(r'final|step-[0-9]{8,}', self.checkpoint):
@@ -66,7 +68,7 @@ class Evaluation:
         """Recorded-trajectory identity: rendering selection is excluded; unset overrides are
         omitted (older specs stay valid); a curriculum counts by its contents, not its path."""
         values = {k: v for k, v in asdict(self).items() if k != 'render'}
-        for name in ('curriculum', 'env', 'mpc'):
+        for name in ('curriculum', 'env', 'mpc', 'face'):
             if values[name] in (None, {}):
                 del values[name]
         if self.curriculum is not None:
@@ -240,6 +242,10 @@ class Job:
             options = dict[str, Any](options)
             if isinstance(options.get('curriculum'), str):
                 options['curriculum'] = str((path.parent / options['curriculum']).resolve())
+            if 'face' in options:
+                if not isinstance(options['face'], dict):
+                    raise ValueError(f'{name}: face must be a table')
+                options['face'] = Face(**options['face'])
             evaluations[name] = Evaluation(**options)
             if evaluations[name].mpc is not None and algorithm != 'tdmpc2':
                 raise ValueError(f'{name}: mpc applies only to tdmpc2 evaluations')
@@ -273,6 +279,7 @@ class Job:
         values = dict(self.settings, algorithm=self.algorithm)
         for name in ('walker', 'curriculum'):
             values[name] = read_toml(self.reference(name))
+        values['walker'].pop('face', None)
         if self.source is not None:
             values['continue_from'] = dict(job=self.source.name, checkpoint=self.source_checkpoint,
                                            training=self.source.training_spec())

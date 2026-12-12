@@ -104,16 +104,33 @@ class Body:
 
 
 @dataclass(frozen=True)
+class Face:
+    """Position and scale of a profile face in body-local coordinates."""
+    body: str
+    pos: tuple[float, float, float]
+    size: float = 0.085
+
+    def __post_init__(self):
+        _name(self.body)
+        _vector(self.pos, 3, "face pos")
+        if not math.isfinite(self.size) or self.size <= 0:
+            raise ValueError("Face size must be finite and positive")
+
+
+@dataclass(frozen=True)
 class WalkerConfig:
     name: str
     bodies: tuple[Body, ...]
     spawn_height: float = 1.0
+    face: Face | None = None
 
     def __post_init__(self):
         _name(self.name)
         if not math.isfinite(self.spawn_height) or self.spawn_height <= 0:
             raise ValueError("spawn_height must be finite and positive")
         names = [b.name for b in self.bodies]
+        if self.face is not None and self.face.body not in names:
+            raise ValueError("Face must reference a walker body")
         joints = [b.joint.name for b in self.bodies if b.joint]
         if len(set(names)) != len(names) or len(set(joints)) != len(joints):
             raise ValueError("Body and joint names must be unique")
@@ -140,6 +157,8 @@ class WalkerConfig:
     @classmethod
     def from_dict(cls, values: dict) -> "WalkerConfig":
         values = dict(values)
+        if values.get("face") is not None:
+            values["face"] = Face(**values["face"])
         bodies = []
         for entry in values.pop("bodies"):
             entry = dict(entry)
@@ -153,7 +172,10 @@ class WalkerConfig:
         return cls(bodies=tuple(bodies), **values)
 
     def to_dict(self) -> dict:
-        return json.loads(json.dumps(asdict(self)))
+        values = asdict(self)
+        if self.face is None:
+            del values["face"]
+        return json.loads(json.dumps(values))
 
     @property
     def ordered_bodies(self) -> tuple[Body, ...]:

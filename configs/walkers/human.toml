@@ -5,6 +5,11 @@
 name = "human"
 spawn_height = 0.98
 
+[face]
+body = "head"
+pos = [0.032, 0, 0.077]
+size = 0.085
+
 [[bodies]]
 name = "pelvis"
 [[bodies.geoms]]
